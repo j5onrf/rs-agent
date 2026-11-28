@@ -114,11 +114,11 @@
   .proj-item { padding: 5px 8px; border-radius: 6px; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 3px; border: 1px solid transparent; }
   .proj-item:hover { background: var(--hover); }
   .proj-item.active { background: var(--active-bg, var(--user-bg)); border-color: var(--active-border, var(--user-border)); }
-  .proj-left { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; min-height: 18px; }
+  .proj-left { display: flex; align-items: center; gap: 9px; min-width: 0; flex: 1; min-height: 18px; }
   .proj-badge { width: 18px; height: 18px; border-radius: 4px; background: var(--card); border: 1px solid var(--border); color: var(--muted); font-size: 9.5px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; text-transform: uppercase; }
   .proj-badge.bot { border-radius: 999px; }
   .proj-badge.bot.lg { background: transparent; border: none; border-radius: 0; }
-  .proj-badge.lg { width: 28px; height: 28px; font-size: 11px; }
+  .proj-badge.lg { width: 32px; height: 32px; font-size: 12px; }
   .proj-item:not(.active):hover .proj-badge.bot { color: var(--text); }
   .proj-item.active .proj-badge { background: var(--accent-bg); border-color: var(--accent); color: var(--accent); }
   .proj-item.active .proj-badge.bot.lg { background: transparent; border-color: transparent; }
@@ -264,7 +264,7 @@
 
   
   .rb-svg { overflow: visible; display: block; }
-  .rb-eye, .rb-eye-glow { transform-box: fill-box; transform-origin: center; }
+  .rb-eye, .rb-eye-glow, .rb-crest, .rb-shell, .rb-bot-grp { transform-box: fill-box; transform-origin: center; }
   .rb-eye-glow { opacity: 0; pointer-events: none; }
 
   @keyframes rbBlink {
@@ -278,14 +278,85 @@
     35%  { opacity: 0.95; }
     100% { opacity: 0; }
   }
+  @keyframes rbTilt {
+    0%   { transform: rotate(0deg) scale(1); }
+    30%  { transform: rotate(-6deg) scale(1.06); }
+    70%  { transform: rotate(4deg) scale(1.04); }
+    100% { transform: rotate(0deg) scale(1); }
+  }
+  @keyframes rbCrest {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    45%      { opacity: 0.45; transform: scale(1.28); }
+  }
 
-  /* Tactical Eye Blink: Chassis stays frozen; only triggers in Solid mode */
-  body:not([data-bot-icon="mono"]) .proj-item:hover .rb-eye,
-  body:not([data-bot-icon="mono"]) #btn-brand-settings:hover .rb-eye {
+  /* Blink + glint (32px Detailed / header only) */
+  body[data-bot-anim="blink"] .proj-item:hover .proj-badge.lg .rb-eye,
+  body[data-bot-anim="blink"] #btn-brand-settings:hover .rb-eye {
     animation: rbBlink .32s ease-in-out 1;
   }
-  body:not([data-bot-icon="mono"]) .proj-item:hover .rb-eye-glow,
-  body:not([data-bot-icon="mono"]) #btn-brand-settings:hover .rb-eye-glow {
+  body[data-bot-anim="blink"] .proj-item:hover .proj-badge.lg .rb-eye-glow,
+  body[data-bot-anim="blink"] #btn-brand-settings:hover .rb-eye-glow {
+    animation: rbGlint .42s ease-out 1;
+  }
+
+  /* Scan (Head tilt + crest pulse + eye glint) */
+  body[data-bot-anim="large"] .proj-item:hover .proj-badge.lg .rb-bot-grp,
+  body[data-bot-anim="large"] #btn-brand-settings:hover .rb-bot-grp {
+    animation: rbTilt .38s ease-out 1;
+  }
+  body[data-bot-anim="large"] .proj-item:hover .proj-badge.lg .rb-crest,
+  body[data-bot-anim="large"] #btn-brand-settings:hover .rb-crest {
+    animation: rbCrest .38s ease-out 1;
+  }
+  body[data-bot-anim="large"] .proj-item:hover .proj-badge.lg .rb-eye-glow,
+  body[data-bot-anim="large"] #btn-brand-settings:hover .rb-eye-glow {
+    animation: rbGlint .42s ease-out 1;
+  }
+
+  /* Micro-Dash */
+  @keyframes rbDash {
+    0%   { transform: translateX(0) skewX(0deg); }
+    35%  { transform: translateX(2.2px) skewX(-9deg); }
+    70%  { transform: translateX(-0.6px) skewX(2deg); }
+    100% { transform: translateX(0) skewX(0deg); }
+  }
+  body[data-bot-anim="dash"] .proj-item:hover .proj-badge.lg .rb-bot-grp,
+  body[data-bot-anim="dash"] #btn-brand-settings:hover .rb-bot-grp {
+    animation: rbDash .34s cubic-bezier(.2,.8,.2,1) 1;
+  }
+
+  /* Nod + Blink */
+  @keyframes rbNod {
+    0%   { transform: translateY(0) scaleY(1); }
+    35%  { transform: translateY(1.4px) scaleY(0.94); }
+    70%  { transform: translateY(-0.5px) scaleY(1.02); }
+    100% { transform: translateY(0) scaleY(1); }
+  }
+  body[data-bot-anim="nod"] .proj-item:hover .proj-badge.lg .rb-bot-grp,
+  body[data-bot-anim="nod"] #btn-brand-settings:hover .rb-bot-grp {
+    animation: rbNod .34s ease-out 1;
+  }
+  body[data-bot-anim="nod"] .proj-item:hover .proj-badge.lg .rb-eye,
+  body[data-bot-anim="nod"] #btn-brand-settings:hover .rb-eye {
+    animation: rbBlink .30s ease-in-out 1;
+  }
+
+  /* Wake Pulse (centered pop + crest + eye glint) */
+  @keyframes rbPulse {
+    0%   { transform: scale(1); }
+    40%  { transform: scale(1.09); }
+    100% { transform: scale(1); }
+  }
+  body[data-bot-anim="pulse"] .proj-item:hover .proj-badge.lg .rb-bot-grp,
+  body[data-bot-anim="pulse"] #btn-brand-settings:hover .rb-bot-grp {
+    animation: rbPulse .34s cubic-bezier(.2,.8,.2,1) 1;
+  }
+  body[data-bot-anim="pulse"] .proj-item:hover .proj-badge.lg .rb-crest,
+  body[data-bot-anim="pulse"] #btn-brand-settings:hover .rb-crest {
+    animation: rbCrest .36s ease-out 1;
+  }
+  body[data-bot-anim="pulse"] .proj-item:hover .proj-badge.lg .rb-eye-glow,
+  body[data-bot-anim="pulse"] #btn-brand-settings:hover .rb-eye-glow {
     animation: rbGlint .42s ease-out 1;
   }
   #btn-brand-settings .rb-eye-glow, .proj-item.active .rb-eye-glow { fill: var(--text); }
@@ -333,6 +404,10 @@
   .img-thumb { position: relative; width: 44px; height: 44px; border-radius: 6px; border: 1px solid var(--border); overflow: hidden; background: var(--bg); }
   .img-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .img-rm { position: absolute; top: 2px; right: 2px; width: 14px; height: 14px; border-radius: 50%; border: none; background: rgba(0,0,0,.75); color: #fff; font-size: 9px; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; }
+  .file-chip { height: 28px; max-width: 210px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg); padding: 0 8px; font-family: var(--mono); font-size: 11px; color: var(--text); display: inline-flex; align-items: center; gap: 6px; }
+  .file-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .file-chip button { background: transparent; border: none; color: var(--muted); cursor: pointer; padding: 0; font-size: 10px; line-height: 1; }
+  .file-chip button:hover { color: var(--err-text); }
   .msg-imgs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
   .msg-img { max-width: 180px; max-height: 140px; border-radius: 6px; border: 1px solid var(--border); object-fit: cover; display: block; }
   .composer textarea { width: 100%; background: transparent; border: none; outline: none; resize: none; min-height: 36px; max-height: 180px; line-height: 1.45; color: var(--text); }
@@ -342,8 +417,6 @@
   #skills-bar { display: contents; }
   #btn-model-pill { max-width: min(340px, 100%); gap: 0.75ch; overflow: hidden; }
   .mp-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-weight: 500; }
-  .mp-sep { color: color-mix(in srgb, var(--muted) 55%, transparent); flex-shrink: 0; user-select: none; }
-  .mp-ext { color: var(--muted); flex-shrink: 0; }
   .micro-pill { height: 26px; background: var(--panel); border: 1px solid var(--border); border-radius: 999px; padding: 0 10px; font: inherit; font-size: 12px; color: var(--text); cursor: pointer; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; user-select: none; transition: background .12s, border-color .12s, color .12s; }
   .micro-pill:hover, .micro-pill.open { background: var(--hover); }
   .micro-pill.muted { color: var(--muted); }
@@ -476,12 +549,16 @@
       <div class="composer-wrap">
         <div class="composer">
           <div class="ac-pop" id="ac-pop"></div>
-          <input type="file" id="img-file" accept="image/*" multiple hidden />
+          <input type="file" id="img-file" multiple hidden />
           <div class="img-strip" id="img-strip"></div>
           <textarea id="msg-input" rows="1"></textarea>
           <div class="comp-bar">
             <div class="comp-left">
               <button type="button" class="micro-pill" id="btn-model-pill">—</button>
+              <div class="pop-wrap" id="local-pop-wrap" style="display:none;">
+                <button type="button" class="micro-pill muted" id="btn-local-pill" aria-haspopup="menu" aria-expanded="false" title="Local Model Switcher"><span id="local-hud-val">Local</span><svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4.5 6.5L8 10l3.5-3.5"/></svg></button>
+                <div class="pop" id="pop-local" role="menu" style="min-width:260px;"></div>
+              </div>
               <div class="pop-wrap">
                 <button type="button" class="micro-pill muted" id="btn-reasoning-pill" aria-haspopup="menu" aria-expanded="false"><span id="reasoning-val">Default</span><svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4.5 6.5L8 10l3.5-3.5"/></svg></button>
                 <div class="pop" id="pop-reasoning" role="menu"></div>
@@ -490,10 +567,10 @@
                 <button type="button" class="micro-pill muted" id="btn-sec-pill" aria-haspopup="menu" aria-expanded="false" title="Security: Zero Trust" style="padding:0 8px;gap:3px;"><span id="sec-val" style="display:inline-flex;align-items:center;"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.8l5 2v4.1c0 3.1-2.1 5.2-5 6.1-2.9-.9-5-3-5-6.1V3.8l5-2z"/><path d="M6 8.2l1.4 1.4 2.8-2.8"/></svg></span><svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4.5 6.5L8 10l3.5-3.5"/></svg></button>
                 <div class="pop" id="pop-sec" role="menu" style="min-width:210px;"></div>
               </div>
-              <button type="button" class="micro-pill muted" id="btn-img" aria-label="Attach image" style="display:none;padding:0 8px;"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="11" rx="2"/><circle cx="5.7" cy="6" r="1"/><path d="M2.5 11.5l3.2-3.2 2.4 2.4 2.1-2.1 3.3 2.9"/></svg></button>
               <div id="skills-bar"></div>
             </div>
             <div class="comp-right">
+              <button type="button" class="btn-send-circle" id="btn-attach" aria-label="Attach file or image" title="Attach file or image"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="8" y1="3" x2="8" y2="13"/><line x1="3" y1="8" x2="13" y2="8"/></svg></button>
               <button type="button" class="btn-send-circle" id="btn-send" aria-label="Send message"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 12.5V3.5"/><path d="M4 7.5L8 3.5l4 4"/></svg></button>
               <button type="button" class="btn-send-circle stop" id="btn-stop" aria-label="Stop generation" style="display:none;"><svg width="11" height="11" viewBox="0 0 12 12" fill="currentColor"><rect x="1.5" y="1.5" width="9" height="9" rx="2"/></svg></button>
             </div>
@@ -550,6 +627,7 @@
       <nav class="modal-nav">
         <div class="nav-group">RAILBOT</div>
         <button class="nav-btn active" data-tab="providers">Providers & Models</button>
+        <button class="nav-btn" data-tab="local">Local Models</button>
         <button class="nav-btn" data-tab="projects">Projects</button>
         <button class="nav-btn" data-tab="profiles">Profiles</button>
         <button class="nav-btn" data-tab="skills">Skills</button>
@@ -739,10 +817,12 @@ const DEFAULT_APPEARANCE = {
   uiSize: 13,
   codeFont: "JetBrains Mono",
   codeSize: 12,
-  logoStyle: "a",
+  logoStyle: "d",
   microBots: "vector",
+  botAnim: "blink",
   showDesc: true,
-  showThink: false
+  showThink: false,
+  showAttach: false
 };
 
 function hexLum(hex) {
@@ -819,6 +899,7 @@ function applyAppearance(next) {
   }
   if (!t) t = BUILTIN_THEMES[0];
   document.body.dataset.botIcon = (cfg.logoStyle || "a") === "a" ? "mono" : "solid";
+  document.body.dataset.botAnim = cfg.showDesc === false ? "off" : (["blink","pulse","large","dash","nod","off"].includes(cfg.botAnim) ? cfg.botAnim : "blink");
   const sig = JSON.stringify([cfg, t]);
   if (sig === lastAppearanceSig) {
     renderBrandLogo(cfg);
@@ -878,6 +959,8 @@ function applyAppearance(next) {
   root.setProperty("--ui-size", `${cfg.uiSize || 13}px`);
   root.setProperty("--code-size", `${cfg.codeSize}px`);
   document.body.classList.toggle("theme-dark", !isLight);
+  const att = $("btn-attach");
+  if (att) att.style.display = cfg.showAttach === true ? "inline-flex" : "none";
   renderBrandLogo(cfg);
   resizeInput();
 }
@@ -978,7 +1061,8 @@ async function api(path, body) {
 function closeReasoningPop() {
   $("pop-reasoning")?.classList.remove("open");
   $("pop-sec")?.classList.remove("open");
-  for (const id of ["btn-reasoning-pill", "btn-sec-pill"]) {
+  $("pop-local")?.classList.remove("open");
+  for (const id of ["btn-reasoning-pill", "btn-sec-pill", "btn-local-pill"]) {
     const b = $(id);
     if (b) { b.classList.remove("open"); b.setAttribute("aria-expanded", "false"); }
   }
@@ -1186,12 +1270,15 @@ function renderAll() {
     $("tb-git").title = gitLabel.replace(" · ", " — ");
     $("tb-git-dot").classList.toggle("dirty", isDirty);
   }
+  const showHud = Boolean(STATE.provider.is_local && STATE.ui_prefs?.local_hud);
   const mp = $("btn-model-pill");
-  mp.innerHTML = STATE.provider.is_local
-    ? `<span class="mp-name">${esc(STATE.provider.model)}</span><span class="mp-ext">local</span>`
-    : `<span class="mp-name">${esc(STATE.provider.model)}</span>`;
+  mp.innerHTML = `<span class="mp-name">${esc(STATE.provider.model)}</span>`;
   mp.title = `${STATE.provider.model} (${STATE.provider.endpoint})`;
-  $("btn-img").style.display = STATE.provider.is_local ? "none" : "inline-flex";
+  const lwrap = $("local-pop-wrap");
+  if (lwrap) {
+    lwrap.style.display = showHud ? "inline-flex" : "none";
+    if (showHud && !localPollTimer) $("local-hud-val").textContent = "Local";
+  }
   disarmReset();
   $("btn-reset").style.display = (ap.history && ap.history.length) ? "inline-flex" : "none";
 
@@ -1258,7 +1345,7 @@ function renderAll() {
     const profileDesc = STATE.profile_descriptions?.[p.profile_name] || "";
     const shownRaw = customDesc || (showDesc ? profileDesc : "");
     const pDesc = shortDesc(shownRaw);
-    const badgeHtml = badgeMode === "none" ? "" : `<span class="proj-badge${badgeMode === "bots" ? " bot" : ""}${pDesc ? " lg" : ""}">${badgeMode === "bots" ? botSvg(p.name, pDesc ? 24 : 12) : esc(dname.replace(/[^a-zA-Z0-9]/g, "").slice(0, 2) || dname.slice(0, 2))}</span>`;
+    const badgeHtml = badgeMode === "none" ? "" : `<span class="proj-badge${badgeMode === "bots" ? " bot" : ""}${pDesc ? " lg" : ""}">${badgeMode === "bots" ? botSvg(p.name, pDesc ? 32 : 12) : esc(dname.replace(/[^a-zA-Z0-9]/g, "").slice(0, 2) || dname.slice(0, 2))}</span>`;
     const callBtn = isBotMode() && p.name !== ap.name
       ? `<button type="button" class="proj-call" title="Call ${esc(dname)}"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 3.5h11v7.5h-6l-3 2.5V11H2.5z"/></svg></button>`
       : "";
@@ -1686,17 +1773,17 @@ async function runLocalSlash(text) {
   return false;
 }
 
-let pendingImages = [];
+let pendingImages = [], pendingFiles = [];
 
 function updateSendReady() {
-  const ready = ($("msg-input")?.value.trim().length > 0) || pendingImages.length > 0;
+  const ready = ($("msg-input")?.value.trim().length > 0) || pendingImages.length > 0 || pendingFiles.length > 0;
   $("btn-send")?.classList.toggle("ready", ready);
 }
 
 function renderImgStrip() {
   const strip = $("img-strip");
   strip.innerHTML = "";
-  strip.classList.toggle("open", pendingImages.length > 0);
+  strip.classList.toggle("open", pendingImages.length > 0 || pendingFiles.length > 0);
   pendingImages.forEach((src, i) => {
     const box = document.createElement("div");
     box.className = "img-thumb";
@@ -1704,38 +1791,61 @@ function renderImgStrip() {
     box.querySelector("button").onclick = () => { pendingImages.splice(i, 1); renderImgStrip(); };
     strip.appendChild(box);
   });
+  pendingFiles.forEach((f, i) => {
+    const chip = document.createElement("div");
+    chip.className = "file-chip";
+    chip.title = f.name;
+    chip.innerHTML = `<span>${esc(f.name)}</span><button type="button" title="Remove">✕</button>`;
+    chip.querySelector("button").onclick = () => { pendingFiles.splice(i, 1); renderImgStrip(); };
+    strip.appendChild(chip);
+  });
   updateSendReady();
 }
 
-function addImageFiles(files) {
+async function addAttachments(files) {
   for (const f of Array.from(files || [])) {
-    if (!f.type.startsWith("image/") || pendingImages.length >= 4) continue;
-    const rd = new FileReader();
-    rd.onload = () => {
-      if (typeof rd.result === "string" && pendingImages.length < 4) {
-        pendingImages.push(rd.result);
-        renderImgStrip();
-      }
-    };
-    rd.readAsDataURL(f);
+    if (pendingImages.length + pendingFiles.length >= 4) { alert("Maximum 4 attachments per message."); break; }
+    if (f.type.startsWith("image/")) {
+      if (STATE?.provider?.is_local) { alert("Switch to a cloud model to attach images."); continue; }
+      const rd = new FileReader();
+      rd.onload = () => {
+        if (typeof rd.result === "string" && pendingImages.length + pendingFiles.length < 4) {
+          pendingImages.push(rd.result);
+          renderImgStrip();
+        }
+      };
+      rd.readAsDataURL(f);
+      continue;
+    }
+    if (f.size > 256 * 1024) { alert(`File too large (max 256 KB): ${f.name}`); continue; }
+    const buf = new Uint8Array(await f.arrayBuffer());
+    if (buf.includes(0)) { alert(`Binary file cannot be preloaded as text: ${f.name}`); continue; }
+    const content = new TextDecoder().decode(buf);
+    const ext = f.name.includes(".") ? f.name.split(".").pop().toLowerCase() : "";
+    pendingFiles.push({ name: f.name, ext, text: content });
+    renderImgStrip();
   }
 }
 
 async function sendMessage(overrideText, overrideImgs) {
   if (STREAMING) return;
-  const text = overrideText !== undefined ? overrideText : $("msg-input").value.trim();
+  const rawText = overrideText !== undefined ? overrideText : $("msg-input").value.trim();
   const imgs = overrideText !== undefined ? (overrideImgs || []) : [...pendingImages];
-  if (!text && !imgs.length) return;
+  const files = overrideText !== undefined ? [] : [...pendingFiles];
+  if (!rawText && !imgs.length && !files.length) return;
   if (overrideText === undefined) {
     $("msg-input").value = "";
     resizeInput();
     pendingImages = [];
+    pendingFiles = [];
     renderImgStrip();
   }
   closeAc();
   closeReasoningPop();
-  if (!imgs.length && text.startsWith("/") && await runLocalSlash(text)) return;
+  if (!imgs.length && !files.length && rawText.startsWith("/") && await runLocalSlash(rawText)) return;
 
+  const fileBlock = files.map((f) => `File: \`${f.name}\`\n\`\`\`${f.ext}\n${f.text}\n\`\`\``).join("\n\n");
+  const text = fileBlock ? (rawText ? `${fileBlock}\n\n${rawText}` : fileBlock) : rawText;
   lastSentPayload = { text, imgs };
   STREAMING = true;
   document.querySelector(".composer")?.classList.add("streaming");
@@ -2308,7 +2418,7 @@ function renderModalTab() {
       const q = skillFilter.trim().toLowerCase();
       const filtered = (STATE.skills || []).filter((s) => !q || s.toLowerCase().includes(q));
       list.innerHTML = "";
-      if (!filtered.length) { list.innerHTML = `<div class="muted">No matching skills in ~/.config/rs-agent/skills/</div>`; return; }
+      if (!filtered.length) { list.innerHTML = `<div class="muted">No matching skills in ~/.config/railbot/skills/</div>`; return; }
       for (const sk of filtered) {
         const on = active.includes(sk);
         const full = !on && active.length >= 3;
@@ -2367,6 +2477,11 @@ function renderModalTab() {
       await api("/api/settings/mcp", { add: { name, command, args } });
       await loadState();
     };
+  } else if (ACTIVE_TAB === "local") {
+    pane.innerHTML = `<div style="font-weight:600">Local Models</div>
+      <div class="muted">Set local server port (<code>.env</code>), pick models from any OpenAI-compatible router (<code>llama-server --models-dir</code>, Ollama, LM Studio), or link a custom script.</div>
+      <div id="loc-settings-body" style="display:flex;flex-direction:column;gap:10px;"><div class="muted">Loading local status...</div></div>`;
+    renderLocalTab();
   } else if (ACTIVE_TAB === "appearance") {
     const ap = getAppearance();
     if (noctaliaBrowse) {
@@ -2550,7 +2665,7 @@ function renderModalTab() {
 
     const thHead = document.createElement("div");
     thHead.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:8px;";
-    thHead.innerHTML = `<div><div style="font-weight:600">Themes</div><div class="muted">Fallback + custom <code>plugins/railbot/themes/*.json</code></div></div><div style="display:flex;gap:6px;"><button class="btn btn-sm" id="btn-browse-noctalia">+ Noctalia</button><button class="btn btn-sm" id="btn-reload-themes">Reload</button></div>`;
+    thHead.innerHTML = `<div><div style="font-weight:600">Themes</div><div class="muted">Fallback + custom <code>themes/*.json</code></div></div><div style="display:flex;gap:6px;"><button class="btn btn-sm" id="btn-browse-noctalia">+ Noctalia</button><button class="btn btn-sm" id="btn-reload-themes">Reload</button></div>`;
     pane.appendChild(thHead);
     $("btn-browse-noctalia").onclick = () => { noctaliaBrowse = true; noctaliaSource = "core"; noctaliaWarn = ""; renderModalTab(); };
     $("btn-reload-themes").onclick = async () => { await loadState(); const id = getAppearance().theme; if (id === "omarchy" || id === "noctalia") { await syncThemes(true, id); applyAppearance(); renderModalTab(); } };
@@ -2564,17 +2679,19 @@ function renderModalTab() {
       && (ap.uiSize || 13) === DEFAULT_APPEARANCE.uiSize
       && (ap.codeFont || "JetBrains Mono") === DEFAULT_APPEARANCE.codeFont
       && (ap.codeSize || 12) === DEFAULT_APPEARANCE.codeSize
-      && (ap.logoStyle || "a") === DEFAULT_APPEARANCE.logoStyle
+      && (ap.logoStyle || "d") === DEFAULT_APPEARANCE.logoStyle
       && getBadgeMode(ap) === DEFAULT_APPEARANCE.microBots
+      && (ap.botAnim || "blink") === DEFAULT_APPEARANCE.botAnim
       && (ap.showDesc !== false) === DEFAULT_APPEARANCE.showDesc
-      && (ap.showThink === true) === DEFAULT_APPEARANCE.showThink;
+      && (ap.showThink === true) === DEFAULT_APPEARANCE.showThink
+      && (ap.showAttach === true) === DEFAULT_APPEARANCE.showAttach;
     const ctrlHead = document.createElement("div");
     ctrlHead.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:2px;";
     ctrlHead.innerHTML = `<div><div style="font-weight:600">Interface &amp; Layout</div><div class="muted">Fonts, logo, RailBot style, and sidebar density</div></div><button class="btn btn-sm" id="btn-reset-appearance" ${isApDef ? "disabled" : ""}>↺ Reset defaults</button>`;
     pane.appendChild(ctrlHead);
     $("btn-reset-appearance").onclick = async () => {
-      const { uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, showDesc, showThink } = DEFAULT_APPEARANCE;
-      applyAppearance({ uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, showDesc, showThink });
+      const { uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, botAnim, showDesc, showThink, showAttach } = DEFAULT_APPEARANCE;
+      applyAppearance({ uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, botAnim, showDesc, showThink, showAttach });
       try { await api("/api/settings/ui", { bot_mode: true }); } catch {}
       await loadState();
     };
@@ -2617,10 +2734,10 @@ function renderModalTab() {
     const logoRow = document.createElement("div");
     logoRow.className = "setting-row";
     const curLogo = ap.logoStyle || "a";
-    logoRow.innerHTML = `<div><strong>RailBot Icons</strong><div class="muted">Accent color with eye blink on hover, or static monochrome</div></div>
+    logoRow.innerHTML = `<div><strong>Icon Color</strong><div class="muted">Accent brand icon &amp; streaming glow, or monochrome</div></div>
       <div style="display:flex;gap:4px;" class="rs-tabs">
-        <button class="rs-tab ${curLogo === "d" ? "active" : ""}" id="btn-logo-d">Live</button>
-        <button class="rs-tab ${curLogo === "a" ? "active" : ""}" id="btn-logo-a">Static</button>
+        <button class="rs-tab ${curLogo === "d" ? "active" : ""}" id="btn-logo-d">Accent</button>
+        <button class="rs-tab ${curLogo === "a" ? "active" : ""}" id="btn-logo-a">Mono</button>
       </div>`;
     pane.appendChild(logoRow);
     $("btn-logo-d").onclick = () => { applyAppearance({ logoStyle: "d" }); renderModalTab(); };
@@ -2637,6 +2754,16 @@ function renderModalTab() {
         <button class="rs-tab ${badgeMode === "none" ? "active" : ""}" id="btn-bots-none">None</button>
       </div>`;
     pane.appendChild(botRow);
+
+    const animRow = document.createElement("div");
+    animRow.className = "setting-row";
+    const curAnim = ["blink","pulse","large","dash","nod","off"].includes(ap.botAnim) ? ap.botAnim : "blink";
+    const isCompact = ap.showDesc === false;
+    const animOpts = [["blink","Blink"],["pulse","Pulse"],["large","Scan"],["dash","Dash"],["nod","Nod"],["off","Off"]];
+    animRow.innerHTML = `<div><strong>Hover Animation</strong><div class="muted">${isCompact ? "Off in Compact mode (requires Detailed sidebar)" : "Eye blink, wake pulse, scan tilt, micro-dash, nod, or off"}</div></div>
+      <div style="display:flex;gap:4px;" class="rs-tabs">${animOpts.map(([v, l]) => `<button class="rs-tab ${(isCompact ? v === "off" : curAnim === v) ? "active" : ""}" data-anim="${v}" ${isCompact ? "disabled" : ""}>${l}</button>`).join("")}</div>`;
+    pane.appendChild(animRow);
+    animRow.querySelectorAll("[data-anim]").forEach((b) => { b.onclick = () => { applyAppearance({ botAnim: b.dataset.anim }); renderModalTab(); }; });
     const setBotMode = async (microBots, bot_mode) => {
       applyAppearance({ microBots });
       try {
@@ -2661,6 +2788,12 @@ function renderModalTab() {
     r.innerHTML = `<div><strong>Auto-Expand Steps</strong><div class="muted">Expand reasoning steps by default in RailBot</div></div><button class="btn btn-sm">${ap.showThink === true ? "Expanded" : "Collapsed"}</button>`;
     r.querySelector("button").onclick = () => { applyAppearance({ showThink: ap.showThink !== true }); renderAll(); };
     pane.appendChild(r);
+
+    const attRow = document.createElement("div");
+    attRow.className = "setting-row";
+    attRow.innerHTML = `<div><strong>Attach Button (+)</strong><div class="muted">Show composer + button for files and images (paste still works)</div></div><button class="btn btn-sm">${ap.showAttach === true ? "Shown" : "Hidden"}</button>`;
+    attRow.querySelector("button").onclick = () => { applyAppearance({ showAttach: ap.showAttach !== true }); renderModalTab(); };
+    pane.appendChild(attRow);
   }
 }
 
@@ -2732,12 +2865,12 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
-$("btn-img").onclick = () => $("img-file").click();
-$("img-file").onchange = (e) => { addImageFiles(e.target.files); e.target.value = ""; };
+$("btn-attach").onclick = () => $("img-file").click();
+$("img-file").onchange = (e) => { addAttachments(e.target.files); e.target.value = ""; };
 $("msg-input").addEventListener("paste", (e) => {
   if (STATE?.provider?.is_local) return;
   const imgs = Array.from(e.clipboardData?.items || []).filter(i => i.type.startsWith("image/")).map(i => i.getAsFile()).filter(Boolean);
-  if (imgs.length) { e.preventDefault(); addImageFiles(imgs); }
+  if (imgs.length) { e.preventDefault(); addAttachments(imgs); }
 });
 $("btn-send").onclick = () => sendMessage();
 $("btn-stop").onclick = () => api("/api/stop", {});
@@ -3243,6 +3376,189 @@ $("btn-sec-pill").onclick = (e) => {
     $("btn-sec-pill").setAttribute("aria-expanded", "true");
   }
 };
+
+let localPollTimer = 0;
+function stopLocalPoll() { if (localPollTimer) { clearInterval(localPollTimer); localPollTimer = 0; } }
+function startLocalPoll(targetLabel) {
+  stopLocalPoll();
+  $("local-hud-val").textContent = `Loading ${targetLabel}...`;
+  let ticks = 0;
+  localPollTimer = setInterval(async () => {
+    ticks += 1;
+    try {
+      const st = await api("/api/local/status");
+      if (st.healthy) {
+        stopLocalPoll();
+        await loadState();
+        if ($("modal-settings").classList.contains("open") && ACTIVE_TAB === "local") renderLocalTab();
+        return;
+      }
+    } catch {}
+    if (ticks >= 75) {
+      stopLocalPoll();
+      $("local-hud-val").textContent = "Local";
+      if ($("modal-settings").classList.contains("open") && ACTIVE_TAB === "local") renderLocalTab();
+    }
+  }, 800);
+}
+
+async function renderLocalPop() {
+  const pop = $("pop-local");
+  pop.innerHTML = `<div class="muted" style="padding:6px 9px;">Checking local server...</div>`;
+  try {
+    const st = await api("/api/local/status");
+    pop.innerHTML = "";
+    if (st.cpu || st.ram) {
+      const hdr = document.createElement("div");
+      hdr.className = "muted";
+      hdr.style.cssText = "padding:4px 9px;font-size:10.5px;border-bottom:1px solid var(--border);margin-bottom:2px;";
+      hdr.textContent = [st.cpu, st.ram].filter(Boolean).join(" · ");
+      pop.appendChild(hdr);
+    }
+    const models = st.models || [];
+    if (!models.length) {
+      const em = document.createElement("div");
+      em.className = "muted"; em.style.padding = "6px 9px";
+      em.textContent = `No models on :${st.port}`;
+      pop.appendChild(em);
+    } else {
+      for (const m of models) {
+        const b = document.createElement("button");
+        b.type = "button"; b.setAttribute("role", "menuitem");
+        b.className = m.ready ? "on" : "";
+        b.disabled = m.exists === false;
+        const badge = m.ready ? "● ready" : (m.running ? "◐ loading" : (m.exists === false ? "missing" : "load"));
+        b.innerHTML = `<span style="overflow:hidden;text-overflow:ellipsis;">${esc(m.alias || m.name)}</span><span class="muted" style="font-size:10.5px;">${badge}</span>`;
+        b.onclick = async (e) => {
+          e.stopPropagation(); closeReasoningPop();
+          if (m.ready) return;
+          try {
+            const res = await api("/api/local/load", { id: m.id });
+            if (res.routed === "env") await loadState();
+            else startLocalPoll(m.alias || m.name);
+          } catch (err) { alert(err.message); }
+        };
+        pop.appendChild(b);
+      }
+    }
+    if (st.mode === "script" || st.mode === "router") {
+      const ub = document.createElement("button");
+      ub.type = "button";
+      ub.style.cssText = "border-top:1px solid var(--border);margin-top:2px;color:var(--err-text);";
+      ub.innerHTML = `<span>Unload Model</span><span>✕</span>`;
+      ub.onclick = async (e) => {
+        e.stopPropagation(); closeReasoningPop(); stopLocalPoll();
+        try { await api("/api/local/unload", { id: st.active || "" }); await loadState(); } catch (err) { alert(err.message); }
+      };
+      pop.appendChild(ub);
+    }
+    const sb = document.createElement("button");
+    sb.type = "button"; sb.style.cssText = "border-top:1px solid var(--border);margin-top:2px;";
+    sb.innerHTML = `<span>Local Models Settings…</span><span>⚙</span>`;
+    sb.onclick = (e) => { e.stopPropagation(); closeReasoningPop(); openSettings("local"); };
+    pop.appendChild(sb);
+  } catch (err) {
+    pop.innerHTML = `<div class="tool-err" style="padding:6px 9px;font-size:11px;">${esc(err.message)}</div>`;
+  }
+}
+
+$("btn-local-pill").onclick = (e) => {
+  e.stopPropagation(); closeAc();
+  const wasOpen = $("pop-local").classList.contains("open");
+  closeReasoningPop();
+  if (!wasOpen) {
+    $("pop-local").classList.add("open");
+    $("btn-local-pill").classList.add("open");
+    $("btn-local-pill").setAttribute("aria-expanded", "true");
+    renderLocalPop();
+  }
+};
+
+async function renderLocalTab() {
+  const box = $("loc-settings-body");
+  if (!box) return;
+  try {
+    const st = await api("/api/local/status");
+    if (!$("loc-settings-body") || ACTIVE_TAB !== "local") return;
+    box.innerHTML = `
+      <div class="setting-row" style="gap:10px;">
+        <div style="flex:1;min-width:0;">
+          <strong>Local Server Port (<code>LOCAL_PORT</code>)</strong>
+          <div class="muted">8080 (llama.cpp), 11434 (Ollama), 1234 (LM Studio)</div>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <input id="loc-port" type="number" min="1" max="65535" value="${esc(st.port || 8080)}" style="width:92px;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:5px 8px;font-family:var(--mono);font-size:12px;" />
+          <button type="button" class="btn btn-sm" id="btn-loc-port">Save</button>
+        </div>
+      </div>
+
+      <div class="setting-row" style="flex-direction:column;align-items:stretch;gap:8px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <div><strong>Custom Selector Script (Optional)</strong><div class="muted">Optional local hook supporting <code>--status</code> / <code>--load</code> / <code>--unload</code> JSON</div></div>
+          ${st.script ? `<button type="button" class="btn btn-sm" id="btn-loc-scr-clr">Clear</button>` : ""}
+        </div>
+        <div style="display:flex;gap:6px;">
+          <input id="loc-scr" value="${esc(st.script || "")}" placeholder="e.g. ~/scripts/local-models.py" style="flex:1;min-width:0;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:6px 8px;font-family:var(--mono);font-size:12px;" />
+          <button type="button" class="btn btn-sm btn-primary" id="btn-loc-scr-save">Save</button>
+        </div>
+      </div>
+
+      <div id="loc-err" class="tool-err" style="display:none;font-size:11.5px;"></div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:2px;">
+        <div>
+          <strong>Models</strong>
+          <span class="muted" style="margin-left:6px;">${[st.cpu, st.ram, st.healthy ? `● Ready :${st.port}` : `Idle :${st.port}`].filter(Boolean).join(" · ")}</span>
+        </div>
+        <div style="display:flex;gap:6px;">
+          ${(st.mode === "script" || st.mode === "router") && (st.healthy || st.active) ? `<button type="button" class="btn btn-sm btn-danger" id="btn-loc-unload">Unload</button>` : ""}
+          <button type="button" class="btn btn-sm" id="btn-loc-refresh">↻</button>
+        </div>
+      </div>
+      <div id="loc-models-list" style="display:flex;flex-direction:column;gap:6px;"></div>`;
+
+    const setLocErr = (m) => { const e = $("loc-err"); if (e) { e.textContent = m || ""; e.style.display = m ? "block" : "none"; } };
+    const saveLocal = async (patch) => {
+      setLocErr("");
+      try { await api("/api/settings/local", patch); await loadState(); renderLocalTab(); }
+      catch (err) { setLocErr(err.message); }
+    };
+    $("btn-loc-port").onclick = () => saveLocal({ local_port: $("loc-port").value.trim() });
+    $("btn-loc-scr-save").onclick = () => saveLocal({ local_script: $("loc-scr").value.trim() });
+    $("btn-loc-scr-clr")?.addEventListener("click", () => saveLocal({ local_script: "" }));
+    $("btn-loc-refresh").onclick = () => renderLocalTab();
+    $("btn-loc-unload")?.addEventListener("click", async () => {
+      stopLocalPoll();
+      try { await api("/api/local/unload", { id: st.active || "" }); await loadState(); renderLocalTab(); } catch (err) { setLocErr(err.message); }
+    });
+
+    const mlist = $("loc-models-list");
+    const models = st.models || [];
+    if (!models.length) {
+      mlist.innerHTML = `<div class="muted">No models detected on <code>127.0.0.1:${esc(st.port)}/v1/models</code>. Start <code>llama-server --models-dir</code>, Ollama, LM Studio, or link a script above.</div>`;
+    } else {
+      for (const m of models) {
+        const row = document.createElement("div");
+        row.className = "setting-row" + (m.ready ? " active-slot" : "");
+        const stTxt = m.ready ? "Ready" : (m.running ? "Loading…" : (m.exists === false ? "Missing" : "Load"));
+        row.innerHTML = `<div style="min-width:0;flex:1;"><strong style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;">${esc(m.name)}</strong><div class="muted" style="font-family:var(--mono);font-size:11px;">${esc(m.alias || m.id)}</div></div>
+          <button type="button" class="btn btn-sm ${m.ready ? "btn-primary" : ""}" ${m.ready || m.exists === false ? "disabled" : ""}>${stTxt}</button>`;
+        row.querySelector("button").onclick = async () => {
+          setLocErr("");
+          try {
+            const res = await api("/api/local/load", { id: m.id });
+            if (res.routed === "env") await loadState();
+            else startLocalPoll(m.alias || m.name);
+            renderLocalTab();
+          } catch (err) { setLocErr(err.message); }
+        };
+        mlist.appendChild(row);
+      }
+    }
+  } catch (err) {
+    box.innerHTML = `<div class="tool-err">${esc(err.message)}</div>`;
+  }
+}
 $("msg-input").addEventListener("input", () => { acHl = 0; resizeInput(); updateSendReady(); updateAutocomplete(); });
 $("msg-input").addEventListener("click", () => updateAutocomplete());
 document.addEventListener("click", (e) => {
@@ -3277,7 +3593,7 @@ async function loadDirBrowser(targetPath) {
     $("np-dir-cur").title = npDirCur;
     $("btn-np-up").disabled = !npDirParent;
     $("btn-np-use").disabled = !res.selectable;
-    $("btn-np-use").title = res.selectable ? "Use this folder" : "Select a subfolder (not /, $HOME, or rs-agent)";
+    $("btn-np-use").title = res.selectable ? "Use this folder" : "Select a subfolder (not /, $HOME, or railbot)";
     const list = $("np-dir-list");
     list.innerHTML = "";
     if (!res.dirs || !res.dirs.length) {

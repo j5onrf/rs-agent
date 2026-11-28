@@ -14,8 +14,8 @@ use tokio::sync::{mpsc, oneshot, Mutex};
 use rs_agent::adapter;
 use rs_agent::client::{is_local_endpoint, ChatMessage, LlmClient};
 use rs_agent::config::{
-    get_env_path, get_max_rounds, get_max_tokens, set_profile_max_tokens, strip_inline_comment, ProviderConfig,
-    ToolTier, WorkspaceConfig,
+    get_env_path, get_local_port, get_max_rounds, get_max_tokens, pick_active_model_from_list, set_profile_max_tokens,
+    strip_inline_comment, ProviderConfig, ToolTier, WorkspaceConfig,
 };
 use rs_agent::mcp::{self, McpServerConfig};
 use rs_agent::profile::{build_system_prompt, Profile, ReasoningSetting};
@@ -70,6 +70,8 @@ struct RailConfig {
     model_projects: HashMap<String, String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     model_unlinked: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    local_script: Option<String>,
 }
 
 impl Default for RailConfig {
@@ -90,6 +92,7 @@ impl Default for RailConfig {
             project_security: HashMap::new(),
             model_projects: HashMap::new(),
             model_unlinked: Vec::new(),
+            local_script: None,
         }
     }
 }
@@ -1524,6 +1527,136 @@ fn update_env_file(
     Ok(())
 }
 
+fn set_env_kv(env_path: &Path, key: &str, val: Option<&str>) -> Result<()> {
+    if let Some(parent) = env_path.parent() {
+        let _ = fs::create_dir_all(parent);
+    }
+    let raw = fs::read_to_string(env_path).unwrap_or_default();
+    let mut lines: Vec<String> = raw.lines().map(ToString::to_string).collect();
+    let mut found = false;
+    for l in &mut lines {
+        let u = l.trim().trim_start_matches('#').trim();
+        if is_env_key(u, key) {
+            *l = match val {
+                Some(v) => format!("{key}=\"{v}\""),
+                None => format!("#{u}"),
+            };
+            found = true;
+            break;
+        }
+    }
+    if !found {
+        if let Some(v) = val {
+            lines.push(format!("{key}=\"{v}\""));
+        }
+    }
+    let mut out = lines.join("\n");
+    if !out.ends_with('\n') {
+        out.push('\n');
+    }
+    let seq = TMP_SEQ.fetch_add(1, Ordering::Relaxed);
+    let tmp = env_path.with_extension(format!("env.tmp.{}.{seq}", std::process::id()));
+    fs::write(&tmp, &out)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = fs::set_permissions(&tmp, fs::Permissions::from_mode(0o600));
+    }
+    fs::rename(&tmp, env_path)?;
+    Ok(())
+}
+
+fn read_local_model_env(env_path: &Path) -> Option<String> {
+    let raw = fs::read_to_string(env_path).ok()?;
+    let lines: Vec<&str> = raw.lines().collect();
+    find_env_slot_val(&lines, "LOCAL_MODEL", false)
+}
+
+fn validate_local_script(raw: &str) -> std::result::Result<PathBuf, String> {
+    let p = expand_user_path(raw);
+    if !p.is_absolute() || !p.is_file() {
+        return Err("Script file does not exist or is not an absolute path".into());
+    }
+    let canon = p.canonicalize().map_err(|e| e.to_string())?;
+    if is_forbidden_sys_path(&canon) {
+        return Err("Script path in restricted system directory".into());
+    }
+    Ok(canon)
+}
+
+async fn run_script_json(script: &Path, args: &[&str]) -> std::result::Result<Value, String> {
+    let mut cmd = if script.extension().and_then(|e| e.to_str()) == Some("py") {
+        let mut c = tokio::process::Command::new("python3");
+        c.arg(script);
+        c
+    } else {
+        tokio::process::Command::new(script)
+    };
+    cmd.args(args)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped());
+    let out = tokio::time::timeout(std::time::Duration::from_secs(6), cmd.output())
+        .await
+        .map_err(|_| "Local selector script timed out".to_string())?
+        .map_err(|e| format!("Failed to run script: {e}"))?;
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    if !out.status.success() {
+        let msg = if stdout.trim().is_empty() { stderr.trim() } else { stdout.trim() };
+        return Err(format!("Script error: {msg}"));
+    }
+    serde_json::from_str::<Value>(stdout.trim()).map_err(|e| format!("Invalid script JSON: {e}"))
+}
+
+fn parse_local_api_models(v: &Value, env_model: Option<&str>, healthy: bool) -> (bool, Option<String>, Vec<Value>) {
+    let arr = v.get("data").and_then(|d| d.as_array()).map(Vec::as_slice).unwrap_or(&[]);
+    let has_router = arr.iter().any(|m| m.pointer("/status/value").is_some());
+    let active_id = env_model.map(ToString::to_string).or_else(|| pick_active_model_from_list(v));
+    let models = arr
+        .iter()
+        .filter_map(|m| {
+            let id = m.get("id").and_then(|x| x.as_str())?;
+            let st = m.pointer("/status/value").and_then(|x| x.as_str());
+            let ready = match st {
+                Some("loaded") => true,
+                Some(_) => false,
+                None => healthy && active_id.as_deref() == Some(id),
+            };
+            let running = ready || st == Some("loading");
+            Some(json!({ "id": id, "name": id, "alias": id, "exists": true, "running": running, "ready": ready }))
+        })
+        .collect();
+    (has_router, active_id, models)
+}
+
+async fn probe_local_api(http: &reqwest::Client, port: u16, env_model: Option<&str>) -> Value {
+    let h_url = format!("http://127.0.0.1:{port}/health");
+    let m_url = format!("http://127.0.0.1:{port}/v1/models");
+    let health_ok = match http.get(&h_url).timeout(std::time::Duration::from_millis(200)).send().await {
+        Ok(r) if r.status().is_success() => Some(true),
+        Ok(r) if r.status().as_u16() == 503 => Some(false),
+        _ => None,
+    };
+    let parsed = match http.get(&m_url).timeout(std::time::Duration::from_millis(200)).send().await {
+        Ok(r) if r.status().is_success() => r.json::<Value>().await.ok(),
+        _ => None,
+    };
+    let healthy = health_ok.unwrap_or(parsed.is_some());
+    let (has_router, active, models) = parsed
+        .as_ref()
+        .map(|v| parse_local_api_models(v, env_model, healthy))
+        .unwrap_or((false, env_model.map(ToString::to_string), Vec::new()));
+    json!({
+        "mode": if has_router { "router" } else { "http" },
+        "port": port,
+        "local_model": env_model,
+        "healthy": healthy,
+        "active": active,
+        "models": models
+    })
+}
+
 fn is_light_hex(hex: &str) -> bool {
     let h = hex.trim().trim_start_matches('#');
     if !h.is_ascii() || h.len() < 6 {
@@ -2559,10 +2692,11 @@ fn resolve_slot_provider_from_env(
 ) -> std::result::Result<ProviderConfig, String> {
     let s = slot.trim().to_ascii_uppercase();
     if s == "LOCAL" {
+        let lines: Vec<&str> = env_content.lines().collect();
         return Ok(ProviderConfig {
-            base_url: "http://127.0.0.1:8080/v1/chat/completions".into(),
+            base_url: format!("http://127.0.0.1:{}/v1/chat/completions", get_local_port()),
             api_key: "not-needed".into(),
-            model: "local-model".into(),
+            model: find_env_slot_val(&lines, "LOCAL_MODEL", false).unwrap_or_else(|| "local-model".into()),
             fallback_models: Vec::new(),
             max_tokens,
         });
@@ -2623,14 +2757,17 @@ async fn resolve_peer_provider(
     };
     if slot.eq_ignore_ascii_case("LOCAL") {
         let mut cfg = resolve_slot_provider_from_env("", "LOCAL", eff_max)?;
-        let client = reqwest::Client::builder()
-            .timeout(std::time::Duration::from_millis(500))
-            .build()
-            .unwrap_or_default();
-        if let Ok(resp) = client.get("http://127.0.0.1:8080/v1/models").send().await {
-            if let Ok(json) = resp.json::<Value>().await {
-                if let Some(id) = json.pointer("/data/0/id").and_then(|v| v.as_str()) {
-                    cfg.model = id.to_string();
+        if cfg.model == "local-model" {
+            let client = reqwest::Client::builder()
+                .timeout(std::time::Duration::from_millis(150))
+                .build()
+                .unwrap_or_default();
+            let m_url = format!("http://127.0.0.1:{}/v1/models", get_local_port());
+            if let Ok(resp) = client.get(&m_url).send().await {
+                if let Ok(json) = resp.json::<Value>().await {
+                    if let Some(id) = pick_active_model_from_list(&json) {
+                        cfg.model = id;
+                    }
                 }
             }
         }
@@ -3244,6 +3381,32 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
         return write_http_json(&mut stream, 200, &json!({ "path": rel, "content": content })).await;
     }
 
+    if method == "GET" && path == "/api/local/status" {
+        let rcfg = RailConfig::load(&app.root.join("plugins/railbot/config.json"));
+        let port = get_local_port();
+        let env_model = read_local_model_env(&get_env_path());
+        if let Some(ref script_raw) = rcfg.local_script {
+            match validate_local_script(script_raw) {
+                Ok(sp) => {
+                    let port_s = port.to_string();
+                    return match run_script_json(&sp, &["--status", "--port", &port_s]).await {
+                        Ok(mut v) => {
+                            v["mode"] = json!("script");
+                            v["port"] = json!(port);
+                            v["script"] = json!(script_raw);
+                            v["local_model"] = json!(env_model);
+                            write_http_json(&mut stream, 200, &v).await
+                        }
+                        Err(e) => write_http_err(&mut stream, 500, &e).await,
+                    };
+                }
+                Err(e) => return write_http_err(&mut stream, 400, &e).await,
+            }
+        }
+        let st = probe_local_api(&app.http, port, env_model.as_deref()).await;
+        return write_http_json(&mut stream, 200, &st).await;
+    }
+
     if method == "GET" && path == "/api/state" {
         let state_provider = ProviderConfig::load().await;
         let rail_cfg = RailConfig::load(&app.root.join("plugins/railbot/config.json"));
@@ -3339,6 +3502,20 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
             })
         };
 
+        let multi_local = if rail_cfg.local_script.is_some() {
+            true
+        } else {
+            let m_url = format!("http://127.0.0.1:{}/v1/models", get_local_port());
+            match app.http.get(&m_url).timeout(std::time::Duration::from_millis(100)).send().await {
+                Ok(resp) if resp.status().is_success() => resp
+                    .json::<Value>()
+                    .await
+                    .ok()
+                    .and_then(|v| v.get("data")?.as_array().map(|a| a.len() > 1))
+                    .unwrap_or(false),
+                _ => false,
+            }
+        };
         let provider = state_provider;
         let (slots, env_tok, _env_rnd) = read_env_slots(&get_env_path());
         let mcp_map = mcp::load_servers_config();
@@ -3384,7 +3561,8 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
                     "project_actions": rail_cfg.project_actions,
                     "project_security": rail_cfg.project_security,
                     "model_projects": rail_cfg.model_projects,
-                    "model_unlinked": rail_cfg.model_unlinked
+                    "model_unlinked": rail_cfg.model_unlinked,
+                    "local_hud": multi_local
                 }
             }),
         )
@@ -3663,6 +3841,103 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
             {
                 let _ = fs::remove_dir(parent);
             }
+        }
+        return write_http_json(&mut stream, 200, &json!({ "ok": true })).await;
+    }
+
+    if method == "POST" && path == "/api/settings/local" {
+        if let Some(p_val) = payload.get("local_port") {
+            let port_opt = match p_val.as_u64() {
+                Some(n) if (1..=65535).contains(&n) => Some(n.to_string()),
+                _ => match p_val.as_str().map(str::trim) {
+                    Some("") => None,
+                    Some(s) => match s.parse::<u16>() {
+                        Ok(n) if n > 0 => Some(n.to_string()),
+                        _ => return write_http_err(&mut stream, 400, "Invalid port (1-65535)").await,
+                    },
+                    None => None,
+                },
+            };
+            set_env_kv(&get_env_path(), "LOCAL_PORT", port_opt.as_deref())?;
+        }
+        if let Some(m_val) = payload.get("local_model").and_then(|v| v.as_str()) {
+            let m = m_val.trim();
+            if m.chars().any(char::is_control) {
+                return write_http_err(&mut stream, 400, "Invalid model name").await;
+            }
+            set_env_kv(&get_env_path(), "LOCAL_MODEL", (!m.is_empty()).then_some(m))?;
+        }
+        let cfg_res: std::result::Result<RailConfig, (u16, String)> = (|| {
+            let _guard = RAIL_CFG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+            let cfg_path = app.root.join("plugins/railbot/config.json");
+            let mut cfg = RailConfig::load_for_write(&cfg_path).map_err(|e| (500, e.to_string()))?;
+            if let Some(raw_scr) = payload.get("local_script").and_then(|v| v.as_str()) {
+                let s = raw_scr.trim();
+                cfg.local_script = if s.is_empty() {
+                    None
+                } else {
+                    Some(validate_local_script(s).map_err(|e| (400, e))?.display().to_string())
+                };
+                cfg.save(&cfg_path).map_err(|e| (500, e.to_string()))?;
+            }
+            Ok(cfg)
+        })();
+        return match cfg_res {
+            Ok(c) => write_http_json(&mut stream, 200, &json!({ "ok": true, "local_port": get_local_port(), "local_script": c.local_script })).await,
+            Err((st, msg)) => write_http_err(&mut stream, st, &msg).await,
+        };
+    }
+
+    if method == "POST" && path == "/api/local/load" {
+        let id = payload.get("id").and_then(|v| v.as_str()).unwrap_or("").trim();
+        if id.is_empty() || id.chars().any(char::is_control) {
+            return write_http_err(&mut stream, 400, "Missing model id").await;
+        }
+        let rcfg = RailConfig::load(&app.root.join("plugins/railbot/config.json"));
+        let port = get_local_port();
+        if let Some(ref script_raw) = rcfg.local_script {
+            let sp = match validate_local_script(script_raw) {
+                Ok(p) => p,
+                Err(e) => return write_http_err(&mut stream, 400, &e).await,
+            };
+            let port_s = port.to_string();
+            return match run_script_json(&sp, &["--load", id, "--port", &port_s]).await {
+                Ok(v) if v.get("ok").and_then(|x| x.as_bool()) == Some(true) => write_http_json(&mut stream, 200, &v).await,
+                Ok(v) => write_http_err(&mut stream, 400, v.get("error").and_then(|x| x.as_str()).unwrap_or("Failed to load model")).await,
+                Err(e) => write_http_err(&mut stream, 500, &e).await,
+            };
+        }
+        set_env_kv(&get_env_path(), "LOCAL_MODEL", Some(id))?;
+        let load_url = format!("http://127.0.0.1:{port}/models/load");
+        let router_ok = app.http
+            .post(&load_url)
+            .json(&json!({ "model": id }))
+            .timeout(std::time::Duration::from_secs(3))
+            .send()
+            .await
+            .is_ok_and(|r| r.status().is_success());
+        return write_http_json(&mut stream, 200, &json!({ "ok": true, "routed": if router_ok { "router" } else { "env" } })).await;
+    }
+
+    if method == "POST" && path == "/api/local/unload" {
+        let rcfg = RailConfig::load(&app.root.join("plugins/railbot/config.json"));
+        let port = get_local_port();
+        if let Some(ref script_raw) = rcfg.local_script {
+            let sp = match validate_local_script(script_raw) {
+                Ok(p) => p,
+                Err(e) => return write_http_err(&mut stream, 400, &e).await,
+            };
+            return match run_script_json(&sp, &["--unload"]).await {
+                Ok(v) => write_http_json(&mut stream, 200, &v).await,
+                Err(e) => write_http_err(&mut stream, 500, &e).await,
+            };
+        }
+        let target = payload.get("id").and_then(|v| v.as_str()).map(str::trim).filter(|s| !s.is_empty()).map(ToString::to_string)
+            .or_else(|| read_local_model_env(&get_env_path()));
+        set_env_kv(&get_env_path(), "LOCAL_MODEL", None)?;
+        if let Some(id) = target {
+            let unload_url = format!("http://127.0.0.1:{port}/models/unload");
+            let _ = app.http.post(&unload_url).json(&json!({ "model": id })).timeout(std::time::Duration::from_secs(2)).send().await;
         }
         return write_http_json(&mut stream, 200, &json!({ "ok": true })).await;
     }
@@ -5487,6 +5762,27 @@ hi").unwrap();
         // Local llama.cpp: prefers hardware predicted_tps
         let (_, _, tps_l) = compute_turn_metrics(500, 100, 40, 600, Some(87.4), Some(1.2), "ok", Some("t"), 1.3);
         assert!((tps_l - 87.4).abs() < 0.01);
+    }
+
+    #[test]
+    fn test_parse_local_api_models_handles_router_and_openai_lists() {
+        let router = json!({
+            "data": [
+                { "id": "a.gguf", "status": { "value": "unloaded" } },
+                { "id": "b.gguf", "status": { "value": "loaded" } }
+            ]
+        });
+        let (is_router, active, items) = parse_local_api_models(&router, None, true);
+        assert!(is_router);
+        assert_eq!(active.as_deref(), Some("b.gguf"));
+        assert_eq!(items[0]["ready"], false);
+        assert_eq!(items[1]["ready"], true);
+
+        let ollama = json!({ "data": [{ "id": "qwen3:8b" }, { "id": "lfm3:1.7b" }] });
+        let (is_r2, act2, it2) = parse_local_api_models(&ollama, Some("lfm3:1.7b"), true);
+        assert!(!is_r2);
+        assert_eq!(act2.as_deref(), Some("lfm3:1.7b"));
+        assert_eq!(it2[1]["ready"], true);
     }
 
     #[test]

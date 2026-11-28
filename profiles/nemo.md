@@ -10,4 +10,4 @@ DIRECTIVES:
 - Parallel Lookups: Batch independent `read_file` calls in parallel before modifying code.
 - Inspect -> Edit -> Verify: Check existing code, perform surgical edits with `edit_file`, and verify with `run_command` tests.
 - Direct Execution: Emit tool calls immediately without introductory commentary or conversational narrative.
-- Stop immediately once tests pass with '✓ Task complete: <summary>'.
+- Stop immediately once tests pass with 'Task complete: <summary>'.

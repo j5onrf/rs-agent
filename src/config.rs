@@ -106,6 +106,29 @@ pub fn get_env_path() -> PathBuf {
     dirs::home_dir().map(|h| h.join(".config/rs-agent/.env")).unwrap_or_else(|| PathBuf::from(".env"))
 }
 
+pub fn parse_local_port(env_content: &str) -> Option<u16> {
+    get_env_val(env_content, "LOCAL_PORT").and_then(|v| v.parse::<u16>().ok()).filter(|&p| p > 0)
+}
+
+pub fn get_local_port() -> u16 {
+    if let Ok(content) = fs::read_to_string(get_env_path()) {
+        if let Some(p) = parse_local_port(&content) {
+            return p;
+        }
+    }
+    std::env::var("LOCAL_PORT").ok().and_then(|v| v.parse::<u16>().ok()).filter(|&p| p > 0).unwrap_or(8080)
+}
+
+pub fn pick_active_model_from_list(json: &serde_json::Value) -> Option<String> {
+    let arr = json.get("data").and_then(|d| d.as_array())?;
+    if let Some(loaded) = arr.iter().find(|m| m.pointer("/status/value").and_then(|v| v.as_str()) == Some("loaded")) {
+        if let Some(id) = loaded.get("id").and_then(|v| v.as_str()) {
+            return Some(id.to_string());
+        }
+    }
+    arr.first().and_then(|m| m.get("id")).and_then(|v| v.as_str()).map(ToString::to_string)
+}
+
 static PROFILE_MAX_TOKENS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
 pub fn set_profile_max_tokens(val: Option<usize>) {
@@ -166,12 +189,15 @@ pub struct ProviderConfig {
 }
 
 async fn probe_local_model() -> String {
-    let client = reqwest::Client::builder().timeout(std::time::Duration::from_millis(500)).build().unwrap_or_default();
-
-    if let Ok(resp) = client.get("http://127.0.0.1:8080/v1/models").send().await {
+    static LOCAL_HTTP: std::sync::OnceLock<reqwest::Client> = std::sync::OnceLock::new();
+    let client = LOCAL_HTTP.get_or_init(|| {
+        reqwest::Client::builder().timeout(std::time::Duration::from_millis(150)).build().unwrap_or_default()
+    });
+    let url = format!("http://127.0.0.1:{}/v1/models", get_local_port());
+    if let Ok(resp) = client.get(&url).send().await {
         if let Ok(json) = resp.json::<serde_json::Value>().await {
-            if let Some(id) = json.pointer("/data/0/id").and_then(|v| v.as_str()) {
-                return id.to_string();
+            if let Some(id) = pick_active_model_from_list(&json) {
+                return id;
             }
         }
     }
@@ -264,9 +290,12 @@ impl ProviderConfig {
             }
         }
 
-        // 3. Fallback: Local llama-server on :8080
-        let base_url = "http://127.0.0.1:8080/v1/chat/completions".to_string();
-        let model = probe_local_model().await;
+        // 3. Fallback: Local server on LOCAL_PORT (default :8080)
+        let base_url = format!("http://127.0.0.1:{}/v1/chat/completions", get_local_port());
+        let model = match get_env_val(&env_content, "LOCAL_MODEL") {
+            Some(m) => m,
+            None => probe_local_model().await,
+        };
 
         ProviderConfig { base_url, api_key: "not-needed".to_string(), model, fallback_models: Vec::new(), max_tokens }
     }
@@ -322,6 +351,15 @@ mod tests {
         let (primary, fallbacks) = parse_model_list("DeepSeek-V4.1-Flash, Qwen3.8-27B, Gemma-4-31B-IT,");
         assert_eq!(primary, "DeepSeek-V4.1-Flash");
         assert_eq!(fallbacks, vec!["Qwen3.8-27B", "Gemma-4-31B-IT"]);
+    }
+
+    #[test]
+    fn test_local_port_and_router_model_pick() {
+        assert_eq!(parse_local_port("#LOCAL_PORT=\"11434\"\n"), None);
+        assert_eq!(parse_local_port("LOCAL_PORT=\"0\"\n"), None);
+        assert_eq!(parse_local_port("LOCAL_PORT=\"11434\" # ollama\n"), Some(11434));
+        let v = serde_json::json!({"data": [{"id": "a.gguf", "status": {"value": "unloaded"}}, {"id": "b.gguf", "status": {"value": "loaded"}}]});
+        assert_eq!(pick_active_model_from_list(&v).as_deref(), Some("b.gguf"));
     }
 
     #[test]

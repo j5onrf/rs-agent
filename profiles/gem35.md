@@ -1,7 +1,6 @@
 ---
 description: "Google Gemini 3.5 Flash Lite High-Speed Conversational & Systems Engineer"
 core4: true
-ctx: 65536
 reasoning_budget: medium
 provider: GEMINI
 ---
