@@ -59,13 +59,13 @@
 
 ---
 
-## <img alt="rs-rail" src="assets/railbot-button.svg" width="27" height="27" /> RailBot (plugin / app)
+## <img alt="rs-rail" src="assets/railbot-button-e.svg" width="27" height="27" /> RailBot (plugin / app)
 
 **RailBot** is a native web and desktop UI in a single Rust binary with `ui.html` compiled in, running on `http://127.0.0.1:24243` and built directly on `rs-agent`.
 
 | **Interactive Demo** · [j5onrf.github.io/railbot](https://j5onrf.github.io/railbot) |
 | :--- |
-| [<img alt="RailBot — Local-First Desktop & Web UI" src="assets/rb-rounded.png" />](https://j5onrf.github.io/railbot) |
+| [<img alt="RailBot — Local-First Desktop & Web UI" src="assets/rb-rounded1.png" />](https://j5onrf.github.io/railbot) |
 
 | Feature | Mechanism | Behavior |
 | :--- | :--- | :--- |
