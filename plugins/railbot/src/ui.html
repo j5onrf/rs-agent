@@ -1297,7 +1297,7 @@ function renderTopbarProfile(ap) {
   const hudParts = String(ap.hud_summary || "").split(" · ").filter(Boolean);
   const cols = (ap.is_agent && isBotMode() && Array.isArray(ap.collaborators)) ? ap.collaborators : [];
   const peerProv = isBotMode() ? (STATE?.projects?.find((p) => p.name === ap.name)?.peer_provider || "") : "";
-  if (cols.length || peerProv) hudParts.push("mb");
+  if (cols.length || peerProv) hudParts.push("rb");
   $("tb-profile").innerHTML = `<strong>${esc(dispName)}</strong>${hudParts.map(t => `<span>${esc(t)}</span>`).join("")}`;
   const projTip = dispName !== ap.name ? `${dispName} (${ap.name})` : ap.name;
   const colTip = cols.length ? `\nAuto-call: ${cols.join(", ")}` : "";
@@ -3987,7 +3987,7 @@ function renderCallModal() {
   };
   const callerProv = STATE?.projects?.find((p) => p.name === ap.name)?.peer_provider || "";
   const callerHasMb = (ap.is_agent && (ap.collaborators || []).length > 0) || Boolean(callerProv);
-  $("call-caller").innerHTML = `${botSvg(ap.name, 18)}<span class="call-meta"><span class="call-name">${esc(projDisplay(ap.name))}</span>${subRow(callerHasMb ? "mb" : "", callerProv)}</span>`;
+  $("call-caller").innerHTML = `${botSvg(ap.name, 18)}<span class="call-meta"><span class="call-name">${esc(projDisplay(ap.name))}</span>${subRow(callerHasMb ? "rb" : "", callerProv)}</span>`;
   const tgtSub = (p) => subRow(
     p.name === "chat" ? "no tools" : "",
     (ap.collaborators || []).includes(p.name) ? "linked" : "",
