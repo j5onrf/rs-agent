@@ -1035,6 +1035,7 @@ const SLASH_COMMANDS: &[(&str, &str)] = &[
     ("/b", "Cycle box theme (1-8)"),
     ("/pad", "Toggle spaced layout"),
     ("/tk", "Cycle thinking view"),
+    ("/com", "Compact older turns -> .rs/history.md"),
     ("/r", "Reset session"),
     ("/clear", "Clear screen"),
 ];
@@ -1434,6 +1435,9 @@ mod tests {
 
         let box_q: Vec<char> = "/box".chars().collect();
         assert!(slash_matches(&box_q).is_empty());
+
+        let com: Vec<char> = "/com".chars().collect();
+        assert_eq!(slash_matches(&com).first().map(|x| x.0), Some("/com"));
     }
 
     #[test]

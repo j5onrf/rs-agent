@@ -15,6 +15,7 @@ use crate::config::{self, ProviderConfig, WorkspaceConfig};
 use crate::profile::{self, Profile, ReasoningSetting};
 use crate::security::SecurityBoundary;
 use crate::skill::Skill;
+use crate::state;
 use crate::tools;
 
 struct SessionState {
@@ -192,6 +193,10 @@ fn get_available_commands() -> Value {
             "description": "Execute autonomous goal loop with verification (/task <goal>)"
         }),
         json!({
+            "name": "compact",
+            "description": "Compact older turns into .rs/history.md (/compact [N|on|off])"
+        }),
+        json!({
             "name": "reset",
             "description": "Reset conversation history and active turn context"
         }),
@@ -325,6 +330,7 @@ async fn run_agent_round(
     reasoning: Option<ReasoningSetting>,
     tools_schema: Option<Value>,
     history: &mut Vec<ChatMessage>,
+    last_used_tokens: &mut usize,
     cancel_flag: &Arc<AtomicBool>,
     pending_perms: &Arc<Mutex<HashMap<u64, oneshot::Sender<Value>>>>,
     rpc_id_gen: &Arc<AtomicU64>,
@@ -348,7 +354,8 @@ async fn run_agent_round(
         .await;
 
     match stream_res {
-        Ok((reply, reasoning_text, tool_calls, _stats)) => {
+        Ok((reply, reasoning_text, tool_calls, stats)) => {
+            *last_used_tokens = stats.prompt_tokens + stats.completion_tokens;
             if cancel_flag.load(Ordering::SeqCst) {
                 send_acp_chunk(sid, "\n\n*(Cancelled)*", false);
                 return TurnOutcome { reply, had_tools: false, declined: false, cancelled: true, errored: false };
@@ -797,6 +804,37 @@ pub async fn run_bridge() -> Result<()> {
 
                 let pre_clean = sanitize_t3_prompt(&raw_user_text);
 
+                if let Some(cmd) = state::parse_compact_cmd(&pre_clean) {
+                    let msg = {
+                        let mut lock = sessions.lock().await;
+                        if let Some(sess) = lock.get_mut(&sid) {
+                            match cmd {
+                                state::CompactCmd::Now(keep) => {
+                                    let d = state::compact_messages(Some(&sess.workspace), &mut sess.history, keep);
+                                    if d == 0 {
+                                        format!("Nothing to compact yet (keeping last {} turn(s)).", keep)
+                                    } else {
+                                        format!("✓ Compacted {} older turn(s) -> `.rs/history.md` (kept last {}).", d, keep)
+                                    }
+                                }
+                                state::CompactCmd::AutoOn => {
+                                    state::set_auto_compact(true);
+                                    "✓ Auto-compact enabled (75% ceiling).".to_string()
+                                }
+                                state::CompactCmd::AutoOff => {
+                                    state::set_auto_compact(false);
+                                    "✓ Auto-compact disabled.".to_string()
+                                }
+                            }
+                        } else {
+                            "No active session.".to_string()
+                        }
+                    };
+                    send_acp_chunk(&sid, &msg, false);
+                    send_rpc(req_id, Some(json!({ "stopReason": "end_turn" })), None);
+                    continue;
+                }
+
                 if pre_clean == "/reset" || pre_clean == "/c" || pre_clean == "/clear" {
                     let ws_opt = {
                         let lock = sessions.lock().await;
@@ -934,6 +972,8 @@ pub async fn run_bridge() -> Result<()> {
 
                     let boundary = SecurityBoundary::new_headless(&workspace);
                     let max_rounds = if is_agent { config::get_max_rounds() } else { 1 };
+                    let mut last_used_tokens = 0usize;
+                    let mut had_success = false;
 
                     for turn in 0..max_rounds {
                         if is_task_cmd {
@@ -950,6 +990,7 @@ pub async fn run_bridge() -> Result<()> {
                             sess_reasoning.clone(),
                             tools_schema.clone(),
                             &mut history,
+                            &mut last_used_tokens,
                             &cancel_flag,
                             &pending_perms,
                             &rpc_id_gen,
@@ -959,6 +1000,7 @@ pub async fn run_bridge() -> Result<()> {
                         if outcome.errored || outcome.cancelled || outcome.declined {
                             break;
                         }
+                        had_success = true;
 
                         if !outcome.had_tools {
                             if !is_task_cmd {
@@ -969,6 +1011,29 @@ pub async fn run_bridge() -> Result<()> {
                                 break;
                             }
                             history.push(ChatMessage::user("Continue with the next action."));
+                        }
+
+                        let _ = state::auto_compact_if_needed(
+                            &workspace,
+                            &mut history,
+                            last_used_tokens,
+                            config::get_max_tokens(),
+                        );
+                    }
+
+                    if had_success {
+                        let dropped = state::auto_compact_if_needed(
+                            &workspace,
+                            &mut history,
+                            last_used_tokens,
+                            config::get_max_tokens(),
+                        );
+                        if dropped > 0 {
+                            send_acp_chunk(
+                                &sid,
+                                &format!("\n\n*(Auto-compacted {} older turn(s) -> `.rs/history.md`)*", dropped),
+                                false,
+                            );
                         }
                     }
 

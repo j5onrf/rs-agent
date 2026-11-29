@@ -974,6 +974,7 @@ const SLASH_CMDS = [
   { cmd: "/p", desc: "Select agent profile" },
   { cmd: "/ms", desc: "Providers & models" },
   { cmd: "/tk", desc: "Toggle auto-expand steps" },
+  { cmd: "/com", desc: "Compact older turns -> .rs/history.md" },
   { cmd: "/export", desc: "Export transcript to .rs/transcripts/" },
   { cmd: "/call", desc: "Ask another project bot" },
 ];
@@ -1747,6 +1748,18 @@ async function runLocalSlash(text) {
       await executePeerCall(matched.name, "none", promptText);
     } else {
       openCallModal(matched ? matched.name : targetToken, promptText);
+    }
+    return true;
+  }
+  if (low === "/com" || low === "/compact" || low.startsWith("/com ") || low.startsWith("/compact ")) {
+    const arg = text.trim().split(/\s+/).slice(1).join(" ");
+    const res = await api("/api/compact", { arg });
+    await loadState();
+    const inp = $("msg-input");
+    if (inp && res?.message) {
+      const prev = inp.placeholder;
+      inp.placeholder = res.message;
+      setTimeout(() => { inp.placeholder = prev; }, 3500);
     }
     return true;
   }
@@ -2815,6 +2828,7 @@ function updateAutocomplete() {
   if (acHl >= acItems.length) acHl = 0;
 
   const pop = $("ac-pop");
+  const prevScroll = pop.scrollTop;
   pop.innerHTML = "";
   acItems.forEach((it, idx) => {
     const btn = document.createElement("button");
@@ -2824,6 +2838,8 @@ function updateAutocomplete() {
     pop.appendChild(btn);
   });
   pop.classList.add("open");
+  pop.scrollTop = prevScroll;
+  pop.querySelector(".ac-item.hl")?.scrollIntoView({ block: "nearest" });
 }
 
 async function pickAcItem(idx) {

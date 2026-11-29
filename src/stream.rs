@@ -26,6 +26,7 @@ pub struct StreamRenderer {
     pub thinking_chars: usize,
     pub answer_chars: usize,
     pub first_token_time: Option<Instant>,
+    last_think_draw: Option<Instant>,
 }
 
 impl StreamRenderer {
@@ -47,6 +48,7 @@ impl StreamRenderer {
             thinking_chars: 0,
             answer_chars: 0,
             first_token_time: None,
+            last_think_draw: None,
         }
     }
 
@@ -60,6 +62,10 @@ impl StreamRenderer {
         let mut handle = stdout.lock();
         if self.at_line_start {
             let clean = self.think_word_buf.trim_start();
+            if clean.is_empty() {
+                self.think_word_buf.clear();
+                return;
+            }
             let prefix = if self.show_thinking == Some(true) {
                 if !self.glyph_emitted {
                     self.glyph_emitted = true;
@@ -132,7 +138,8 @@ impl StreamRenderer {
                 self.at_line_start = true;
                 self.think_col = 0;
                 if self.show_thinking == Some(false) {
-                    print!("  \x1b[2;3m∴ …\x1b[0m");
+                    self.last_think_draw = self.first_token_time;
+                    print!("  \x1b[2;3m∴ Thinking…\x1b[0m");
                     let _ = io::stdout().flush();
                 } else if self.show_thinking.is_none() {
                     self.glyph_emitted = true;
@@ -142,6 +149,12 @@ impl StreamRenderer {
             }
 
             if self.show_thinking == Some(false) {
+                if self.last_think_draw.map(|t| t.elapsed().as_millis() >= 80).unwrap_or(true) {
+                    let secs = self.first_token_time.map(|t| t.elapsed().as_secs_f64()).unwrap_or(0.0);
+                    print!("\r\x1b[2K  \x1b[2;3m∴ Thinking… {:.1}s\x1b[0m", secs);
+                    let _ = io::stdout().flush();
+                    self.last_think_draw = Some(Instant::now());
+                }
                 return;
             }
 
@@ -154,7 +167,9 @@ impl StreamRenderer {
                         let mut handle = stdout.lock();
                         if self.at_line_start {
                             if self.show_thinking == Some(true) {
-                                let _ = writeln!(handle);
+                                if self.glyph_emitted {
+                                    let _ = writeln!(handle);
+                                }
                             } else if self.glyph_emitted {
                                 self.glyph_emitted = false;
                                 let _ = writeln!(handle, "\x1b[0m");
@@ -291,5 +306,15 @@ mod tests {
         assert_eq!(r.answer_chars, 0);
         assert!(!r.bullet_started);
         assert!(!r.answer_started);
+    }
+
+    #[test]
+    fn test_leading_thinking_whitespace_defers_glyph() {
+        let mut r = StreamRenderer::new(true);
+        r.show_thinking = Some(true);
+        r.on_chunk("\n  ", true);
+        assert!(!r.glyph_emitted);
+        r.on_chunk("step ", true);
+        assert!(r.glyph_emitted);
     }
 }

@@ -476,6 +476,14 @@ impl LlmClient {
 
         if let Some(arr) = sanitized_messages.as_array_mut() {
             sanitize_tool_pairing(arr);
+            // Strip prior-turn reasoning_content; keep intra-turn reasoning for DeepSeek/Qwen tool loops.
+            if let Some(last_user) = arr.iter().rposition(|m| m.get("role").and_then(|r| r.as_str()) == Some("user")) {
+                for msg in &mut arr[..last_user] {
+                    if let Some(obj) = msg.as_object_mut() {
+                        obj.remove("reasoning_content");
+                    }
+                }
+            }
         }
 
         if is_google {
@@ -1271,5 +1279,32 @@ mod tests {
         assert_eq!(stats.total_tokens, 720);
         assert_eq!(stats.cached_tokens, 100);
         assert_eq!(stats.predicted_tps, Some(94.5));
+    }
+
+    #[test]
+    fn test_strips_prior_turn_reasoning_keeps_active_turn_reasoning() {
+        let cfg = ProviderConfig {
+            base_url: "http://127.0.0.1:8080/v1/chat/completions".into(),
+            api_key: "not-needed".into(),
+            model: "LFM3-1.7B".into(),
+            fallback_models: Vec::new(),
+            max_tokens: 8192,
+        };
+        let client = LlmClient::new(cfg);
+        let mut active_asst = ChatMessage::assistant_with_reasoning("", Some("active thought".into()));
+        active_asst.tool_calls = Some(serde_json::json!([
+            { "id": "c1", "type": "function", "function": { "name": "read_file", "arguments": "{}" } }
+        ]));
+        let msgs = vec![
+            ChatMessage::system("sys"),
+            ChatMessage::user("q1"),
+            ChatMessage::assistant_with_reasoning("a1", Some("old thought".into())),
+            ChatMessage::user("q2"),
+            active_asst,
+            ChatMessage::tool_response("c1".into(), "ok".into()),
+        ];
+        let body = client.build_request_body(&msgs, None);
+        assert!(body["messages"][2].get("reasoning_content").is_none());
+        assert_eq!(body["messages"][4]["reasoning_content"], "active thought");
     }
 }

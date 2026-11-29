@@ -3636,6 +3636,42 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
         return write_http_json(&mut stream, 200, &json!({ "ok": true })).await;
     }
 
+    if method == "POST" && path == "/api/compact" {
+        let arg = payload.get("arg").and_then(|v| v.as_str()).unwrap_or("").trim();
+        let raw_cmd = if arg.is_empty() { "/com".to_string() } else { format!("/com {arg}") };
+        let Some(cmd) = state::parse_compact_cmd(&raw_cmd) else {
+            return write_http_err(&mut stream, 400, "Usage: /com [N|on|off]").await;
+        };
+        let active = app.active_project.lock().await.clone();
+        let mut lock = app.sessions.lock().await;
+        let sess = lock.entry(active.clone()).or_insert_with(|| app.load_or_init_session(&active));
+        let msg = match cmd {
+            state::CompactCmd::Now(keep) => {
+                let d = state::compact_messages(Some(&sess.workspace), &mut sess.llm_history, keep);
+                if d == 0 {
+                    format!("Nothing to compact yet (keeping last {keep} turn(s)).")
+                } else {
+                    let chars: usize = sess.llm_history.iter().map(|m| m.content_as_str().chars().count()).sum();
+                    if let Some(ref mut st) = sess.last_stats {
+                        st.prompt_tokens = (chars * 10) / 36;
+                        st.completion_tokens = 0;
+                    }
+                    save_rail_session(sess);
+                    format!("✓ Compacted {d} older turn(s) -> .rs/history.md (kept last {keep})")
+                }
+            }
+            state::CompactCmd::AutoOn => {
+                state::set_auto_compact(true);
+                "✓ Auto-compact: on (75% ctx)".to_string()
+            }
+            state::CompactCmd::AutoOff => {
+                state::set_auto_compact(false);
+                "✓ Auto-compact: off".to_string()
+            }
+        };
+        return write_http_json(&mut stream, 200, &json!({ "ok": true, "message": msg })).await;
+    }
+
     if method == "POST" && path == "/api/export" {
         let active = app.active_project.lock().await.clone();
         let lock = app.sessions.lock().await;
@@ -4463,6 +4499,12 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
                     }
                     if is_task && !tools::is_task_complete(&reply) {
                         history.push(ChatMessage::user("Continue with the next action."));
+                        let _ = state::auto_compact_if_needed(
+                            &workspace,
+                            &mut history,
+                            prompt_tokens + completion_tokens,
+                            get_max_tokens(),
+                        );
                         continue;
                     }
                     exited_early = true;
@@ -4812,6 +4854,13 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
                                 sess.ui_history.pop();
                             }
                         } else {
+                            let used_tok = last_stats.as_ref().map(|s| s.prompt_tokens + s.completion_tokens).unwrap_or(0);
+                            let _ = state::auto_compact_if_needed(
+                                &sess.workspace,
+                                &mut history,
+                                used_tok,
+                                get_max_tokens(),
+                            );
                             sess.llm_history = history;
                             sess.ui_history.extend(new_ui_items);
                             if last_stats.is_some() {

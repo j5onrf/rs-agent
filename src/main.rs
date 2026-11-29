@@ -566,6 +566,16 @@ async fn execute_task_loop(
         if !ran_tools {
             history.push(ChatMessage::user("Continue with the next action."));
         }
+        let used_tok = stats.prompt_tokens + stats.completion_tokens;
+        let d = state::auto_compact_if_needed(
+            target_dir,
+            history,
+            used_tok,
+            rs_agent::config::get_max_tokens(),
+        );
+        if d > 0 {
+            println!("  \x1b[2m[compact] Archived {} older turn(s) to .rs/history.md\x1b[0m", d);
+        }
         persist_cli_history(target_dir, history);
     }
 
@@ -1010,6 +1020,32 @@ async fn run_session(target_dir: &Path, is_agent_init: bool) -> anyhow::Result<(
             continue;
         }
 
+        if let Some(cmd) = state::parse_compact_cmd(input) {
+            match cmd {
+                state::CompactCmd::Now(keep) => {
+                    let dropped = state::compact_messages(Some(target_dir), &mut history, keep);
+                    if dropped == 0 {
+                        println!("  \x1b[2mNothing to compact yet (keeping last {} turn(s)).\x1b[0m\n", keep);
+                    } else {
+                        persist_cli_history(target_dir, &history);
+                        println!(
+                            "  \x1b[1;32m✓\x1b[0m \x1b[2mCompacted {} older turn(s) -> .rs/history.md (kept last {})\x1b[0m\n",
+                            dropped, keep
+                        );
+                    }
+                }
+                state::CompactCmd::AutoOn => {
+                    state::set_auto_compact(true);
+                    println!("  \x1b[1;32m✓\x1b[0m \x1b[2mAuto-compact:\x1b[0m \x1b[1;36mon (75% ctx)\x1b[0m\n");
+                }
+                state::CompactCmd::AutoOff => {
+                    state::set_auto_compact(false);
+                    println!("  \x1b[1;33m✓\x1b[0m \x1b[2mAuto-compact:\x1b[0m \x1b[1;33moff\x1b[0m\n");
+                }
+            }
+            continue;
+        }
+
         if input == "/r" || input == "/reset" {
             print!("\x1b[1A\r\x1b[2K");
             let _ = io::stdout().flush();
@@ -1077,6 +1113,8 @@ async fn run_session(target_dir: &Path, is_agent_init: bool) -> anyhow::Result<(
         println!();
         io::stdout().flush()?;
 
+        let mut last_used_tokens = 0usize;
+        let mut had_success = false;
         history.push(ChatMessage::user(input));
 
         for round in 0..max_rounds {
@@ -1108,6 +1146,8 @@ async fn run_session(target_dir: &Path, is_agent_init: bool) -> anyhow::Result<(
                 }
             };
 
+            last_used_tokens = stats.prompt_tokens + stats.completion_tokens;
+            had_success = true;
             if tool_calls.is_none() || tool_calls.as_ref().map(|v| v.is_empty()).unwrap_or(true) {
                 let stat_str = renderer.finish_with_print(&stats, history_char_count(&history), current_box_style != 7 && current_box_style != 8);
                 last_stat_line = Some(stat_str);
@@ -1142,6 +1182,17 @@ async fn run_session(target_dir: &Path, is_agent_init: bool) -> anyhow::Result<(
             execute_tool_batch(&calls, target_dir, &boundary, cfg.adapters, &mut history, &mut spinner).await;
         }
         if history.len() > 1 {
+            if had_success {
+                let dropped = state::auto_compact_if_needed(
+                    target_dir,
+                    &mut history,
+                    last_used_tokens,
+                    rs_agent::config::get_max_tokens(),
+                );
+                if dropped > 0 {
+                    println!("  \x1b[2m[compact] Archived {} older turn(s) to .rs/history.md\x1b[0m\n", dropped);
+                }
+            }
             persist_cli_history(target_dir, &history);
         }
     }

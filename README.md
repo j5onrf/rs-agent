@@ -43,7 +43,7 @@
 | <img alt="" src="assets/prompt2.svg" width="14" height="14" /> `ai init [path]` | **Workspace Agent** | Autonomous project workspace with tool execution & security sandbox |
 
 **In-Session Slash Commands:**
-`/p` profile select • `/ms` model select • `/task` goal loop • `/t3` launch ADE • `/s` toggle skills • `/b [1-8]` box themes • `/pad` spacing • `/tk` thinking view • `/r` reset
+`/p` profile select • `/ms` model select • `/task` goal loop • `/t3` launch ADE • `/s` toggle skills • `/b [1-8]` box themes • `/pad` spacing • `/tk` thinking view • `/com` compact history • `/r` reset
 
 ---
 
@@ -151,7 +151,8 @@ Terminal Input ─▶ rs-hook.sh (<0.2ms) ─▶ matcher.rs (rs-context.md) ─�
                                             └── mcp.rs      (MCP plugins + per-profile mcp_tools filter)
 ```
 
-* **Streaming & Retries (`client.rs`):** Talks straight to provider APIs without an external SDK, so local `llama-server` prompt caching and reasoning work natively. Retries brief rate limits or server errors up to 2 times (`Retry-After`), or switches to the next model in comma-separated `*_MODEL` lists after `15s` (`↳ <model>`).
+* **Streaming & Retries (`client.rs`):** Talks straight to provider APIs without an external SDK, so local `llama-server` prompt caching and reasoning work natively. Strips prior-turn `reasoning_content` on the wire (keeping intra-turn tool reasoning), retries brief rate limits or server errors up to 2 times (`Retry-After`), or switches to the next model in comma-separated `*_MODEL` lists after `15s` (`↳ <model>`).
+* **Deterministic Compaction (`state.rs`):** Auto-compacts older turns at 75% of `AI_MAX_TOKENS` / `ctx` (on by default; `/com [N|on|off]`), archiving dropped turns verbatim to `.rs/history.md` while keeping the system prefix KV-cached.
 * **Tool Runner (`tools.rs`):** Runs read-only lookups (`read_file`, `list_dir`, `search_code`) in parallel, applies file edits with whitespace and fuzzy matching plus inline diffs, and stops hung shell commands after `30s`.
 * **Input Cleanup (`adapter.rs`):** Strips copied line numbers (`12: `), fixes `/workspace/` paths, and repairs broken JSON tool arguments from small local models.
 * **Sandbox (`security.rs`):** Resolves symlinks to keep file access inside the workspace, and prompts before running risky commands (`rm`, `pip`, `sudo`).
@@ -174,7 +175,7 @@ Terminal Input ─▶ rs-hook.sh (<0.2ms) ─▶ matcher.rs (rs-context.md) ─�
 
 ### Context Ceilings (`AI_MAX_TOKENS`)
 
-File reads and shell output scale with `AI_MAX_TOKENS`, spilling overflows to `.rs/scratchpad.log`:
+File reads and shell output scale with `AI_MAX_TOKENS`, spilling overflows to `.rs/scratchpad.log` and auto-compacting older turns to `.rs/history.md` at 75%:
 
 | `AI_MAX_TOKENS` | `read_file` Ceiling | `run_command` Cap | `search_code` Cap |
 | :--- | :---: | :---: | :---: |
