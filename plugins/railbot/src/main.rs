@@ -1815,18 +1815,6 @@ fn load_live_theme(themes_dir: &Path, target: &str) -> Option<Value> {
     }
 }
 
-#[cfg(test)]
-fn load_themes(themes_dir: &Path) -> Vec<Value> {
-    let mut out = Vec::new();
-    if let Some(t) = load_live_theme(themes_dir, "omarchy") {
-        out.push(t);
-    }
-    if let Some(t) = load_live_theme(themes_dir, "noctalia") {
-        out.push(t);
-    }
-    out.extend(load_custom_themes(themes_dir));
-    out
-}
 fn is_valid_hex(s: &str) -> bool {
     let b = s.as_bytes();
     b.len() == 7 && b[0] == b'#' && b[1..].iter().all(|c| c.is_ascii_hexdigit())
@@ -5089,7 +5077,7 @@ mod tests {
         assert_eq!(om["mode"], "dark");
 
 
-        let custom = load_themes(&tmp.join("themes"));
+        let custom = load_custom_themes(&tmp.join("themes"));
         assert!(custom.iter().any(|t| t["id"] == "custom:claude" && t["accent"] == "#d97757"));
         let _ = fs::remove_dir_all(&tmp);
     }
