@@ -4021,12 +4021,25 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
             }
         }
 
+        let mut skills_dirty = false;
         if let Some(sk) = payload.get("skill_toggle").and_then(|v| v.as_str()) {
             if let Some(pos) = sess.active_skills.iter().position(|x| x == sk) {
                 sess.active_skills.remove(pos);
-            } else if sess.active_skills.len() < 3 && Skill::load(sk).is_some() {
+            } else if Skill::load(sk).is_some() {
                 sess.active_skills.push(sk.to_string());
             }
+            skills_dirty = true;
+        }
+        if let Some(arr) = payload.get("skills_set").and_then(|v| v.as_array()) {
+            sess.active_skills = arr
+                .iter()
+                .filter_map(|v| v.as_str())
+                .filter(|s| Skill::load(s).is_some())
+                .map(ToString::to_string)
+                .collect();
+            skills_dirty = true;
+        }
+        if skills_dirty {
             let loaded = Profile::load(&sess.profile_name).unwrap_or_else(|| Profile::parse("ROLE: Assistant."));
             let sys = build_system_prompt(&loaded, &sess.workspace, sess.is_agent, &sess.active_skills);
             if let Some(first) = sess.llm_history.first_mut() {

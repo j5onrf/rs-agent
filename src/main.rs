@@ -937,7 +937,7 @@ async fn run_session(target_dir: &Path, is_agent_init: bool) -> anyhow::Result<(
             if let Some(act) = action {
                 match act {
                     SkillAction::Attach(skill_name) => {
-                        if !active_skills.contains(&skill_name) && active_skills.len() < 3 {
+                        if !active_skills.contains(&skill_name) {
                             if let Some(sk) = Skill::load(&skill_name) {
                                 active_skills.push(sk.name.clone());
                                 println!(
@@ -945,8 +945,6 @@ async fn run_session(target_dir: &Path, is_agent_init: bool) -> anyhow::Result<(
                                     sk.name
                                 );
                             }
-                        } else if active_skills.len() >= 3 {
-                            println!("  \x1b[1;31m✗\x1b[0m \x1b[2mMax 3 skills reached (detach one first)\x1b[0m\n");
                         }
                     }
                     SkillAction::Detach(skill_name) => {

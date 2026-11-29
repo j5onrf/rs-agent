@@ -144,7 +144,7 @@ impl Skill {
             let end = (start + visible_count).min(filtered.len());
 
             let active_count = active_skills.len();
-            print!("\r\x1b[2K\x1b[1;36m[ai skill]\x1b[0m Manage Skills \x1b[2m({}/3 active):\x1b[0m\r\n", active_count);
+            print!("\r\x1b[2K\x1b[1;36m[ai skill]\x1b[0m Manage Skills \x1b[2m({} active):\x1b[0m\r\n", active_count);
             print!("\r\x1b[2K  \x1b[2mSearch:\x1b[0m \x1b[1;37m{}\x1b[0m\x1b[1;36m_\x1b[0m\r\n", query);
             print!("\r\x1b[2K\r\n");
 
