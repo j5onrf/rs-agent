@@ -67,6 +67,8 @@ struct RailConfig {
     #[serde(default, skip_serializing_if = "HashMap::is_empty")]
     project_security: HashMap<String, String>,
     #[serde(default, skip_serializing_if = "HashMap::is_empty")]
+    project_rescue: HashMap<String, String>,
+    #[serde(default, skip_serializing_if = "HashMap::is_empty")]
     model_projects: HashMap<String, String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     model_unlinked: Vec<String>,
@@ -90,6 +92,7 @@ impl Default for RailConfig {
             project_actions: HashMap::new(),
             project_paths: HashMap::new(),
             project_security: HashMap::new(),
+            project_rescue: HashMap::new(),
             model_projects: HashMap::new(),
             model_unlinked: Vec::new(),
             local_script: None,
@@ -390,6 +393,62 @@ fn sanitize_project_security(obj: &serde_json::Map<String, Value>) -> HashMap<St
         }
     }
     out
+}
+
+fn parse_rescue_val(raw: &str) -> Option<(String, bool)> {
+    let t = raw.trim();
+    let (auto, slug) = match t.strip_prefix('?') {
+        Some(s) => (false, s.trim()),
+        None => (true, t),
+    };
+    is_valid_slug(slug).then(|| (slug.to_string(), auto))
+}
+
+fn sanitize_project_rescue(
+    obj: &serde_json::Map<String, Value>,
+    root: &Path,
+    cfg: &RailConfig,
+) -> HashMap<String, String> {
+    let mut out = HashMap::new();
+    for (proj, val) in obj {
+        if !is_valid_slug(proj) {
+            continue;
+        }
+        if let Some((target, auto)) = val.as_str().and_then(parse_rescue_val) {
+            if target != *proj && project_dir_in(root, cfg, &target).is_dir() {
+                out.insert(proj.clone(), if auto { target } else { format!("?{target}") });
+            }
+        }
+    }
+    out
+}
+
+fn build_rescue_context(items: &[UiTurnItem]) -> String {
+    let mut lines: Vec<String> = items
+        .iter()
+        .rev()
+        .filter(|it| it.role == "tool_card")
+        .take(4)
+        .map(|it| {
+            let tag = if it.ok == Some(true) { "ok" } else { "err" };
+            format!(
+                "- {}({}) [{}]: {}",
+                it.name.as_deref().unwrap_or("tool"),
+                it.brief.as_deref().unwrap_or(""),
+                tag,
+                it.summary.as_deref().unwrap_or("")
+            )
+        })
+        .collect();
+    lines.reverse();
+    if lines.is_empty() {
+        "Diagnose why the agent stalled and provide 1 concrete fix.".into()
+    } else {
+        format!(
+            "Recent tool calls before stall:\n{}\n\nInspect the workspace read-only if needed, diagnose the root cause, and give 1 concrete step-by-step fix.",
+            lines.join("\n")
+        )
+    }
 }
 
 fn norm_model_key(s: &str) -> String {
@@ -3563,6 +3622,7 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
                     "project_collabs": rail_cfg.project_collabs,
                     "project_actions": rail_cfg.project_actions,
                     "project_security": rail_cfg.project_security,
+                    "project_rescue": rail_cfg.project_rescue,
                     "model_projects": rail_cfg.model_projects,
                     "model_unlinked": rail_cfg.model_unlinked,
                     "local_hud": multi_local
@@ -4127,6 +4187,10 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
                 cfg.project_security = sanitize_project_security(obj);
                 dirty_cfg = true;
             }
+            if let Some(obj) = payload.get("project_rescue").and_then(|v| v.as_object()) {
+                cfg.project_rescue = sanitize_project_rescue(obj, &app.root, &cfg);
+                dirty_cfg = true;
+            }
             if let Some(obj) = payload.get("model_projects").and_then(|v| v.as_object()) {
                 cfg.model_projects = sanitize_model_projects(obj, &app.root, &cfg);
                 dirty_cfg = true;
@@ -4163,6 +4227,7 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
                 "project_collabs": cfg.project_collabs,
                 "project_actions": cfg.project_actions,
                 "project_security": cfg.project_security,
+                "project_rescue": cfg.project_rescue,
                 "model_projects": cfg.model_projects,
                 "model_unlinked": cfg.model_unlinked,
                 "bot_mode": cfg.bot_mode
@@ -4334,6 +4399,12 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
             Ok(p) => p,
             Err((status, msg)) => return write_http_err(&mut stream, status, &msg).await,
         };
+        let rescue_manual = payload
+            .get("rescue_target")
+            .and_then(|v| v.as_str())
+            .and_then(parse_rescue_val)
+            .map(|(t, _)| t)
+            .filter(|t| t != &active && project_dir_in(&app.root, &rcfg_req, t).is_dir());
 
         let head = "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream; charset=utf-8\r\nCache-Control: no-cache\r\nConnection: close\r\n\r\n";
         stream.write_all(head.as_bytes()).await?;
@@ -4361,6 +4432,7 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
                 ctx_override,
                 reasoning,
                 mut history,
+                prior_ui,
                 cancel_flag,
                 start_gen,
             ) = {
@@ -4378,6 +4450,7 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
                     sess.ctx_override,
                     sess.reasoning.clone(),
                     sess.llm_history.clone(),
+                    sess.ui_history.clone(),
                     sess.cancel_flag.clone(),
                     sess.generation,
                 )
@@ -4410,25 +4483,84 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
                 return;
             }
 
-            {
-                let mut lock = app_clone.sessions.lock().await;
-                if let Some(sess) = lock.get_mut(&active) {
-                    if sess.generation == start_gen {
-                        sess.ui_history.push(UiTurnItem {
-                            role: "user".into(),
-                            images: if images.is_empty() { None } else { Some(images.clone()) },
-                            content: if raw_msg.is_empty() { None } else { Some(raw_msg) },
-                            ..Default::default()
+            let mut new_ui_items = Vec::new();
+            let mut rescued_once = false;
+            if let Some(ref r_target) = rescue_manual {
+                let r_ctx = build_rescue_context(&prior_ui);
+                match run_peer_call(
+                    &app_clone.root,
+                    &active,
+                    &workspace,
+                    r_target,
+                    "last_turn",
+                    "Rescue: the local agent stalled. Diagnose why and give 1 concrete fix.",
+                    Some(&r_ctx),
+                    &history,
+                    cancel_flag.clone(),
+                )
+                .await
+                {
+                    Ok(out) => {
+                        let sum = if out.trace.is_empty() {
+                            format!("rescue · {}", out.provider_tag)
+                        } else {
+                            format!("rescue · {} · {} read(s)", out.provider_tag, out.trace.len())
+                        };
+                        let raw_tr = Some(if out.trace.is_empty() {
+                            format!("Model: {}", out.model_info)
+                        } else {
+                            format!("Model: {}\n{}", out.model_info, out.trace.join("\n"))
                         });
+                        let item = UiTurnItem {
+                            role: "peer_call".into(),
+                            name: Some(r_target.clone()),
+                            brief: Some("Manual Rescue".into()),
+                            ok: Some(true),
+                            summary: Some(sum),
+                            content: Some(out.synthesis.clone()),
+                            elapsed_s: Some(out.elapsed_s),
+                            raw: raw_tr,
+                            ..Default::default()
+                        };
+                        let _ = tx.send(emit("peer_call", serde_json::to_value(&item).unwrap_or(json!({}))));
+                        new_ui_items.push(item);
+                        history.push(ChatMessage::user(format!(
+                            "[Rescue from @{r_target}]:\n{}\n\nApply this exact fix now.",
+                            condense_for_caller(&out.synthesis, 2400)
+                        )));
+                        rescued_once = true;
+                    }
+                    Err(e) => {
+                        let _ = tx.send(emit("error", json!({ "message": format!("Rescue failed: {e}"), "rolled_back": false })));
+                        let _ = tx.send(emit("done", json!({})));
+                        return;
                     }
                 }
+            } else {
+                {
+                    let mut lock = app_clone.sessions.lock().await;
+                    if let Some(sess) = lock.get_mut(&active) {
+                        if sess.generation == start_gen {
+                            sess.ui_history.push(UiTurnItem {
+                                role: "user".into(),
+                                images: if images.is_empty() { None } else { Some(images.clone()) },
+                                content: if raw_msg.is_empty() { None } else { Some(raw_msg) },
+                                ..Default::default()
+                            });
+                        }
+                    }
+                }
+                history.push(build_user_chat_message(&effective_prompt, &images));
             }
-
-            history.push(build_user_chat_message(&effective_prompt, &images));
             let client = LlmClient::new(provider);
             let boundary = SecurityBoundary::new_headless(&workspace);
             let rail_cfg_chat = RailConfig::load(&app_clone.root.join("plugins/railbot/config.json"));
             let bot_mode = rail_cfg_chat.bot_mode;
+            let auto_rescue_target = rail_cfg_chat
+                .project_rescue
+                .get(&active)
+                .and_then(|s| parse_rescue_val(s))
+                .and_then(|(t, auto)| (auto && t != active && project_dir_in(&app_clone.root, &rail_cfg_chat, &t).is_dir()).then_some(t));
             let allow_all = rail_cfg_chat.project_security.get(&active).is_some_and(|s| s == "allow");
             let (collabs, collab_mode) = if is_agent && bot_mode {
                 resolve_collaborators(&app_clone.root, &active, &profile_name)
@@ -4449,14 +4581,13 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
             };
             let max_rounds = if is_agent { get_max_rounds() } else { 1 };
 
-            let mut new_ui_items = Vec::new();
             let mut last_stats = None;
             let mut round0_failed = false;
             let mut exited_early = false;
             let mut seen_calls: HashSet<(String, String)> = HashSet::new();
             let mut stalled_rounds: u8 = 0;
 
-            'rounds: for _round in 0..max_rounds {
+            'rounds: for round in 0..max_rounds {
                 let mut round_progress = false;
                 if cancel_flag.load(Ordering::SeqCst) {
                     if new_ui_items.is_empty() {
@@ -4875,11 +5006,79 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
                 }
                 stalled_rounds = next_stall_count(stalled_rounds, round_progress);
                 if stalled_rounds >= 2 {
+                    if !rescued_once && round + 1 < max_rounds {
+                        if let Some(ref r_target) = auto_rescue_target {
+                            rescued_once = true;
+                            let r_ctx = build_rescue_context(&new_ui_items);
+                            match run_peer_call(
+                                &app_clone.root,
+                                &active,
+                                &workspace,
+                                r_target,
+                                "last_turn",
+                                "Auto-Rescue: the local agent stalled. Diagnose why and give 1 concrete fix.",
+                                Some(&r_ctx),
+                                &history,
+                                cancel_flag.clone(),
+                            )
+                            .await
+                            {
+                                Ok(out) => {
+                                    let sum = if out.trace.is_empty() {
+                                        format!("auto-rescue · {}", out.provider_tag)
+                                    } else {
+                                        format!("auto-rescue · {} · {} read(s)", out.provider_tag, out.trace.len())
+                                    };
+                                    let raw_tr = Some(if out.trace.is_empty() {
+                                        format!("Model: {}", out.model_info)
+                                    } else {
+                                        format!("Model: {}\n{}", out.model_info, out.trace.join("\n"))
+                                    });
+                                    let item = UiTurnItem {
+                                        role: "peer_call".into(),
+                                        name: Some(r_target.clone()),
+                                        brief: Some("Auto-Rescue on stall".into()),
+                                        ok: Some(true),
+                                        summary: Some(sum),
+                                        content: Some(out.synthesis.clone()),
+                                        elapsed_s: Some(out.elapsed_s),
+                                        raw: raw_tr,
+                                        ..Default::default()
+                                    };
+                                    let _ = tx.send(emit("peer_call", serde_json::to_value(&item).unwrap_or(json!({}))));
+                                    new_ui_items.push(item);
+                                    history.push(ChatMessage::user(format!(
+                                        "[Auto-Rescue from @{r_target}]:\n{}\n\nApply this exact fix now.",
+                                        condense_for_caller(&out.synthesis, 2400)
+                                    )));
+                                    stalled_rounds = 0;
+                                    seen_calls.clear();
+                                    continue 'rounds;
+                                }
+                                Err(e) => {
+                                    let item = UiTurnItem {
+                                        role: "peer_call".into(),
+                                        name: Some(r_target.clone()),
+                                        brief: Some("Auto-Rescue failed".into()),
+                                        ok: Some(false),
+                                        summary: Some("rescue failed".into()),
+                                        content: Some(e),
+                                        elapsed_s: Some(0.0),
+                                        ..Default::default()
+                                    };
+                                    let _ = tx.send(emit("peer_call", serde_json::to_value(&item).unwrap_or(json!({}))));
+                                    new_ui_items.push(item);
+                                }
+                            }
+                        }
+                    }
                     let note = "Stopped: no progress (repeated errors or duplicate calls).".to_string();
                     let _ = tx.send(emit("chunk", json!({ "text": note })));
+                    let _ = tx.send(emit("stalled", json!({})));
                     new_ui_items.push(UiTurnItem {
                         role: "assistant".into(),
                         content: Some(note.clone()),
+                        summary: Some("stalled".into()),
                         ..Default::default()
                     });
                     history.push(ChatMessage::assistant(note));
@@ -5922,6 +6121,27 @@ hi").unwrap();
         assert_eq!(resolve_req_project(&tmp, &cfg, Some(" alpha "), "chat").unwrap(), "alpha");
         assert!(resolve_req_project(&tmp, &cfg, Some("../evil"), "chat").is_err());
         assert!(resolve_req_project(&tmp, &cfg, Some("missing"), "chat").is_err());
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn test_sanitize_project_rescue_handles_auto_manual_and_invalid() {
+        let tmp = std::env::temp_dir().join(format!("rs_rail_rescue_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(tmp.join("projects/lfm3")).unwrap();
+        fs::create_dir_all(tmp.join("projects/gem35")).unwrap();
+        let cfg = RailConfig::default();
+
+        let mut raw = serde_json::Map::new();
+        raw.insert("lfm3".into(), json!("gem35"));
+        raw.insert("gem35".into(), json!("?lfm3"));
+        raw.insert("self".into(), json!("self"));
+        raw.insert("bad".into(), json!("missing"));
+        let clean = sanitize_project_rescue(&raw, &tmp, &cfg);
+        assert_eq!(clean.get("lfm3").map(String::as_str), Some("gem35"));
+        assert_eq!(clean.get("gem35").map(String::as_str), Some("?lfm3"));
+        assert!(!clean.contains_key("self"));
+        assert!(!clean.contains_key("bad"));
         let _ = fs::remove_dir_all(&tmp);
     }
 }

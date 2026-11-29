@@ -388,6 +388,7 @@
   .err-card { max-width: 820px; width: 100%; margin: 0 auto; border: 1px solid rgba(239,68,68,.42); background: var(--del-bg); border-radius: 6px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
   .err-msg { color: var(--err-text); font-family: var(--mono); font-size: var(--code-size); white-space: pre-wrap; word-break: break-word; }
   .err-acts { display: flex; justify-content: flex-end; }
+  .rescue-bar { display: flex; align-items: center; gap: 6px; margin: 6px 0 0 16px; flex-wrap: wrap; }
   .diff-box { border-top: 1px solid var(--border); background: var(--code-bg); font-family: var(--mono); font-size: var(--code-size); overflow-x: auto; padding: 4px 0; tab-size: 4; font-variant-ligatures: none; }
   .diff-line { padding: 0 10px 0 0; white-space: pre; display: flex; gap: 10px; min-width: max-content; border-left: 2px solid transparent; }
   .diff-line.add { background: var(--add-bg); border-left-color: var(--add-text); }
@@ -1728,7 +1729,8 @@ function renderHistory(keepScroll = false) {
       wrap.appendChild(buildUserEl(m.content || "", m.images || []));
     } else if (m.role === "assistant") {
       step += 1; inRound = true;
-      wrap.appendChild(buildAssistantEl(m.reasoning || "", m.content || "", m.elapsed_s, step));
+      const isLastStall = m.summary === "stalled" && i === msgs.length - 1 && !live;
+      wrap.appendChild(buildAssistantEl(m.reasoning || "", m.content || "", m.elapsed_s, step, isLastStall));
     } else if (m.role === "tool_card") {
       if (!inRound) { step += 1; inRound = true; }
       const card = buildToolCard(m);
@@ -1796,7 +1798,52 @@ function stepTitle(n) {
   return STATE?.active_project?.is_agent ? `${n} Step` : "Thought";
 }
 
-function buildAssistantEl(reasoning, content, elapsed, step) {
+function getRescueChoice(apName) {
+  const siblings = (STATE?.projects || []).filter((p) => p.name !== apName && p.name !== "chat");
+  if (!siblings.length) return { target: "", auto: false, siblings };
+  const raw = STATE?.ui_prefs?.project_rescue?.[apName] || "";
+  if (raw) {
+    const auto = !raw.startsWith("?");
+    const slug = auto ? raw : raw.slice(1);
+    if (siblings.some((p) => p.name === slug)) return { target: slug, auto, siblings };
+  }
+  const cloud = siblings.find((p) => p.peer_provider && p.peer_provider !== "LOCAL") || siblings[0];
+  return { target: cloud.name, auto: false, siblings };
+}
+
+function buildRescueBar(apName) {
+  if (!apName || !STATE?.active_project?.is_agent) return null;
+  const { target, siblings } = getRescueChoice(apName);
+  if (!target) return null;
+  const bar = document.createElement("div");
+  bar.className = "rescue-bar";
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "btn btn-sm btn-primary";
+  let chosen = target;
+  const syncLabel = () => {
+    const p = siblings.find((x) => x.name === chosen);
+    const via = p?.peer_provider ? ` (${p.peer_provider})` : "";
+    btn.textContent = `Rescue with ${projDisplay(chosen)}${via}`;
+  };
+  syncLabel();
+  btn.onclick = () => {
+    bar.remove();
+    sendMessage("rescue", [], chosen);
+  };
+  bar.appendChild(btn);
+  if (siblings.length > 1) {
+    const sel = document.createElement("select");
+    sel.className = "comp-select";
+    sel.style.cssText = "padding:2px 6px;font-size:11px;";
+    sel.innerHTML = siblings.map((p) => `<option value="${esc(p.name)}" ${p.name === chosen ? "selected" : ""}>${esc(projDisplay(p.name))}${p.peer_provider ? ` · ${esc(p.peer_provider)}` : ""}</option>`).join("");
+    sel.onchange = (e) => { chosen = e.target.value; syncLabel(); };
+    bar.appendChild(sel);
+  }
+  return bar;
+}
+
+function buildAssistantEl(reasoning, content, elapsed, step, isStalled) {
   const box = document.createElement("div");
   box.className = "msg-assistant";
   if (reasoning) {
@@ -1823,6 +1870,10 @@ function buildAssistantEl(reasoning, content, elapsed, step) {
       };
       box.appendChild(rm);
     }
+  }
+  if (isStalled) {
+    const rb = buildRescueBar(STATE?.active_project?.name);
+    if (rb) box.appendChild(rb);
   }
   return box;
 }
@@ -2058,7 +2109,7 @@ function attachLiveStreamDom(wrap, live) {
     wrap.appendChild(pending);
     return;
   }
-  wrap.appendChild(buildUserEl(live.userText, live.userImgs));
+  if (!live.skipUser) wrap.appendChild(buildUserEl(live.userText, live.userImgs));
   for (const b of live.blocks) {
     if (b === live.curAsst) {
       live.dirtyThink = false;
@@ -2113,7 +2164,7 @@ function updateLiveDom(live, isThink) {
   scrollNearBottom();
 }
 
-async function sendMessage(overrideText, overrideImgs) {
+async function sendMessage(overrideText, overrideImgs, rescueTarget) {
   const pName = STATE?.active_project?.name || "chat";
   if (isProjectStreaming(pName)) return;
   const rawText = overrideText !== undefined ? overrideText : $("msg-input").value.trim();
@@ -2129,16 +2180,16 @@ async function sendMessage(overrideText, overrideImgs) {
   }
   closeAc();
   closeReasoningPop();
-  if (!imgs.length && !files.length && rawText.startsWith("/") && await runLocalSlash(rawText)) return;
+  if (!rescueTarget && !imgs.length && !files.length && rawText.startsWith("/") && await runLocalSlash(rawText)) return;
 
   const fileBlock = files.map((f) => `File: \`${f.name}\`\n\`\`\`${f.ext}\n${f.text}\n\`\`\``).join("\n\n");
-  const text = fileBlock ? (rawText ? `${fileBlock}\n\n${rawText}` : fileBlock) : rawText;
+  const text = rescueTarget ? "rescue" : (fileBlock ? (rawText ? `${fileBlock}\n\n${rawText}` : fileBlock) : rawText);
   BG_ERRORS.delete(pName);
   FINISHED_NOTIFY.delete(pName);
 
   const firstAsst = { role: "assistant", reasoning: "", content: "", thinkT0: 0, elapsed_s: undefined, step: 1 };
   const live = {
-    kind: "chat", proj: pName, userText: text, userImgs: imgs,
+    kind: "chat", proj: pName, skipUser: Boolean(rescueTarget), userText: text, userImgs: imgs,
     blocks: [firstAsst], curAsst: firstAsst, perm: null, liveStep: 1,
     dom: null, rafId: 0, dirtyThink: false, dirtyAns: false
   };
@@ -2151,7 +2202,7 @@ async function sendMessage(overrideText, overrideImgs) {
     if ($("empty-state")) stream.innerHTML = "";
     let wrap = stream.querySelector(".turn-wrap");
     if (!wrap) { wrap = document.createElement("div"); wrap.className = "turn-wrap"; stream.appendChild(wrap); }
-    wrap.appendChild(buildUserEl(text, imgs));
+    if (!rescueTarget) wrap.appendChild(buildUserEl(text, imgs));
     createLiveAsstDom(wrap, live, firstAsst);
     stream.scrollTop = stream.scrollHeight;
   }
@@ -2183,7 +2234,7 @@ async function sendMessage(overrideText, overrideImgs) {
     const resp = await fetch("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ project: pName, message: text, images: imgs }),
+      body: JSON.stringify(rescueTarget ? { project: pName, message: text, rescue_target: rescueTarget } : { project: pName, message: text, images: imgs }),
     });
     if (!resp.ok) throw new Error(await resp.text() || resp.statusText);
     const reader = resp.body.getReader();
@@ -2244,6 +2295,8 @@ async function sendMessage(overrideText, overrideImgs) {
             live.dom.wrap.appendChild(buildGateCard(gateBlock, live));
             stream.scrollTop = stream.scrollHeight;
           }
+        } else if (evName === "stalled") {
+          live.curAsst.summary = "stalled";
         } else if (evName === "error") {
           chatErr = d.message;
           errRolledBack = !!d.rolled_back;
@@ -2674,8 +2727,41 @@ function renderModalTab() {
       pane.appendChild(row);
     }
   } else if (ACTIVE_TAB === "profiles") {
-    const locked = !STATE.active_project.is_agent;
+    const ap = STATE.active_project;
+    const locked = !ap.is_agent;
     pane.innerHTML = `<div style="font-weight:600">Workspace Profile</div><div class="muted">${locked ? "Chat mode is locked to the <code>chat</code> profile. Switch to an agent project to change profiles." : "Select which profile in <code>profiles/*.md</code> drives the active project."}</div>`;
+    if (!locked) {
+      const siblings = (STATE.projects || []).filter((p) => p.name !== ap.name && p.name !== "chat");
+      const rawRescue = STATE.ui_prefs?.project_rescue?.[ap.name] || "";
+      const isAuto = Boolean(rawRescue && !rawRescue.startsWith("?"));
+      const curTarget = rawRescue ? (isAuto ? rawRescue : rawRescue.slice(1)) : "";
+      const rRow = document.createElement("div");
+      rRow.className = "setting-row";
+      rRow.innerHTML = `<div><strong>Rescue on Stall</strong><div class="muted">Auto-escalates on 2 stalled rounds, or shows a one-turn Rescue button</div></div>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <select id="prof-rescue-target" class="comp-select">
+            <option value="">Off</option>
+            ${siblings.map((p) => `<option value="${esc(p.name)}" ${curTarget === p.name ? "selected" : ""}>${esc(projDisplay(p.name))}${p.peer_provider ? ` (${esc(p.peer_provider)})` : ""}</option>`).join("")}
+          </select>
+          <select id="prof-rescue-mode" class="comp-select" ${curTarget ? "" : "disabled"}>
+            <option value="auto" ${isAuto ? "selected" : ""}>Auto</option>
+            <option value="manual" ${!isAuto ? "selected" : ""}>Button</option>
+          </select>
+        </div>`;
+      pane.appendChild(rRow);
+      const saveRescue = async () => {
+        const tgt = $("prof-rescue-target").value;
+        const mode = $("prof-rescue-mode").value;
+        const nextMap = structuredClone(STATE.ui_prefs?.project_rescue || {});
+        if (!tgt) delete nextMap[ap.name];
+        else nextMap[ap.name] = mode === "auto" ? tgt : `?${tgt}`;
+        const res = await api("/api/settings/ui", { project_rescue: nextMap });
+        STATE.ui_prefs.project_rescue = res.project_rescue || {};
+        renderAll();
+      };
+      $("prof-rescue-target").onchange = saveRescue;
+      $("prof-rescue-mode").onchange = saveRescue;
+    }
     for (const prof of STATE.profiles) {
       const cur = STATE.active_project.profile_name === prof;
       const row = document.createElement("div");
