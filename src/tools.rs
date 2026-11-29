@@ -128,12 +128,12 @@ fn get_base_tools_schema(tier: &ToolTier, delegate: bool) -> Value {
                     "type": "function",
                     "function": {
                         "name": "read_file",
-                        "description": "Read a text file from the project. Optionally specify line_start and line_end.",
+                        "description": "Read a text file from the project. Optionally specify line_start (negative reads last N lines) and line_end.",
                         "parameters": {
                             "type": "object",
                             "properties": {
                                 "path": { "type": "string", "description": "Relative path to file." },
-                                "line_start": { "type": "integer", "description": "Starting line number (1-indexed)." },
+                                "line_start": { "type": "integer", "description": "Starting line (1-indexed, or negative like -40 for last N lines)." },
                                 "line_end": { "type": "integer", "description": "Ending line number (inclusive)." }
                             },
                             "required": ["path"]
@@ -613,9 +613,35 @@ pub async fn execute_tool_with_auth(
             let lines: Vec<&str> = content.lines().collect();
             let total = lines.len();
 
-            let l_start = args.get("line_start").and_then(|v| v.as_u64()).map(|v| v as usize);
+            let l_start_i = args.get("line_start").and_then(|v| v.as_i64());
+            let tail_arg = args.get("tail").and_then(|v| v.as_u64()).filter(|&n| n > 0);
             let l_end = args.get("line_end").and_then(|v| v.as_u64()).map(|v| v as usize);
 
+            if let Some(raw_tail_u64) = tail_arg.or_else(|| l_start_i.filter(|&n| n < 0).map(|n| n.unsigned_abs())) {
+                if total == 0 {
+                    return Ok(format!("### File: {} (0 lines)\n", path_str));
+                }
+                let raw_tail = raw_tail_u64.min(usize::MAX as u64) as usize;
+                let count = raw_tail.min(ceilings.line_ceiling).min(total);
+                let start_idx = total - count;
+                let slice = lines[start_idx..total].join("\n");
+                let note = if raw_tail > ceilings.line_ceiling && total > ceilings.line_ceiling {
+                    format!("\n... [Clamped to {}-line ceiling]", ceilings.line_ceiling)
+                } else {
+                    String::new()
+                };
+                return Ok(format!(
+                    "### File: {} (Lines {}-{} of {})\n{}{}",
+                    path_str,
+                    start_idx + 1,
+                    total,
+                    total,
+                    slice,
+                    note
+                ));
+            }
+
+            let l_start = l_start_i.filter(|&n| n >= 0).map(|n| n as usize);
             if l_start.is_some() || l_end.is_some() {
                 let s = l_start.unwrap_or(1).max(1);
                 let start_idx = s.saturating_sub(1);
@@ -737,12 +763,23 @@ pub async fn execute_tool_with_auth(
                 .unwrap_or_else(|_| regex::Regex::new(&regex::escape(pattern)).unwrap());
 
             let mut matches = Vec::new();
-            fn walk_search(dir: &Path, re: &regex::Regex, root: &Path, matches: &mut Vec<String>, limit: usize) {
-                if matches.len() >= limit {
+            let mut truncated = false;
+            fn walk_search(
+                dir: &Path,
+                re: &regex::Regex,
+                root: &Path,
+                matches: &mut Vec<String>,
+                limit: usize,
+                truncated: &mut bool,
+            ) {
+                if *truncated {
                     return;
                 }
                 if let Ok(entries) = fs::read_dir(dir) {
                     for entry in entries.flatten() {
+                        if *truncated {
+                            return;
+                        }
                         let path = entry.path();
                         let fname = entry.file_name().to_string_lossy().to_string();
                         if fname.starts_with('.') || fname == "target" || fname == "node_modules" {
@@ -755,16 +792,17 @@ pub async fn execute_tool_with_auth(
                             continue;
                         }
                         if meta.is_dir() {
-                            walk_search(&path, re, root, matches, limit);
+                            walk_search(&path, re, root, matches, limit, truncated);
                         } else if meta.is_file() && meta.len() <= 2 * 1024 * 1024 {
                             if let Ok(c) = fs::read_to_string(&path) {
                                 for (idx, line) in c.lines().enumerate() {
                                     if re.is_match(line) {
-                                        let rel = path.strip_prefix(root).unwrap_or(&path).display();
-                                        matches.push(format!("{}:{}: {}", rel, idx + 1, line.trim()));
                                         if matches.len() >= limit {
+                                            *truncated = true;
                                             return;
                                         }
+                                        let rel = path.strip_prefix(root).unwrap_or(&path).display();
+                                        matches.push(format!("{}:{}: {}", rel, idx + 1, line.trim()));
                                     }
                                 }
                             }
@@ -773,12 +811,19 @@ pub async fn execute_tool_with_auth(
                 }
             }
 
-            walk_search(&safe_path, &re, workspace, &mut matches, ceilings.search_cap);
+            walk_search(&safe_path, &re, workspace, &mut matches, ceilings.search_cap, &mut truncated);
             if matches.is_empty() {
-                Ok(format!("No matches found for '{}'", pattern))
+                Ok(format!("No matches found for '{}' (search complete)", pattern))
+            } else if truncated {
+                Ok(format!(
+                    "### Code Search for '{}' (capped at {} matches; more exist — narrow pattern or path):\n{}",
+                    pattern,
+                    matches.len(),
+                    matches.join("\n")
+                ))
             } else {
                 Ok(format!(
-                    "### Code Search for '{}' (first {} matches):\n{}",
+                    "### Code Search for '{}' ({} match(es) — search complete):\n{}",
                     pattern,
                     matches.len(),
                     matches.join("\n")
@@ -918,5 +963,53 @@ mod tests {
         compact_mcp_schema(&mut schema);
         assert_eq!(schema["function"]["description"], "[photocraft] Create a new document");
         assert!(schema["function"]["parameters"].get("$schema").is_none());
+    }
+
+    #[tokio::test]
+    async fn test_read_file_tail_and_search_completeness() {
+        let tmp = std::env::temp_dir().join(format!("railbot_tail_search_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(&tmp).unwrap();
+        let bnd = SecurityBoundary::new_headless(&tmp);
+
+        let lines_10 = (1..=10).map(|i| format!("line {i}")).collect::<Vec<_>>().join("\n");
+        fs::write(tmp.join("log.txt"), &lines_10).unwrap();
+        fs::write(tmp.join("empty.txt"), "").unwrap();
+
+        let tail_neg = execute_tool_with_auth("read_file", r#"{"path":"log.txt","line_start":-3}"#, &tmp, &bnd, true)
+            .await
+            .unwrap();
+        assert!(tail_neg.contains("Lines 8-10 of 10"));
+        assert!(tail_neg.contains("line 8") && tail_neg.contains("line 10") && !tail_neg.contains("line 7"));
+
+        let tail_kw = execute_tool_with_auth("read_file", r#"{"path":"log.txt","tail":2}"#, &tmp, &bnd, true)
+            .await
+            .unwrap();
+        assert!(tail_kw.contains("Lines 9-10 of 10"));
+
+        let empty_tail = execute_tool_with_auth("read_file", r#"{"path":"empty.txt","line_start":-5}"#, &tmp, &bnd, true)
+            .await
+            .unwrap();
+        assert!(empty_tail.contains("(0 lines)"));
+
+        let complete = execute_tool_with_auth("search_code", r#"{"pattern":"line 10"}"#, &tmp, &bnd, true)
+            .await
+            .unwrap();
+        assert!(complete.contains("1 match(es) — search complete"));
+
+        let none = execute_tool_with_auth("search_code", r#"{"pattern":"does_not_exist_xyz"}"#, &tmp, &bnd, true)
+            .await
+            .unwrap();
+        assert!(none.contains("search complete"));
+
+        let cap = get_context_ceilings().search_cap;
+        let many = (1..=(cap + 2)).map(|i| format!("hit_{i}")).collect::<Vec<_>>().join("\n");
+        fs::write(tmp.join("many.txt"), &many).unwrap();
+        let capped = execute_tool_with_auth("search_code", r#"{"pattern":"hit_"}"#, &tmp, &bnd, true)
+            .await
+            .unwrap();
+        assert!(capped.contains(&format!("capped at {cap} matches; more exist")));
+
+        let _ = fs::remove_dir_all(&tmp);
     }
 }
