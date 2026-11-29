@@ -64,7 +64,15 @@
   .tele { font-family: var(--mono); font-size: 12px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: 6px; user-select: none; }
   .tele strong { color: var(--text); font-weight: 500; }
   #tb-git-txt { display: inline-flex; align-items: center; gap: 1.5ch; }
-  #tb-profile, #tb-git, #tb-ch, #tb-spd, #tb-ctx { background: var(--card); border: 1px solid var(--border); border-radius: 999px; padding: 2px 9px; gap: 1.5ch; }
+  #tb-profile, #tb-git, #tb-bg-pill, #tb-ch, #tb-spd, #tb-ctx { background: var(--card); border: 1px solid var(--border); border-radius: 999px; padding: 2px 9px; gap: 1.5ch; }
+  #tb-bg-pill { cursor: pointer; transition: background .12s, border-color .12s; }
+  #tb-bg-pill:hover { background: var(--hover); border-color: color-mix(in srgb, var(--cyan) 45%, var(--border)); }
+  .bg-dot, .proj-status { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; display: inline-block; }
+  .proj-status { display: none; }
+  .bg-dot.running, .proj-status.running { display: inline-block; background: var(--cyan); animation: bg-pulse 1.3s ease-in-out infinite; }
+  .bg-dot.waiting, .proj-status.waiting { display: inline-block; background: var(--warn-text); animation: bg-pulse 1.05s ease-in-out infinite; }
+  .proj-status.done { display: inline-block; background: var(--accent); }
+  @keyframes bg-pulse { 0%, 100% { opacity: 0.45; transform: scale(0.92); } 50% { opacity: 1; transform: scale(1.1); } }
   .git-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--dim); flex-shrink: 0; }
   .git-dot.dirty { background: var(--accent); }
   #tb-ch, #tb-spd, #tb-ctx { position: relative; cursor: default; }
@@ -234,6 +242,12 @@
   .stream.chat-mode .ans-body code { background: var(--card); }
   .stream.chat-mode .think-box summary { margin-left: -4px; }
   .stream.chat-mode .think-box summary:hover { background: var(--hover); }
+  .ans-body.clamped { max-height: 260px; overflow: hidden; -webkit-mask-image: linear-gradient(180deg, #000 68%, transparent); mask-image: linear-gradient(180deg, #000 68%, transparent); }
+  .read-more-btn { align-self: flex-start; margin-left: 18px; background: transparent; border: none; color: var(--accent); font: inherit; font-size: 11.5px; cursor: pointer; padding: 2px 0; }
+  .read-more-btn:hover { text-decoration: underline; }
+  .turn-files { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-left: 18px; }
+  .turn-file-pill { background: var(--panel); border: 1px solid var(--border); color: var(--muted); border-radius: 6px; padding: 2px 8px; font-family: var(--mono); font-size: 11px; cursor: pointer; transition: .12s; }
+  .turn-file-pill:hover { color: var(--text); border-color: var(--accent); }
   .think-box { color: var(--dim); font-size: 12px; }
   .think-box summary { cursor: pointer; user-select: none; list-style: none; display: inline-flex; align-items: center; gap: 7px; padding: 3px 8px; margin-left: -8px; border-radius: 6px; border: 1px solid transparent; background: transparent; color: var(--muted); font-size: 12px; outline: none; transition: background .12s, border-color .12s, color .12s; }
   .think-box summary::-webkit-details-marker { display: none; }
@@ -510,6 +524,7 @@
       <button type="button" class="brand" id="btn-brand-settings"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path id="brand-path" d="M 7.2 3.5 L 12.7 8 L 7.2 12.5 L 3.7 12.5" stroke="currentColor"/></svg></button>
       <span class="tele" id="tb-profile">—</span>
       <span class="tele" id="tb-git" style="display:none;"><span class="git-dot" id="tb-git-dot"></span><span id="tb-git-txt"></span></span>
+      <button type="button" class="tele" id="tb-bg-pill" style="display:none;" title="Switch to active background project"></button>
     </div>
     <div class="tb-right">
       <span class="tele" id="tb-ch" style="display:none;"></span>
@@ -802,9 +817,44 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let STATE = null;
 let ACTIVE_TAB = "providers";
-let STREAMING = false;
+const LIVE_STREAMS = new Map();
+const FINISHED_NOTIFY = new Set();
+const BG_ERRORS = new Map();
+const VSCODE_THEMES_KEY = "railbot_vscode_themes";
+const isProjectStreaming = (name) => LIVE_STREAMS.has(name);
 let skillFilter = "";
-let lastSentPayload = null;
+function loadVscodeThemes() {
+  try {
+    const arr = JSON.parse(localStorage.getItem(VSCODE_THEMES_KEY) || "[]");
+    return Array.isArray(arr) ? arr.filter((t) => t && t.id && t.bg && t.accent) : [];
+  } catch { return []; }
+}
+function saveVscodeThemes(list) {
+  localStorage.setItem(VSCODE_THEMES_KEY, JSON.stringify(list));
+}
+function stripJsonc(raw) {
+  return raw
+    .replace(/("(?:\\.|[^"\\])*")|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, (_, s) => s || "")
+    .replace(/("(?:\\.|[^"\\])*")|,\s*([}\]])/g, (_, s, b) => s || b);
+}
+function parseVscodeTheme(rawText, fileName) {
+  const v = JSON.parse(stripJsonc(rawText));
+  const c = v?.colors || {};
+  const hex6 = (val) => (typeof val === "string" && /^#[0-9a-f]{8}$/i.test(val.trim())) ? val.trim().slice(0, 7) : (typeof val === "string" ? val.trim() : "");
+  const bg = hex6(c["editor.background"]);
+  if (!/^#[0-9a-f]{6}$/i.test(bg)) throw new Error("Missing colors['editor.background'] hex in VS Code theme.");
+  const panel = hex6(c["sideBar.background"]) || bg;
+  const card = hex6(c["activityBar.background"] || c["editorWidget.background"]) || panel;
+  const border = (c["editorGroup.border"] || c["sideBar.border"] || c["panel.border"] || "#3c3c3c").trim();
+  const text = hex6(c["editor.foreground"] || c["foreground"]) || (hexLum(bg) > 140 ? "#1f2328" : "#d4d4d4");
+  const muted = hex6(c["descriptionForeground"] || c["sideBar.foreground"]) || "#858585";
+  const accent = hex6(c["focusBorder"] || c["activityBarBadge.background"] || c["button.background"]) || "#007acc";
+  const cyan = hex6(c["terminal.ansiCyan"] || c["textLink.foreground"]) || accent;
+  const mode = (v.type === "light" || v.uiTheme === "vs") ? "light" : ((v.type === "dark" || v.uiTheme === "vs-dark") ? "dark" : (hexLum(bg) > 140 ? "light" : "dark"));
+  const name = String(v.name || String(fileName || "VS Code Theme").replace(/\.jsonc?$/i, "")).trim().slice(0, 48) || "VS Code Theme";
+  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "vscode-theme";
+  return { id: `vscode:${slug}`, name, source: "vscode", mode, bg, panel, card, border, text, muted, accent, cyan };
+}
 let noctaliaBrowse = false, noctaliaSource = "core", noctaliaMode = "dark", noctaliaFilter = "", noctaliaCore = null, noctaliaCommunity = null, noctaliaWarn = "", noctaliaBusy = "";
 
 const BUILTIN_THEMES = [
@@ -843,7 +893,12 @@ function getAppearance() {
 }
 
 function allThemes() {
-  return [...BUILTIN_THEMES, ...(STATE?.themes || [])];
+  const seen = new Set();
+  const out = [];
+  for (const t of [...BUILTIN_THEMES, ...(STATE?.themes || []), ...loadVscodeThemes()]) {
+    if (t && t.id && !seen.has(t.id)) { seen.add(t.id); out.push(t); }
+  }
+  return out;
 }
 
 function getBadgeMode(cfg) {
@@ -1073,6 +1128,7 @@ function closeReasoningPop() {
 async function loadState(project) {
   closeAc();
   closeReasoningPop();
+  if (project) FINISHED_NOTIFY.delete(project);
   const q = project ? `?project=${encodeURIComponent(project)}` : "";
   STATE = await api(`/api/state${q}`);
   renderAll();
@@ -1342,6 +1398,7 @@ function renderAll() {
   shownProjects.forEach((p) => {
     const el = document.createElement("div");
     el.className = "proj-item" + (p.name === ap.name ? " active" : "");
+    el.dataset.proj = p.name;
     const dname = projDisplay(p.name);
     const customDesc = STATE.ui_prefs?.project_descriptions?.[p.name] || "";
     const profileDesc = STATE.profile_descriptions?.[p.profile_name] || "";
@@ -1359,7 +1416,7 @@ function renderAll() {
     const nameHtml = pDesc
       ? `<span class="proj-meta"><span class="proj-name">${esc(dname)}</span><span class="proj-sub" title="${esc(shownRaw)}">${esc(pDesc)}</span></span>`
       : `<span class="proj-name">${esc(dname)}</span>`;
-    el.innerHTML = `<div class="proj-left">${badgeHtml}${nameHtml}</div><div class="proj-acts">${callBtn}${delBtn}<span class="proj-dot ${p.dirty ? "dirty" : ""}"></span></div>`;
+    el.innerHTML = `<div class="proj-left">${badgeHtml}${nameHtml}</div><div class="proj-acts">${callBtn}${delBtn}<span class="proj-status"></span><span class="proj-dot ${p.dirty ? "dirty" : ""}"></span></div>`;
     el.onclick = () => { hc.classList.remove("open"); loadState(p.name); };
     const cb = el.querySelector(".proj-call");
     if (cb) {
@@ -1555,8 +1612,11 @@ function renderAll() {
   const memEl = $("mem-input");
   if (memEl && document.activeElement !== memEl) memEl.value = ap.memory || "";
 
+  if (ap.name) FINISHED_NOTIFY.delete(ap.name);
   applyAppearance();
   updateSendReady();
+  syncComposerStreaming();
+  updateBgIndicators();
   $("stream").classList.toggle("chat-mode", !ap.is_agent);
   renderHistory();
   if ($("modal-settings").classList.contains("open")) renderModalTab();
@@ -1564,20 +1624,106 @@ function renderAll() {
   if ($("modal-actions").classList.contains("open")) renderManageActions();
 }
 
-function renderHistory() {
+let histLimit = 30, histProj = "";
+
+function flushTurnFiles(wrap, turnFiles) {
+  if (!turnFiles.size) return;
+  const bar = document.createElement("div");
+  bar.className = "turn-files";
+  for (const [fpath, cardEl] of turnFiles) {
+    const btn = document.createElement("button");
+    btn.className = "turn-file-pill";
+    btn.textContent = fpath.split("/").pop() || fpath;
+    btn.title = `${fpath} — jump to diff`;
+    btn.onclick = () => cardEl.scrollIntoView({ behavior: "smooth", block: "center" });
+    bar.appendChild(btn);
+  }
+  wrap.appendChild(bar);
+  turnFiles.clear();
+}
+
+function syncComposerStreaming() {
+  const apName = STATE?.active_project?.name || "";
+  const running = isProjectStreaming(apName);
+  document.querySelector(".composer")?.classList.toggle("streaming", running);
+  $("btn-send").style.display = running ? "none" : "inline-flex";
+  $("btn-stop").style.display = running ? "inline-flex" : "none";
+}
+
+function updateBgIndicators() {
+  const apName = STATE?.active_project?.name || "";
+  document.querySelectorAll("#proj-list .proj-item[data-proj]").forEach((el) => {
+    const name = el.dataset.proj;
+    const stEl = el.querySelector(".proj-status");
+    if (!stEl) return;
+    const live = LIVE_STREAMS.get(name);
+    stEl.classList.remove("running", "waiting", "done");
+    if (live) {
+      stEl.classList.add(live.perm ? "waiting" : "running");
+      stEl.title = live.perm ? "Waiting for approval" : "Running in background";
+    } else if (FINISHED_NOTIFY.has(name) && name !== apName) {
+      stEl.classList.add("done");
+      stEl.title = "Background task finished";
+    } else {
+      stEl.title = "";
+    }
+  });
+  const pill = $("tb-bg-pill");
+  if (!pill) return;
+  const bg = Array.from(LIVE_STREAMS.entries()).filter(([n]) => n !== apName);
+  if (!bg.length) {
+    pill.style.display = "none";
+    pill.onclick = null;
+    return;
+  }
+  const waitEntry = bg.find(([, l]) => Boolean(l.perm));
+  const target = waitEntry ? waitEntry[0] : bg[0][0];
+  const lbl = waitEntry
+    ? `${projDisplay(target)} · gate`
+    : (bg.length === 1 ? projDisplay(target) : `${bg.length} active`);
+  pill.innerHTML = `<span class="bg-dot ${waitEntry ? "waiting" : "running"}"></span><span>${esc(lbl)}</span>`;
+  pill.title = waitEntry
+    ? `Approval needed in ${projDisplay(target)} (click to switch)`
+    : `Running: ${bg.map(([n]) => projDisplay(n)).join(", ")} (click to switch)`;
+  pill.style.display = "inline-flex";
+  pill.onclick = () => loadState(target);
+}
+
+function renderHistory(keepScroll = false) {
   const stream = $("stream");
+  const apName = STATE.active_project.name || "";
+  if (histProj !== apName) { histProj = apName; histLimit = 30; }
   const msgs = STATE.active_project.history || [];
-  if (!msgs.length) {
+  const live = LIVE_STREAMS.get(apName);
+  const bgErr = BG_ERRORS.get(apName);
+  if (!msgs.length && !live && !bgErr) {
     stream.innerHTML = "";
     stream.appendChild(createEmpty());
     return;
   }
+  const prevBottom = keepScroll ? (stream.scrollHeight - stream.scrollTop) : 0;
+  let start = Math.max(0, msgs.length - histLimit);
+  while (start < msgs.length && msgs[start].role !== "user") start += 1;
+  if (start >= msgs.length) start = 0;
+
   stream.innerHTML = "";
   const wrap = document.createElement("div");
   wrap.className = "turn-wrap";
+  if (start > 0) {
+    const more = document.createElement("button");
+    more.className = "btn btn-sm";
+    more.style.cssText = "align-self:center;opacity:.85;";
+    more.textContent = `Show older (${start})`;
+    more.onclick = () => { histLimit += 40; renderHistory(true); };
+    wrap.appendChild(more);
+  }
+
   let step = 0, inRound = false;
-  for (const m of msgs) {
+  const turnFiles = new Map();
+  for (let i = start; i < msgs.length; i++) {
+    const m = msgs[i];
     if (m.role === "user") {
+      flushTurnFiles(wrap, turnFiles);
       step = 0; inRound = false;
       wrap.appendChild(buildUserEl(m.content || "", m.images || []));
     } else if (m.role === "assistant") {
@@ -1585,14 +1731,21 @@ function renderHistory() {
       wrap.appendChild(buildAssistantEl(m.reasoning || "", m.content || "", m.elapsed_s, step));
     } else if (m.role === "tool_card") {
       if (!inRound) { step += 1; inRound = true; }
-      wrap.appendChild(buildToolCard(m));
+      const card = buildToolCard(m);
+      if (m.ok !== false && (m.name === "edit_file" || m.name === "write_file") && m.brief) {
+        turnFiles.set(m.brief, card);
+      }
+      wrap.appendChild(card);
     } else if (m.role === "peer_call") {
       if (!inRound) { step += 1; inRound = true; }
       wrap.appendChild(buildPeerCard(m));
     }
   }
+  flushTurnFiles(wrap, turnFiles);
+  if (live) attachLiveStreamDom(wrap, live);
+  if (bgErr) renderErrorCard(wrap, bgErr);
   stream.appendChild(wrap);
-  stream.scrollTop = stream.scrollHeight;
+  stream.scrollTop = keepScroll ? Math.max(0, stream.scrollHeight - prevBottom) : stream.scrollHeight;
 }
 
 function buildUserEl(text, images) {
@@ -1656,8 +1809,20 @@ function buildAssistantEl(reasoning, content, elapsed, step) {
   if (content) {
     const row = document.createElement("div");
     row.className = "ans-row";
-    row.innerHTML = `<span class="bullet">●</span><div class="ans-body">${renderMarkdown(content)}</div>`;
+    const longAns = content.length > 1400 || content.split("\n").length > 26;
+    row.innerHTML = `<span class="bullet">●</span><div class="ans-body${longAns ? " clamped" : ""}">${renderMarkdown(content)}</div>`;
     box.appendChild(row);
+    if (longAns) {
+      const rm = document.createElement("button");
+      rm.className = "read-more-btn";
+      rm.textContent = "Read more";
+      rm.onclick = () => {
+        const body = row.querySelector(".ans-body");
+        const clamped = body.classList.toggle("clamped");
+        rm.textContent = clamped ? "Read more" : "Show less";
+      };
+      box.appendChild(rm);
+    }
   }
   return box;
 }
@@ -1836,8 +2001,121 @@ async function addAttachments(files) {
   }
 }
 
+function buildGateCard(block, live) {
+  const gc = document.createElement("div");
+  gc.className = "gate-card";
+  if (block.resolvedText) {
+    gc.innerHTML = `<div class="muted">${esc(block.resolvedText)}</div>`;
+    return gc;
+  }
+  gc.innerHTML = `<div class="gate-title">⚠ Security Gate: ${esc(block.title)}</div><div class="gate-cmd">${esc(block.detail)}</div><div class="gate-actions"><button class="btn btn-sm btn-primary">Allow once</button><button class="btn btn-sm btn-danger">Deny</button></div>`;
+  const [allowBtn, denyBtn] = gc.querySelectorAll("button");
+  const resolvePerm = async (allow) => {
+    allowBtn.disabled = denyBtn.disabled = true;
+    if (live.perm && live.perm.req_id === block.req_id) live.perm = null;
+    block.resolvedText = `${allow ? "✓ Authorized once" : "✗ Denied"}: ${block.title}`;
+    updateBgIndicators();
+    await api("/api/authorize", { req_id: block.req_id, allow });
+    gc.innerHTML = `<div class="muted">${esc(block.resolvedText)}</div>`;
+  };
+  allowBtn.onclick = () => resolvePerm(true);
+  denyBtn.onclick = () => resolvePerm(false);
+  return gc;
+}
+
+function renderErrorCard(wrap, errInfo) {
+  if (!errInfo) return;
+  if (errInfo.errRolledBack && (errInfo.text || (errInfo.imgs && errInfo.imgs.length))) {
+    wrap.appendChild(buildUserEl(errInfo.text || "", errInfo.imgs || []));
+  }
+  const ec = document.createElement("div");
+  ec.className = "err-card";
+  ec.innerHTML = `<div class="err-msg">⚠ ${esc(errInfo.chatErr)}</div><div class="err-acts"><button class="btn btn-sm">Try again</button></div>`;
+  ec.querySelector("button").onclick = () => {
+    BG_ERRORS.delete(errInfo.proj);
+    if (errInfo.isCall) executePeerCall(errInfo.target, errInfo.mode, errInfo.prompt);
+    else sendMessage(errInfo.text, errInfo.imgs);
+  };
+  wrap.appendChild(ec);
+}
+
+function createLiveAsstDom(wrap, live, block) {
+  const liveAsst = document.createElement("div");
+  liveAsst.className = "msg-assistant";
+  wrap.appendChild(liveAsst);
+  const dom = { wrap, liveAsst, thinkDet: null, thinkCount: null, thinkBody: null, ansRow: null, ansBody: null };
+  live.dom = dom;
+  if (block.reasoning) updateLiveDom(live, true);
+  if (block.content) updateLiveDom(live, false);
+  return dom;
+}
+
+function attachLiveStreamDom(wrap, live) {
+  if (live.kind === "call") {
+    const pending = document.createElement("div");
+    pending.className = "peer-card";
+    pending.innerHTML = `<div class="peer-head" style="cursor:default;"><div class="peer-title">${botSvg(live.target, 14)}<strong>${esc(projDisplay(live.target))}</strong><span class="peer-tag">${esc(live.mode.replace("_", " "))}</span><span class="peer-brief">${esc(live.prompt)}</span></div><span class="muted">calling...</span></div>`;
+    wrap.appendChild(pending);
+    return;
+  }
+  wrap.appendChild(buildUserEl(live.userText, live.userImgs));
+  for (const b of live.blocks) {
+    if (b === live.curAsst) {
+      live.dirtyThink = false;
+      live.dirtyAns = false;
+      createLiveAsstDom(wrap, live, b);
+    } else if (b.role === "assistant") {
+      wrap.appendChild(buildAssistantEl(b.reasoning || "", b.content || "", b.elapsed_s, b.step));
+    } else if (b.role === "tool_card") {
+      wrap.appendChild(buildToolCard(b));
+    } else if (b.role === "peer_call") {
+      wrap.appendChild(buildPeerCard(b));
+    } else if (b.role === "permission") {
+      wrap.appendChild(buildGateCard(b, live));
+    }
+  }
+}
+
+function scrollNearBottom() {
+  const stream = $("stream");
+  if (stream.scrollHeight - stream.scrollTop - stream.clientHeight < 96) {
+    stream.scrollTop = stream.scrollHeight;
+  }
+}
+
+function updateLiveDom(live, isThink) {
+  if (STATE?.active_project?.name !== live.proj || !live.dom || !live.dom.wrap?.isConnected) return;
+  const dom = live.dom;
+  const blk = live.curAsst;
+  if (isThink) {
+    if (!dom.thinkDet) {
+      dom.thinkDet = document.createElement("details");
+      dom.thinkDet.className = "think-box";
+      if (getAppearance().showThink === true) dom.thinkDet.open = true;
+      dom.thinkDet.innerHTML = `<summary><span class="think-step">${esc(stepTitle(blk.step))}</span><span class="think-meta"></span>${THINK_CHEV}</summary><div class="think-body"></div>`;
+      dom.thinkCount = dom.thinkDet.querySelector(".think-meta");
+      dom.thinkBody = dom.thinkDet.querySelector(".think-body");
+      dom.liveAsst.prepend(dom.thinkDet);
+    }
+    const elS = blk.elapsed_s ?? ((performance.now() - (blk.thinkT0 || performance.now())) / 1000);
+    dom.thinkCount.textContent = thinkMeta(blk.reasoning.length, elS);
+    dom.thinkBody.textContent = blk.reasoning;
+  } else {
+    if (!dom.ansRow) {
+      dom.ansRow = document.createElement("div");
+      dom.ansRow.className = "ans-row";
+      dom.ansRow.innerHTML = `<span class="bullet">●</span><div class="ans-body"></div>`;
+      dom.ansBody = dom.ansRow.querySelector(".ans-body");
+      dom.liveAsst.appendChild(dom.ansRow);
+    }
+    dom.ansBody.innerHTML = renderMarkdown(blk.content);
+  }
+  scrollNearBottom();
+}
+
 async function sendMessage(overrideText, overrideImgs) {
-  if (STREAMING) return;
+  const pName = STATE?.active_project?.name || "chat";
+  if (isProjectStreaming(pName)) return;
   const rawText = overrideText !== undefined ? overrideText : $("msg-input").value.trim();
   const imgs = overrideText !== undefined ? (overrideImgs || []) : [...pendingImages];
   const files = overrideText !== undefined ? [] : [...pendingFiles];
@@ -1855,80 +2133,57 @@ async function sendMessage(overrideText, overrideImgs) {
 
   const fileBlock = files.map((f) => `File: \`${f.name}\`\n\`\`\`${f.ext}\n${f.text}\n\`\`\``).join("\n\n");
   const text = fileBlock ? (rawText ? `${fileBlock}\n\n${rawText}` : fileBlock) : rawText;
-  lastSentPayload = { text, imgs };
-  STREAMING = true;
-  document.querySelector(".composer")?.classList.add("streaming");
-  $("btn-send").style.display = "none";
-  $("btn-stop").style.display = "inline-flex";
+  BG_ERRORS.delete(pName);
+  FINISHED_NOTIFY.delete(pName);
+
+  const firstAsst = { role: "assistant", reasoning: "", content: "", thinkT0: 0, elapsed_s: undefined, step: 1 };
+  const live = {
+    kind: "chat", proj: pName, userText: text, userImgs: imgs,
+    blocks: [firstAsst], curAsst: firstAsst, perm: null, liveStep: 1,
+    dom: null, rafId: 0, dirtyThink: false, dirtyAns: false
+  };
+  LIVE_STREAMS.set(pName, live);
+  syncComposerStreaming();
+  updateBgIndicators();
 
   const stream = $("stream");
-  if ($("empty-state")) stream.innerHTML = "";
-  let wrap = stream.querySelector(".turn-wrap");
-  if (!wrap) { wrap = document.createElement("div"); wrap.className = "turn-wrap"; stream.appendChild(wrap); }
+  if (STATE?.active_project?.name === pName) {
+    if ($("empty-state")) stream.innerHTML = "";
+    let wrap = stream.querySelector(".turn-wrap");
+    if (!wrap) { wrap = document.createElement("div"); wrap.className = "turn-wrap"; stream.appendChild(wrap); }
+    wrap.appendChild(buildUserEl(text, imgs));
+    createLiveAsstDom(wrap, live, firstAsst);
+    stream.scrollTop = stream.scrollHeight;
+  }
 
-  wrap.appendChild(buildUserEl(text, imgs));
-
-  let curThink = "", curAns = "";
-  let liveAsst = document.createElement("div");
-  liveAsst.className = "msg-assistant";
-  wrap.appendChild(liveAsst);
-  stream.scrollTop = stream.scrollHeight;
-
-  let liveStep = 1, needNextStep = false, rafId = 0, dirtyThink = false, dirtyAns = false;
-  let thinkDet = null, thinkCount = null, thinkBody = null, thinkT0 = 0;
-  let ansRow = null, ansBody = null;
-  const resetLiveNodes = () => {
-    curThink = ""; curAns = ""; thinkT0 = 0; needNextStep = true; dirtyThink = false; dirtyAns = false;
-    thinkDet = thinkCount = thinkBody = ansRow = ansBody = null;
-    liveAsst = document.createElement("div");
-    liveAsst.className = "msg-assistant";
-    wrap.appendChild(liveAsst);
-  };
-  const scrollNearBottom = () => {
-    if (stream.scrollHeight - stream.scrollTop - stream.clientHeight < 96) {
-      stream.scrollTop = stream.scrollHeight;
-    }
-  };
-  const updateLive = (isThink) => {
-    if (needNextStep) { liveStep += 1; needNextStep = false; }
-    if (isThink) {
-      if (!thinkT0) thinkT0 = performance.now();
-      if (!thinkDet) {
-        thinkDet = document.createElement("details");
-        thinkDet.className = "think-box";
-        if (getAppearance().showThink === true) thinkDet.open = true;
-        thinkDet.innerHTML = `<summary><span class="think-step">${esc(stepTitle(liveStep))}</span><span class="think-meta"></span>${THINK_CHEV}</summary><div class="think-body"></div>`;
-        thinkCount = thinkDet.querySelector(".think-meta");
-        thinkBody = thinkDet.querySelector(".think-body");
-        liveAsst.prepend(thinkDet);
-      }
-      thinkCount.textContent = thinkMeta(curThink.length, (performance.now() - thinkT0) / 1000);
-      thinkBody.textContent = curThink;
-    } else {
-      if (!ansRow) {
-        ansRow = document.createElement("div");
-        ansRow.className = "ans-row";
-        ansRow.innerHTML = `<span class="bullet">●</span><div class="ans-body"></div>`;
-        ansBody = ansRow.querySelector(".ans-body");
-        liveAsst.appendChild(ansRow);
-      }
-      ansBody.innerHTML = renderMarkdown(curAns);
-    }
-    scrollNearBottom();
-  };
   const flushLive = () => {
-    if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
-    if (dirtyThink) { dirtyThink = false; updateLive(true); }
-    if (dirtyAns) { dirtyAns = false; updateLive(false); }
+    if (live.rafId) { cancelAnimationFrame(live.rafId); live.rafId = 0; }
+    if (live.dirtyThink) { live.dirtyThink = false; updateLiveDom(live, true); }
+    if (live.dirtyAns) { live.dirtyAns = false; updateLiveDom(live, false); }
   };
-  const schedLive = () => { if (!rafId) rafId = requestAnimationFrame(flushLive); };
+  const schedLive = () => { if (STATE?.active_project?.name === pName && !live.rafId) live.rafId = requestAnimationFrame(flushLive); };
+  const resetLiveAsst = () => {
+    if (live.curAsst.thinkT0 && live.curAsst.elapsed_s === undefined) {
+      live.curAsst.elapsed_s = (performance.now() - live.curAsst.thinkT0) / 1000;
+    }
+    live.liveStep += 1;
+    const nextAsst = { role: "assistant", reasoning: "", content: "", thinkT0: 0, elapsed_s: undefined, step: live.liveStep };
+    live.curAsst = nextAsst;
+    live.blocks.push(nextAsst);
+    live.dirtyThink = false; live.dirtyAns = false;
+    if (STATE?.active_project?.name === pName && live.dom?.wrap?.isConnected) {
+      createLiveAsstDom(live.dom.wrap, live, nextAsst);
+    } else {
+      live.dom = null;
+    }
+  };
 
   let chatErr = null, errRolledBack = false;
   try {
     const resp = await fetch("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message: text, images: imgs }),
+      body: JSON.stringify({ project: pName, message: text, images: imgs }),
     });
     if (!resp.ok) throw new Error(await resp.text() || resp.statusText);
     const reader = resp.body.getReader();
@@ -1949,33 +2204,46 @@ async function sendMessage(overrideText, overrideImgs) {
         }
         if (!evData) continue;
         const d = JSON.parse(evData);
-        if (evName === "thinking" && d.text) { if (!thinkT0) thinkT0 = performance.now(); curThink += d.text; dirtyThink = true; schedLive(); }
-        else if (evName === "chunk" && d.text) { curAns += d.text; dirtyAns = true; schedLive(); }
-        else if (evName === "tool_result") {
+        if (evName === "thinking" && d.text) {
+          if (!live.curAsst.thinkT0) live.curAsst.thinkT0 = performance.now();
+          live.curAsst.reasoning += d.text;
+          live.dirtyThink = true;
+          schedLive();
+        } else if (evName === "chunk" && d.text) {
+          if (live.curAsst.thinkT0 && live.curAsst.elapsed_s === undefined) {
+            live.curAsst.elapsed_s = (performance.now() - live.curAsst.thinkT0) / 1000;
+          }
+          live.curAsst.content += d.text;
+          live.dirtyAns = true;
+          schedLive();
+        } else if (evName === "tool_result") {
           flushLive();
-          wrap.appendChild(buildToolCard(d));
-          resetLiveNodes();
-          scrollNearBottom();
+          const cardData = { role: "tool_card", ...d };
+          live.blocks.push(cardData);
+          if (STATE?.active_project?.name === pName && live.dom?.wrap?.isConnected) {
+            live.dom.wrap.appendChild(buildToolCard(cardData));
+            scrollNearBottom();
+          }
+          resetLiveAsst();
         } else if (evName === "peer_call") {
           flushLive();
-          wrap.appendChild(buildPeerCard(d));
-          resetLiveNodes();
-          scrollNearBottom();
+          const cardData = { role: "peer_call", ...d };
+          live.blocks.push(cardData);
+          if (STATE?.active_project?.name === pName && live.dom?.wrap?.isConnected) {
+            live.dom.wrap.appendChild(buildPeerCard(cardData));
+            scrollNearBottom();
+          }
+          resetLiveAsst();
         } else if (evName === "permission") {
           flushLive();
-          const gc = document.createElement("div");
-          gc.className = "gate-card";
-          gc.innerHTML = `<div class="gate-title">⚠ Security Gate: ${esc(d.title)}</div><div class="gate-cmd">${esc(d.detail)}</div><div class="gate-actions"><button class="btn btn-sm btn-primary">Allow once</button><button class="btn btn-sm btn-danger">Deny</button></div>`;
-          const [allowBtn, denyBtn] = gc.querySelectorAll("button");
-          const resolvePerm = async (allow) => {
-            allowBtn.disabled = denyBtn.disabled = true;
-            await api("/api/authorize", { req_id: d.req_id, allow });
-            gc.innerHTML = `<div class="muted">${allow ? "✓ Authorized once" : "✗ Denied"}: ${esc(d.title)}</div>`;
-          };
-          allowBtn.onclick = () => resolvePerm(true);
-          denyBtn.onclick = () => resolvePerm(false);
-          wrap.appendChild(gc);
-          stream.scrollTop = stream.scrollHeight;
+          const gateBlock = { role: "permission", ...d, resolvedText: "" };
+          live.perm = d;
+          live.blocks.push(gateBlock);
+          updateBgIndicators();
+          if (STATE?.active_project?.name === pName && live.dom?.wrap?.isConnected) {
+            live.dom.wrap.appendChild(buildGateCard(gateBlock, live));
+            stream.scrollTop = stream.scrollHeight;
+          }
         } else if (evName === "error") {
           chatErr = d.message;
           errRolledBack = !!d.rolled_back;
@@ -1984,28 +2252,27 @@ async function sendMessage(overrideText, overrideImgs) {
     }
   } catch (err) {
     chatErr = err.message;
-      flushLive();
+    flushLive();
   } finally {
-    STREAMING = false;
-    document.querySelector(".composer")?.classList.remove("streaming");
-    $("btn-send").style.display = "inline-flex";
-    $("btn-stop").style.display = "none";
-    await loadState();
-    if (chatErr) {
-      if (errRolledBack) {
+    if (live.rafId) { cancelAnimationFrame(live.rafId); live.rafId = 0; }
+    LIVE_STREAMS.delete(pName);
+    if (STATE?.active_project?.name === pName) {
+      syncComposerStreaming();
+      await loadState(pName);
+      if (chatErr) {
         if ($("empty-state")) stream.innerHTML = "";
         let w = stream.querySelector(".turn-wrap");
         if (!w) { w = document.createElement("div"); w.className = "turn-wrap"; stream.appendChild(w); }
-        w.appendChild(buildUserEl(text, imgs));
+        renderErrorCard(w, { proj: pName, chatErr, errRolledBack, text, imgs });
+        stream.scrollTop = stream.scrollHeight;
       }
-      const ec = document.createElement("div");
-      ec.className = "err-card";
-      ec.innerHTML = `<div class="err-msg">⚠ ${esc(chatErr)}</div><div class="err-acts"><button class="btn btn-sm">Try again</button></div>`;
-      ec.querySelector("button").onclick = () => {
-        if (lastSentPayload) sendMessage(lastSentPayload.text, lastSentPayload.imgs);
-      };
-      stream.appendChild(ec);
-      stream.scrollTop = stream.scrollHeight;
+    } else {
+      if (chatErr) {
+        BG_ERRORS.set(pName, { proj: pName, chatErr, errRolledBack, text, imgs });
+      } else {
+        FINISHED_NOTIFY.add(pName);
+      }
+      updateBgIndicators();
     }
   }
 }
@@ -2616,14 +2883,15 @@ function renderModalTab() {
 
     const liveThemes = (STATE?.themes || []).filter((t) => t.source === "live");
     const customThemes = (STATE?.themes || []).filter((t) => t.source === "custom");
+    const vscodeThemes = loadVscodeThemes();
 
     const buildCard = (t) => {
       const card = document.createElement("div");
       card.className = "theme-card" + (ap.theme === t.id ? " active" : "");
       card.setAttribute("role", "button");
       card.tabIndex = 0;
-      const tag = t.source === "live" ? (t.pending ? "click to sync" : `live ${t.mode}`) : (t.source === "custom" ? `custom ${t.mode}` : "fallback");
-      const delHtml = t.source === "custom" ? `<button class="theme-del" title="Delete theme">✕</button>` : "";
+      const tag = t.source === "live" ? (t.pending ? "click to sync" : `live ${t.mode}`) : (t.source === "custom" ? `custom ${t.mode}` : (t.source === "vscode" ? `vscode ${t.mode}` : "fallback"));
+      const delHtml = (t.source === "custom" || t.source === "vscode") ? `<button class="theme-del" title="Delete theme">✕</button>` : "";
       card.innerHTML = `<span class="theme-swatch" style="background:linear-gradient(135deg, ${esc(t.bg)} 50%, ${esc(t.accent)} 50%)"></span><span class="theme-meta"><span class="theme-name">${esc(t.name)}</span><span class="theme-tag">${esc(tag)}</span></span>${delHtml}`;
       card.onclick = async () => {
         if (t.source === "live") {
@@ -2647,6 +2915,12 @@ function renderModalTab() {
           if (!db.classList.contains("arm")) {
             db.classList.add("arm"); db.textContent = "del?";
             setTimeout(() => { db.classList.remove("arm"); db.textContent = "✕"; }, 2200);
+            return;
+          }
+          if (t.source === "vscode") {
+            saveVscodeThemes(loadVscodeThemes().filter((x) => x.id !== t.id));
+            if (getAppearance().theme === t.id) applyAppearance({ theme: "dark-default" });
+            renderModalTab();
             return;
           }
           await api("/api/themes/delete", { id: t.id });
@@ -2677,14 +2951,28 @@ function renderModalTab() {
 
     const thHead = document.createElement("div");
     thHead.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:8px;";
-    thHead.innerHTML = `<div><div style="font-weight:600">Themes</div><div class="muted">Fallback + custom <code>themes/*.json</code></div></div><div style="display:flex;gap:6px;"><button class="btn btn-sm" id="btn-browse-noctalia">+ Noctalia</button><button class="btn btn-sm" id="btn-reload-themes">Reload</button></div>`;
+    thHead.innerHTML = `<div><div style="font-weight:600">Themes</div><div class="muted">Fallback + custom <code>themes/*.json</code> + VS Code</div></div><div style="display:flex;gap:6px;"><input type="file" id="input-vscode-theme" accept=".json,.jsonc" style="display:none" /><button class="btn btn-sm" id="btn-import-vscode">+ VS Code</button><button class="btn btn-sm" id="btn-browse-noctalia">+ Noctalia</button><button class="btn btn-sm" id="btn-reload-themes">Reload</button></div>`;
     pane.appendChild(thHead);
+    $("btn-import-vscode").onclick = () => $("input-vscode-theme").click();
+    $("input-vscode-theme").onchange = async (e) => {
+      const file = e.target.files?.[0];
+      e.target.value = "";
+      if (!file) return;
+      try {
+        const theme = parseVscodeTheme(await file.text(), file.name);
+        const list = loadVscodeThemes().filter((x) => x.id !== theme.id);
+        list.push(theme);
+        saveVscodeThemes(list);
+        applyAppearance({ theme: theme.id });
+        renderModalTab();
+      } catch (err) { alert(err.message); }
+    };
     $("btn-browse-noctalia").onclick = () => { noctaliaBrowse = true; noctaliaSource = "core"; noctaliaWarn = ""; renderModalTab(); };
     $("btn-reload-themes").onclick = async () => { await loadState(); const id = getAppearance().theme; if (id === "omarchy" || id === "noctalia") { await syncThemes(true, id); applyAppearance(); renderModalTab(); } };
 
     const grid = document.createElement("div");
     grid.className = "theme-grid";
-    for (const t of [...BUILTIN_THEMES, ...customThemes]) grid.appendChild(buildCard(t));
+    for (const t of [...BUILTIN_THEMES, ...customThemes, ...vscodeThemes]) grid.appendChild(buildCard(t));
     pane.appendChild(grid);
 
     const isApDef = (ap.uiFont || "JetBrains Mono") === DEFAULT_APPEARANCE.uiFont
@@ -2894,7 +3182,10 @@ $("msg-input").addEventListener("paste", (e) => {
   if (imgs.length) { e.preventDefault(); addAttachments(imgs); }
 });
 $("btn-send").onclick = () => sendMessage();
-$("btn-stop").onclick = () => api("/api/stop", {});
+$("btn-stop").onclick = () => {
+  const apName = STATE?.active_project?.name;
+  if (apName) api("/api/stop", { project: apName });
+};
 const RESET_SVG = `<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9L2.5 5.7"/><path d="M2.5 2.5v3.2h3.2"/></svg>`;
 function disarmReset() {
   const b = $("btn-reset");
@@ -2914,9 +3205,14 @@ $("btn-reset").onclick = async () => {
     return;
   }
   disarmReset();
-  if (STREAMING) await api("/api/stop", {});
-  await api("/api/reset", {});
-  await loadState();
+  const apName = STATE?.active_project?.name;
+  if (apName && isProjectStreaming(apName)) {
+    await api("/api/stop", { project: apName });
+    LIVE_STREAMS.delete(apName);
+  }
+  if (apName) { FINISHED_NOTIFY.delete(apName); BG_ERRORS.delete(apName); }
+  await api("/api/reset", apName ? { project: apName } : {});
+  await loadState(apName || undefined);
 };
 $("btn-toggle-task").onclick = async () => {
   const hidden = $("sidebar-right").classList.toggle("hidden");
@@ -3732,12 +4028,12 @@ function renderCallModal() {
     : (callMode === "full"
       ? "Sends conversation transcript + your prompt"
       : "Sends caller's last turn + your prompt");
-  $("btn-run-call").disabled = !tgt || STREAMING;
+  $("btn-run-call").disabled = !tgt || isProjectStreaming(ap.name);
   if (!tgt) $("call-err").textContent = "Create another project workspace first to consult a peer bot.";
 }
 
 function openCallModal(prefTarget, prefPrompt) {
-  if (STREAMING || !STATE?.active_project) return;
+  if (!STATE?.active_project || isProjectStreaming(STATE.active_project.name)) return;
   const ap = STATE.active_project;
   const siblings = (STATE.projects || []).filter((p) => p.name !== ap.name);
   const q = String(prefTarget || "").trim().toLowerCase();
@@ -3758,38 +4054,51 @@ function openCallModal(prefTarget, prefPrompt) {
 }
 
 async function executePeerCall(target, mode, prompt) {
-  if (STREAMING) return;
-  STREAMING = true;
-  $("btn-send").style.display = "none";
-  $("btn-stop").style.display = "inline-flex";
+  const pName = STATE?.active_project?.name || "chat";
+  if (isProjectStreaming(pName)) return;
+  BG_ERRORS.delete(pName);
+  FINISHED_NOTIFY.delete(pName);
+  LIVE_STREAMS.set(pName, { kind: "call", proj: pName, target, mode, prompt, perm: null });
+  syncComposerStreaming();
+  updateBgIndicators();
+
   const stream = $("stream");
-  if ($("empty-state")) stream.innerHTML = "";
-  let wrap = stream.querySelector(".turn-wrap");
-  if (!wrap) { wrap = document.createElement("div"); wrap.className = "turn-wrap"; stream.appendChild(wrap); }
-  const pending = document.createElement("div");
-  pending.className = "peer-card";
-  pending.innerHTML = `<div class="peer-head" style="cursor:default;"><div class="peer-title">${botSvg(target, 14)}<strong>${esc(projDisplay(target))}</strong><span class="peer-tag">${esc(mode.replace("_", " "))}</span><span class="peer-brief">${esc(prompt)}</span></div><span class="muted">calling...</span></div>`;
-  wrap.appendChild(pending);
-  stream.scrollTop = stream.scrollHeight;
+  if (STATE?.active_project?.name === pName) {
+    if ($("empty-state")) stream.innerHTML = "";
+    let wrap = stream.querySelector(".turn-wrap");
+    if (!wrap) { wrap = document.createElement("div"); wrap.className = "turn-wrap"; stream.appendChild(wrap); }
+    const pending = document.createElement("div");
+    pending.className = "peer-card";
+    pending.innerHTML = `<div class="peer-head" style="cursor:default;"><div class="peer-title">${botSvg(target, 14)}<strong>${esc(projDisplay(target))}</strong><span class="peer-tag">${esc(mode.replace("_", " "))}</span><span class="peer-brief">${esc(prompt)}</span></div><span class="muted">calling...</span></div>`;
+    wrap.appendChild(pending);
+    stream.scrollTop = stream.scrollHeight;
+  }
 
   let callErr = null;
   try {
-    const res = await api("/api/bot/call", { target, mode, prompt });
+    const res = await api("/api/bot/call", { project: pName, target, mode, prompt });
     if (res?.cancelled) callErr = null;
   } catch (err) {
     callErr = err.message;
   } finally {
-    STREAMING = false;
-    $("btn-send").style.display = "inline-flex";
-    $("btn-stop").style.display = "none";
-    await loadState();
-    if (callErr) {
-      const ec = document.createElement("div");
-      ec.className = "err-card";
-      ec.innerHTML = `<div class="err-msg">⚠ ${esc(callErr)}</div><div class="err-acts"><button class="btn btn-sm">Try again</button></div>`;
-      ec.querySelector("button").onclick = () => executePeerCall(target, mode, prompt);
-      stream.appendChild(ec);
-      stream.scrollTop = stream.scrollHeight;
+    LIVE_STREAMS.delete(pName);
+    if (STATE?.active_project?.name === pName) {
+      syncComposerStreaming();
+      await loadState(pName);
+      if (callErr) {
+        if ($("empty-state")) stream.innerHTML = "";
+        let w = stream.querySelector(".turn-wrap");
+        if (!w) { w = document.createElement("div"); w.className = "turn-wrap"; stream.appendChild(w); }
+        renderErrorCard(w, { proj: pName, isCall: true, target, mode, prompt, chatErr: callErr });
+        stream.scrollTop = stream.scrollHeight;
+      }
+    } else {
+      if (callErr) {
+        BG_ERRORS.set(pName, { proj: pName, isCall: true, target, mode, prompt, chatErr: callErr });
+      } else {
+        FINISHED_NOTIFY.add(pName);
+      }
+      updateBgIndicators();
     }
   }
 }

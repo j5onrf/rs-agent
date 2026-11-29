@@ -2530,6 +2530,21 @@ fn set_last_project(root: &Path, name: &str) {
     }
 }
 
+fn resolve_req_project(
+    root: &Path,
+    cfg: &RailConfig,
+    requested: Option<&str>,
+    fallback: &str,
+) -> std::result::Result<String, (u16, String)> {
+    let Some(p) = requested.map(str::trim).filter(|s| !s.is_empty()) else {
+        return Ok(fallback.to_string());
+    };
+    if !is_valid_slug(p) || !project_dir_in(root, cfg, p).is_dir() {
+        return Err((400, "Invalid or missing project".into()));
+    }
+    Ok(p.to_string())
+}
+
 fn build_user_chat_message(text: &str, images: &[String]) -> ChatMessage {
     if images.is_empty() {
         return ChatMessage::user(text);
@@ -3602,8 +3617,17 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
     }
 
     if method == "POST" && path == "/api/stop" {
-        let active = app.active_project.lock().await.clone();
-        if let Some(sess) = app.sessions.lock().await.get(&active) {
+        let req_proj = payload
+            .get("project")
+            .and_then(|v| v.as_str())
+            .map(str::trim)
+            .filter(|s| is_valid_slug(s))
+            .map(ToString::to_string);
+        let target = match req_proj {
+            Some(p) => p,
+            None => app.active_project.lock().await.clone(),
+        };
+        if let Some(sess) = app.sessions.lock().await.get(&target) {
             sess.cancel_flag.store(true, Ordering::SeqCst);
         }
         return write_http_json(&mut stream, 200, &json!({ "ok": true })).await;
@@ -3619,8 +3643,17 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
     }
 
     if method == "POST" && path == "/api/reset" {
-        let active = app.active_project.lock().await.clone();
         let rcfg = RailConfig::load(&app.root.join("plugins/railbot/config.json"));
+        let fallback = app.active_project.lock().await.clone();
+        let active = match resolve_req_project(
+            &app.root,
+            &rcfg,
+            payload.get("project").and_then(|v| v.as_str()),
+            &fallback,
+        ) {
+            Ok(p) => p,
+            Err((status, msg)) => return write_http_err(&mut stream, status, &msg).await,
+        };
         state::clear_workspace_session(&project_dir_in(&app.root, &rcfg, &active));
         let mut lock = app.sessions.lock().await;
         let next_gen = lock
@@ -4188,10 +4221,20 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
         if prompt.is_empty() {
             return write_http_err(&mut stream, 400, "Empty prompt").await;
         }
-        if !RailConfig::load(&app.root.join("plugins/railbot/config.json")).bot_mode {
+        let rcfg = RailConfig::load(&app.root.join("plugins/railbot/config.json"));
+        if !rcfg.bot_mode {
             return write_http_err(&mut stream, 403, "Bot mode is disabled").await;
         }
-        let active = app.active_project.lock().await.clone();
+        let fallback = app.active_project.lock().await.clone();
+        let active = match resolve_req_project(
+            &app.root,
+            &rcfg,
+            payload.get("project").and_then(|v| v.as_str()),
+            &fallback,
+        ) {
+            Ok(p) => p,
+            Err((status, msg)) => return write_http_err(&mut stream, status, &msg).await,
+        };
         if let Err((status, msg)) = validate_peer_target(&app.root, &active, target) {
             return write_http_err(&mut stream, status, &msg).await;
         }
@@ -4292,13 +4335,23 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
         if raw_msg.is_empty() && images.is_empty() {
             return write_http_err(&mut stream, 400, "Empty message").await;
         }
+        let rcfg_req = RailConfig::load(&app.root.join("plugins/railbot/config.json"));
+        let fallback = app.active_project.lock().await.clone();
+        let active = match resolve_req_project(
+            &app.root,
+            &rcfg_req,
+            payload.get("project").and_then(|v| v.as_str()),
+            &fallback,
+        ) {
+            Ok(p) => p,
+            Err((status, msg)) => return write_http_err(&mut stream, status, &msg).await,
+        };
 
         let head = "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream; charset=utf-8\r\nCache-Control: no-cache\r\nConnection: close\r\n\r\n";
         stream.write_all(head.as_bytes()).await?;
 
         let (tx, mut rx) = mpsc::unbounded_channel::<String>();
         let emit = move |ev: &str, data: Value| -> String { format!("event: {ev}\ndata: {data}\n\n") };
-        let active = app.active_project.lock().await.clone();
         let req_cancel = {
             let mut lock = app.sessions.lock().await;
             let sess = lock.entry(active.clone()).or_insert_with(|| app.load_or_init_session(&active));
@@ -4342,7 +4395,6 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
                 )
             };
 
-            set_profile_max_tokens(ctx_override);
             let is_task = raw_msg == "/task" || raw_msg.starts_with("/task ");
             let sub_prompt = if is_agent { strip_sub_prefix(&raw_msg) } else { None };
             let is_sub = sub_prompt.is_some();
@@ -4363,7 +4415,7 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
                 raw_msg.clone()
             };
 
-            let provider = ProviderConfig::load().await;
+            let provider = apply_ctx_override(ProviderConfig::load().await, ctx_override);
             if !images.is_empty() && is_local_endpoint(&provider.base_url) {
                 let _ = tx.send(emit("error", json!({ "message": "Switch to a cloud model to send images." })));
                 let _ = tx.send(emit("done", json!({})));
@@ -4516,7 +4568,7 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
                             &workspace,
                             &mut history,
                             prompt_tokens + completion_tokens,
-                            get_max_tokens(),
+                            ctx_override.unwrap_or_else(get_max_tokens),
                         );
                         continue;
                     }
@@ -4872,7 +4924,7 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
                                 &sess.workspace,
                                 &mut history,
                                 used_tok,
-                                get_max_tokens(),
+                                ctx_override.unwrap_or_else(get_max_tokens),
                             );
                             sess.llm_history = history;
                             sess.ui_history.extend(new_ui_items);
@@ -5867,6 +5919,21 @@ hi").unwrap();
         let mut raw = serde_json::Map::new();
         raw.insert("Ling-3.0-tiny".into(), json!("chatbot"));
         assert!(sanitize_model_projects(&raw, &tmp, &cfg).is_empty());
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn test_resolve_req_project_validates_slug_and_falls_back() {
+        let tmp = std::env::temp_dir().join(format!("rs_rail_req_proj_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(tmp.join("projects/alpha")).unwrap();
+        let cfg = RailConfig::default();
+
+        assert_eq!(resolve_req_project(&tmp, &cfg, None, "chat").unwrap(), "chat");
+        assert_eq!(resolve_req_project(&tmp, &cfg, Some(""), "chat").unwrap(), "chat");
+        assert_eq!(resolve_req_project(&tmp, &cfg, Some(" alpha "), "chat").unwrap(), "alpha");
+        assert!(resolve_req_project(&tmp, &cfg, Some("../evil"), "chat").is_err());
+        assert!(resolve_req_project(&tmp, &cfg, Some("missing"), "chat").is_err());
         let _ = fs::remove_dir_all(&tmp);
     }
 }
