@@ -71,11 +71,11 @@
 | :--- | :--- | :--- |
 | **Frameless App** | `rail` · `rr` | Dedicated standalone desktop app window (`--app=http://127.0.0.1:24243`) |
 | **Browser Tab** | `rail web` · `rr web` | Standard browser tab via `xdg-open` |
-| **Themes & Appearance** | Settings & Controls | live `Omarchy` & `Noctalia` desktop sync, `+ Noctalia` catalog browser (Core & Community, `Dark`/`Light`), custom JSON palettes (`Claude`, `DarkBot`), Vector / Pixel / Letter bot badges, and `JetBrains Mono` / `Geist` fonts |
+| **Themes & Appearance** | Settings & Controls | live `Omarchy` & `Noctalia` desktop sync, `+ Noctalia` catalog browser (Core & Community, `Dark`/`Light`), `+ VS Code` JSON import, custom JSON palettes (`Claude`, `DarkBot`), Vector / Pixel / Letter bot badges, and `JetBrains Mono` / `Geist` fonts |
 | **Sub-Agent & Security** | `/sub <goal>` · Shield | One-turn `delegate_task` injection (`0t` overhead otherwise); composer shield toggles **Zero Trust** (confirm edits, commands & `/sub`) vs **Allow All** (autonomous, `.env` still locked) |
-| **Workspaces & Actions** | **Browse** · **Actions** | Link external folders outside RailBot internals, pin per-workspace **Actions**, and toggle `Live` / `Static` RailBot icon & streaming indicators |
+| **Workspaces & Actions** | **Browse** · **Actions** | Run concurrent workspaces with background status & Zero Trust gate indicators, link external folders outside RailBot internals, and pin per-workspace **Actions** |
 
-**Micro-Bots** (`railbot`)
+**RailBots** (`rb`)
 
 Use `/call` (or hover a project) to consult any peer bot read-only. Assign per-bot cloud providers in **Settings → Projects** and auto-collaborators in the bot badge menu.
 
