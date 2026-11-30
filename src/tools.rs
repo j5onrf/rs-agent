@@ -23,6 +23,7 @@ use crate::config::{get_context_ceilings, ToolTier};
 use crate::security::SecurityBoundary;
 use serde_json::{json, Value};
 use std::fs;
+use std::io::Read;
 use std::path::Path;
 use std::time::Duration;
 use tokio::time::timeout;
@@ -34,6 +35,36 @@ const SIGTERM: i32 = 15;
 const SIGKILL: i32 = 9;
 
 static SUBAGENT_DEPTH: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+fn is_env_path(p: &Path) -> bool {
+    p.file_name()
+        .and_then(|n| n.to_str())
+        .is_some_and(|n| n == ".env" || n.starts_with(".env."))
+}
+
+pub fn is_env_tool_blocked(fn_name: &str, args: &Value, boundary: &SecurityBoundary) -> bool {
+    let env_file = crate::config::get_env_path();
+    if fn_name == "run_command" {
+        let low = args.get("command").and_then(|v| v.as_str()).unwrap_or("").to_ascii_lowercase();
+        if low.contains(".env") {
+            return true;
+        }
+        let env_str = env_file.to_string_lossy().to_ascii_lowercase();
+        return !env_str.is_empty() && low.contains(&env_str);
+    }
+    if let Some(p_str) = args.get("path").and_then(|v| v.as_str()) {
+        let resolved = boundary.resolve_path(p_str);
+        if is_env_path(&resolved) || resolved.components().any(|c| c.as_os_str() == ".env") {
+            return true;
+        }
+        if let (Ok(ce), Ok(cr)) = (env_file.canonicalize(), resolved.canonicalize()) {
+            if ce == cr {
+                return true;
+            }
+        }
+    }
+    false
+}
 
 #[inline]
 pub fn is_read_only_tool(name: &str) -> bool {
@@ -473,6 +504,9 @@ pub async fn execute_tool_with_auth(
     preauthorized_cmd: bool,
 ) -> Result<String, String> {
     let args = heal_json_args(raw_args);
+    if is_env_tool_blocked(name, &args, boundary) {
+        return Err("[denied] .env is always zero-trust.".into());
+    }
     let ceilings = get_context_ceilings();
 
     if let Some(rest) = name.strip_prefix("mcp_") {
@@ -609,7 +643,31 @@ pub async fn execute_tool_with_auth(
                 return Err(format!("File not found: '{}'", path_str));
             }
 
-            let content = fs::read_to_string(&safe_path).map_err(|e| e.to_string())?;
+            const MAX_READ_BYTES: u64 = 2 * 1024 * 1024;
+            let meta = fs::metadata(&safe_path).map_err(|e| e.to_string())?;
+            if meta.len() > MAX_READ_BYTES {
+                return Err(format!(
+                    "File '{}' is too large to read directly ({} bytes, max 2 MB); use search_code or head/tail.",
+                    path_str,
+                    meta.len()
+                ));
+            }
+            if meta.len() > 0 {
+                let mut f = fs::File::open(&safe_path).map_err(|e| e.to_string())?;
+                let mut head = [0u8; 512];
+                let n = f.read(&mut head).map_err(|e| e.to_string())?;
+                if head[..n].contains(&0) {
+                    return Err(format!("Binary file '{}' ({} bytes); cannot read as text.", path_str, meta.len()));
+                }
+            }
+
+            let content = fs::read_to_string(&safe_path).map_err(|e| {
+                if e.kind() == std::io::ErrorKind::InvalidData {
+                    format!("Binary or non-UTF-8 file '{}' ({} bytes); cannot read as text.", path_str, meta.len())
+                } else {
+                    e.to_string()
+                }
+            })?;
             let lines: Vec<&str> = content.lines().collect();
             let total = lines.len();
 
@@ -1010,6 +1068,47 @@ mod tests {
             .unwrap();
         assert!(capped.contains(&format!("capped at {cap} matches; more exist")));
 
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[tokio::test]
+    async fn test_execute_tool_with_auth_always_blocks_env() {
+        let tmp = std::env::temp_dir().join(format!("rs_tools_env_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(&tmp).unwrap();
+        let bnd = SecurityBoundary::new_headless(&tmp);
+
+        let err = execute_tool_with_auth("read_file", r#"{"path":".env"}"#, &tmp, &bnd, true)
+            .await
+            .unwrap_err();
+        assert!(err.contains("zero-trust"));
+
+        let cmd_err = execute_tool_with_auth("run_command", r#"{"command":"cat .env"}"#, &tmp, &bnd, true)
+            .await
+            .unwrap_err();
+        assert!(cmd_err.contains("zero-trust"));
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[tokio::test]
+    async fn test_read_file_blocks_binary_and_oversized() {
+        let tmp = std::env::temp_dir().join(format!("rs_tools_bin_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(&tmp).unwrap();
+        let bnd = SecurityBoundary::new_headless(&tmp);
+
+        fs::write(tmp.join("blob.pyc"), b"\x00\x01\x02\x03binary").unwrap();
+        let bin_err = execute_tool_with_auth("read_file", r#"{"path":"blob.pyc"}"#, &tmp, &bnd, true)
+            .await
+            .unwrap_err();
+        assert!(bin_err.contains("Binary file"));
+
+        let f = fs::File::create(tmp.join("huge.log")).unwrap();
+        f.set_len(2 * 1024 * 1024 + 1).unwrap();
+        let big_err = execute_tool_with_auth("read_file", r#"{"path":"huge.log"}"#, &tmp, &bnd, true)
+            .await
+            .unwrap_err();
+        assert!(big_err.contains("too large"));
         let _ = fs::remove_dir_all(&tmp);
     }
 }

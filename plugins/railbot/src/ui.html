@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="dark light" />
 <meta name="darkreader-lock" />
 <title>RailBot</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Fira+Code:wght@400;500;600&display=swap" />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Fira+Code:wght@400;500;600&display=swap" />
 <style>
   :root {
     --bg: #0c0c0e;
@@ -34,7 +34,7 @@
     --add-bg: rgba(34, 197, 94, 0.14);
     --add-text: #86efac;
     --mono: "JetBrainsMono Nerd Font", "JetBrainsMono NF", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    --sans: "JetBrainsMono Nerd Font", "JetBrainsMono NF", "JetBrains Mono", "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --sans: "Geist", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     --warn-bg: rgba(245, 158, 11, 0.08);
     --warn-border: rgba(245, 158, 11, 0.45);
     --warn-text: #fcd34d;
@@ -105,7 +105,7 @@
   .tok-c { color: var(--syn-cmt); font-style: italic; }
 
   /* Main 3-pane body */
-  .main { flex: 1; display: flex; min-height: 0; }
+  .main { flex: 1; display: flex; min-height: 0; position: relative; }
   .sidebar-left { width: 230px; min-width: 200px; background: var(--panel); border-right: 1px solid var(--border); display: flex; flex-direction: column; min-height: 0; }
   .sidebar-right { width: 230px; min-width: 200px; background: var(--panel); border-left: 1px solid var(--border); display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
   .sidebar-left.hidden, .sidebar-right.hidden { display: none; }
@@ -410,6 +410,18 @@
   .diff-line.add .diff-num { background: var(--add-bg); color: var(--add-text); }
   .tool-raw { border-top: 1px solid var(--border); padding: 8px 11px; margin: 0; font-family: var(--mono); font-size: var(--code-size); color: var(--muted); white-space: pre-wrap; max-height: 240px; overflow-y: auto; display: none; font-variant-ligatures: none; }
   .tool-card.open .tool-raw { display: block; }
+  .tool-group { display: flex; flex-direction: column; gap: 6px; }
+  .tool-group summary { cursor: pointer; user-select: none; list-style: none; display: inline-flex; align-items: center; gap: 7px; padding: 3px 8px; margin-left: -8px; border-radius: 6px; border: 1px solid transparent; color: var(--muted); font-family: var(--mono); font-size: var(--code-size); font-variant-numeric: tabular-nums; width: fit-content; max-width: 100%; }
+  .tool-group summary::-webkit-details-marker { display: none; }
+  .tool-group summary:hover { background: var(--card); border-color: var(--border); color: var(--text); }
+  .tool-group[open] .think-chev { transform: rotate(90deg); }
+  .tool-group-brief { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dim); }
+  .tool-group-body { display: flex; flex-direction: column; gap: 6px; padding-left: 10px; border-left: 1px solid var(--border); }
+  @media (max-width: 860px) {
+    .sidebar-left:not(.hidden), .sidebar-right:not(.hidden) { position: absolute; top: 0; bottom: 0; z-index: 35; box-shadow: 0 12px 32px rgba(0, 0, 0, .55); }
+    .sidebar-left:not(.hidden) { left: 0; }
+    .sidebar-right:not(.hidden) { right: 0; }
+  }
 
   /* Security Gate Card */
   .gate-card { border: 1px solid var(--warn-border); background: var(--warn-bg); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
@@ -885,7 +897,7 @@ const BUILTIN_THEMES = [
 
 const DEFAULT_APPEARANCE = {
   theme: "dark-default",
-  uiFont: "JetBrains Mono",
+  uiFont: "Geist",
   uiSize: 13,
   codeFont: "JetBrains Mono",
   codeSize: 12,
@@ -1022,8 +1034,10 @@ function applyAppearance(next) {
   root.colorScheme = isLight ? "light" : "dark";
   for (const [k, v] of Object.entries(vars)) root.setProperty(k, v);
   const uiMap = {
+    "Geist": '"Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+    "Inter": '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+    "Terminal": '"JetBrainsMono Nerd Font", "JetBrainsMono NF", "JetBrains Mono", ui-monospace, monospace',
     "JetBrains Mono": '"JetBrainsMono Nerd Font", "JetBrainsMono NF", "JetBrains Mono", ui-monospace, monospace',
-    "Geist": '"Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
     "System": '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
   };
   const codeMap = {
@@ -1335,44 +1349,12 @@ function shortDesc(str) {
   return !w.length ? "" : (w[0].length < 6 && w.length > 1 ? `${w[0]} ${w[1]}` : w[0]);
 }
 
-function renderAll() {
-  if (!STATE) return;
-  const ap = STATE.active_project;
-  const dispName = projDisplay(ap.name);
-  $("msg-input").placeholder = ap.is_agent
-    ? (isBotMode() ? `Ask ${dispName}... (/ commands, /call peer)` : `Ask ${dispName}... (/ commands, Enter to send)`)
-    : `Message ${dispName}... (/ commands, Enter to send)`;
-  renderTopbarProfile(ap);
-  const gitLabel = (ap.git || "").replace(/^git:\s*/i, "").trim();
-  const showGit = !!gitLabel && gitLabel !== "[none]";
-  $("tb-git").style.display = showGit ? "inline-flex" : "none";
-  if (showGit) {
-    const isDirty = /\d+\s+modified$/i.test(gitLabel);
-    const gitParts = gitLabel.split(" · ").filter(Boolean).map((t) => t.replace(/\s+modified$/i, ""));
-    $("tb-git-txt").innerHTML = gitParts.map((t) => `<span>${esc(t)}</span>`).join("");
-    $("tb-git").title = gitLabel.replace(" · ", " — ");
-    $("tb-git-dot").classList.toggle("dirty", isDirty);
-  }
-  const showHud = Boolean(STATE.provider.is_local && STATE.ui_prefs?.local_hud);
-  const mp = $("btn-model-pill");
-  mp.innerHTML = `<span class="mp-name">${esc(STATE.provider.model)}</span>`;
-  mp.title = `${STATE.provider.model} (${STATE.provider.endpoint})`;
-  const lwrap = $("local-pop-wrap");
-  if (lwrap) {
-    lwrap.style.display = showHud ? "inline-flex" : "none";
-    if (showHud && !localPollTimer) $("local-hud-val").textContent = "Local";
-  }
-  disarmReset();
-  $("btn-reset").style.display = (ap.history && ap.history.length) ? "inline-flex" : "none";
-
-  $("sidebar-right").classList.toggle("hidden", STATE.ui_prefs?.show_right_panel === false);
-  const ctxMax = STATE.provider.max_tokens || 8192;
+function renderTelemetryStats(s, ctxMax) {
   const chPill = $("tb-ch");
   const spdPill = $("tb-spd");
   const usageEl = $("tb-usage");
   const tip = $("tb-ctx-tip");
-  if (ap.last_stats) {
-    const s = ap.last_stats;
+  if (s) {
     const used = (s.prompt_tokens || 0) + (s.completion_tokens || 0);
     const pct = Math.min(100, (used / Math.max(1, ctxMax)) * 100);
     const cPct = s.cached_tokens > 0 && s.prompt_tokens > 0
@@ -1403,6 +1385,42 @@ function renderAll() {
     usageEl.textContent = "0.0%";
     tip.innerHTML = `<span class="ctx-bar"><span class="ctx-fill" style="width:0%"></span></span><div><strong>0</strong> / ${ctxMax.toLocaleString()} context</div><div class="muted">Context budget ready</div>`;
   }
+}
+
+function renderAll() {
+  if (!STATE) return;
+  const ap = STATE.active_project;
+  const dispName = projDisplay(ap.name);
+  $("msg-input").placeholder = ap.is_agent
+    ? (isBotMode() ? `Ask ${dispName}... (/ commands, /call peer)` : `Ask ${dispName}... (/ commands, Enter to send)`)
+    : `Message ${dispName}... (/ commands, Enter to send)`;
+  renderTopbarProfile(ap);
+  const gitLabel = (ap.git || "").replace(/^git:\s*/i, "").trim();
+  const showGit = !!gitLabel && gitLabel !== "[none]";
+  $("tb-git").style.display = showGit ? "inline-flex" : "none";
+  if (showGit) {
+    const isDirty = /\d+\s+modified$/i.test(gitLabel);
+    const gitParts = gitLabel.split(" · ").filter(Boolean).map((t) => t.replace(/\s+modified$/i, ""));
+    $("tb-git-txt").innerHTML = gitParts.map((t) => `<span>${esc(t)}</span>`).join("");
+    $("tb-git").title = gitLabel.replace(" · ", " — ");
+    $("tb-git-dot").classList.toggle("dirty", isDirty);
+  }
+  const showHud = Boolean(STATE.provider.is_local && STATE.ui_prefs?.local_hud);
+  const mp = $("btn-model-pill");
+  mp.innerHTML = `<span class="mp-name">${esc(STATE.provider.model)}</span>`;
+  mp.title = `${STATE.provider.model} (${STATE.provider.endpoint})`;
+  const lwrap = $("local-pop-wrap");
+  if (lwrap) {
+    lwrap.style.display = showHud ? "inline-flex" : "none";
+    if (showHud && !localPollTimer) $("local-hud-val").textContent = "Local";
+  }
+  disarmReset();
+  $("btn-reset").style.display = (ap.history && ap.history.length) ? "inline-flex" : "none";
+
+  if (window.innerWidth > 860) {
+    $("sidebar-right").classList.toggle("hidden", STATE.ui_prefs?.show_right_panel === false);
+  }
+  renderTelemetryStats(ap.last_stats, STATE.provider.max_tokens || 8192);
 
   // Projects list (filtered by visibility)
   const hiddenSet = new Set(STATE.ui_prefs?.hidden_projects || []);
@@ -1806,7 +1824,7 @@ function renderHistory(keepScroll = false) {
       if (m.ok !== false && (m.name === "edit_file" || m.name === "write_file") && m.brief) {
         turnFiles.set(m.brief, card);
       }
-      wrap.appendChild(card);
+      appendToolCardSmart(wrap, m, card);
     } else if (m.role === "peer_call") {
       if (!inRound) { step += 1; inRound = true; }
       wrap.appendChild(buildPeerCard(m));
@@ -1981,6 +1999,50 @@ function buildAssistantEl(reasoning, content, elapsed, step, isStalled) {
     if (rb) box.appendChild(rb);
   }
   return box;
+}
+
+const isGroupableReadCard = (m) => m && m.role === "tool_card" && m.ok !== false && ["read_file", "list_dir", "search_code"].includes(m.name);
+function toolCardShortLabel(m) {
+  const lbl = ({ read_file: "Read", list_dir: "List", search_code: "Search" }[m.name] || m.name);
+  const b = String(m.brief || "").split("/").pop() || m.brief || "";
+  return b ? `${lbl}(${b})` : lbl;
+}
+function updateToolGroupSummary(grp) {
+  const items = grp._items || [];
+  const totalS = items.reduce((acc, x) => acc + (x.elapsed_s || 0), 0);
+  const names = items.slice(0, 4).map(toolCardShortLabel).join(", ") + (items.length > 4 ? `, +${items.length - 4}` : "");
+  grp.querySelector(".tool-group-count").textContent = `${items.length} lookups`;
+  grp.querySelector(".tool-group-brief").textContent = names;
+  grp.querySelector(".tool-group-time").textContent = totalS > 0 ? `${totalS.toFixed(1)}s` : "";
+}
+function appendToolCardSmart(wrap, item, card) {
+  if (!isGroupableReadCard(item)) {
+    wrap.appendChild(card);
+    return card;
+  }
+  const prev = wrap.lastElementChild;
+  if (prev && prev.classList?.contains("tool-group")) {
+    prev._items.push(item);
+    prev.querySelector(".tool-group-body").appendChild(card);
+    updateToolGroupSummary(prev);
+    return card;
+  }
+  if (prev && prev._roItem) {
+    const grp = document.createElement("details");
+    grp.className = "tool-group";
+    grp._items = [prev._roItem, item];
+    grp.innerHTML = `<summary>${THINK_CHEV}<strong class="tool-group-count"></strong><span class="tool-group-brief"></span><span class="tool-group-time muted" style="margin-left:auto;"></span></summary><div class="tool-group-body"></div>`;
+    const body = grp.querySelector(".tool-group-body");
+    prev.replaceWith(grp);
+    delete prev._roItem;
+    body.appendChild(prev);
+    body.appendChild(card);
+    updateToolGroupSummary(grp);
+    return card;
+  }
+  card._roItem = item;
+  wrap.appendChild(card);
+  return card;
 }
 
 function buildToolCard(t) {
@@ -2270,9 +2332,11 @@ function attachLiveStreamDom(wrap, live) {
       live.dirtyAns = false;
       createLiveAsstDom(wrap, live, b);
     } else if (b.role === "assistant") {
-      wrap.appendChild(buildAssistantEl(b.reasoning || "", b.content || "", b.elapsed_s, b.step));
+      if (b.reasoning || b.content) {
+        wrap.appendChild(buildAssistantEl(b.reasoning || "", b.content || "", b.elapsed_s, b.step));
+      }
     } else if (b.role === "tool_card") {
-      wrap.appendChild(buildToolCard(b));
+      appendToolCardSmart(wrap, b, buildToolCard(b));
     } else if (b.role === "peer_call") {
       wrap.appendChild(buildPeerCard(b));
     } else if (b.role === "permission") {
@@ -2436,10 +2500,16 @@ async function sendMessage(overrideText, overrideImgs, rescueTarget, targetProj)
           const cardData = { role: "tool_card", ...d };
           live.blocks.push(cardData);
           if (STATE?.active_project?.name === pName && live.dom?.wrap?.isConnected) {
-            live.dom.wrap.appendChild(buildToolCard(cardData));
+            if (live.dom.liveAsst && !live.dom.liveAsst.hasChildNodes()) live.dom.liveAsst.remove();
+            appendToolCardSmart(live.dom.wrap, cardData, buildToolCard(cardData));
             scrollNearBottom();
           }
           resetLiveAsst();
+        } else if (evName === "stats") {
+          if (STATE?.active_project?.name === pName) {
+            if (STATE.active_project) STATE.active_project.last_stats = d;
+            renderTelemetryStats(d, STATE.provider?.max_tokens || 8192);
+          }
         } else if (evName === "peer_call") {
           flushLive();
           const cardData = { role: "peer_call", ...d };
@@ -3229,7 +3299,7 @@ function renderModalTab() {
     for (const t of [...BUILTIN_THEMES, ...customThemes, ...vscodeThemes]) grid.appendChild(buildCard(t));
     pane.appendChild(grid);
 
-    const isApDef = (ap.uiFont || "JetBrains Mono") === DEFAULT_APPEARANCE.uiFont
+    const isApDef = (ap.uiFont || "Geist") === DEFAULT_APPEARANCE.uiFont
       && (ap.uiSize || 13) === DEFAULT_APPEARANCE.uiSize
       && (ap.codeFont || "JetBrains Mono") === DEFAULT_APPEARANCE.codeFont
       && (ap.codeSize || 12) === DEFAULT_APPEARANCE.codeSize
@@ -3253,12 +3323,13 @@ function renderModalTab() {
     const uiRow = document.createElement("div");
     uiRow.className = "setting-row";
     const uiSz = ap.uiSize || 13;
+    const curFont = (ap.uiFont === "Inter") ? "Inter" : ((ap.uiFont === "JetBrains Mono" || ap.uiFont === "Terminal") ? "JetBrains Mono" : "Geist");
     uiRow.innerHTML = `<div><strong>Interface Font &amp; Size</strong><div class="muted">Labels, headings, and chat prose</div></div>
       <div style="display:flex;gap:6px;align-items:center;">
         <select id="ap-ui-font" class="comp-select">
-          <option value="JetBrains Mono" ${ap.uiFont==="JetBrains Mono"?"selected":""}>JetBrains Mono</option>
-          <option value="Geist" ${ap.uiFont==="Geist"?"selected":""}>Geist</option>
-          <option value="System" ${ap.uiFont==="System"?"selected":""}>System Sans</option>
+          <option value="Geist" ${curFont==="Geist"?"selected":""}>Geist (Modern)</option>
+          <option value="Inter" ${curFont==="Inter"?"selected":""}>Inter (Clean)</option>
+          <option value="JetBrains Mono" ${curFont==="JetBrains Mono"?"selected":""}>JetBrains Mono</option>
         </select>
         <select id="ap-ui-size" class="comp-select">
           ${[11,12,13,14,15].map(n => `<option value="${n}" ${uiSz===n?"selected":""}>${n}px</option>`).join("")}
@@ -3270,19 +3341,12 @@ function renderModalTab() {
 
     const codeRow = document.createElement("div");
     codeRow.className = "setting-row";
-    codeRow.innerHTML = `<div><strong>Code Font &amp; Size</strong><div class="muted">Code blocks, diffs, thinking, and tools (12px = 9pt)</div></div>
-      <div style="display:flex;gap:6px;align-items:center;">
-        <select id="ap-code-font" class="comp-select">
-          <option value="JetBrains Mono" ${ap.codeFont==="JetBrains Mono"?"selected":""}>JetBrains Mono</option>
-          <option value="Fira Code" ${ap.codeFont==="Fira Code"?"selected":""}>Fira Code</option>
-          <option value="System" ${ap.codeFont==="System"?"selected":""}>System Mono</option>
-        </select>
-        <select id="ap-code-size" class="comp-select">
-          ${[9,10,11,12,13,14,15,16].map(n => `<option value="${n}" ${ap.codeSize===n?"selected":""}>${n}px</option>`).join("")}
-        </select>
-      </div>`;
+    const cdSz = ap.codeSize || 12;
+    codeRow.innerHTML = `<div><strong>Code Font Size</strong><div class="muted">Code blocks, diffs, thinking, and tools (12px = 9pt)</div></div>
+      <select id="ap-code-size" class="comp-select">
+        ${[9,10,11,12,13,14,15,16].map(n => `<option value="${n}" ${cdSz===n?"selected":""}>${n}px</option>`).join("")}
+      </select>`;
     pane.appendChild(codeRow);
-    $("ap-code-font").onchange = (e) => applyAppearance({ codeFont: e.target.value });
     $("ap-code-size").onchange = (e) => applyAppearance({ codeSize: +e.target.value });
 
     const logoRow = document.createElement("div");
@@ -3408,8 +3472,26 @@ async function pickAcItem(idx) {
 $("btn-toggle-proj").onclick = () => {
   const hidden = $("sidebar-left").classList.toggle("hidden");
   localStorage.setItem("railbot_left_hidden", hidden ? "1" : "0");
+  if (!hidden && window.innerWidth <= 860) $("sidebar-right").classList.add("hidden");
 };
 if ((localStorage.getItem("railbot_left_hidden") ?? localStorage.getItem("rs_rail_left_hidden")) === "1") $("sidebar-left").classList.add("hidden");
+let wasNarrow = window.innerWidth <= 860;
+if (wasNarrow) {
+  $("sidebar-left").classList.add("hidden");
+  $("sidebar-right").classList.add("hidden");
+}
+window.addEventListener("resize", () => {
+  const narrow = window.innerWidth <= 860;
+  if (narrow === wasNarrow) return;
+  wasNarrow = narrow;
+  if (narrow) {
+    $("sidebar-left").classList.add("hidden");
+    $("sidebar-right").classList.add("hidden");
+  } else {
+    $("sidebar-left").classList.toggle("hidden", (localStorage.getItem("railbot_left_hidden") ?? localStorage.getItem("rs_rail_left_hidden")) === "1");
+    if (STATE?.ui_prefs) $("sidebar-right").classList.toggle("hidden", STATE.ui_prefs.show_right_panel === false);
+  }
+});
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
     closeReasoningPop();
@@ -3470,7 +3552,8 @@ $("btn-reset").onclick = async () => {
 };
 $("btn-toggle-task").onclick = async () => {
   const hidden = $("sidebar-right").classList.toggle("hidden");
-  await api("/api/settings/ui", { show_right_panel: !hidden });
+  if (!hidden && window.innerWidth <= 860) $("sidebar-left").classList.add("hidden");
+  if (window.innerWidth > 860) await api("/api/settings/ui", { show_right_panel: !hidden });
 };
 
 function switchRsTab(tab) {

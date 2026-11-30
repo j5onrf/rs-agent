@@ -136,6 +136,44 @@ fn redact_url(url: &str) -> String {
     }
 }
 
+fn strip_html_error(raw: &str) -> String {
+    let t = raw.trim();
+    let low = t.to_ascii_lowercase();
+    if !(low.starts_with("<!doctype") || low.starts_with("<html") || low.contains("<body")) {
+        return t.to_string();
+    }
+    if let Some(title) = low
+        .find("<title>")
+        .and_then(|a| {
+            let start = a + 7;
+            low[start..].find("</title>").and_then(|b| {
+                t.get(start..start + b)
+                    .map(|s| s.split_whitespace().collect::<Vec<_>>().join(" "))
+            })
+        })
+        .filter(|s| !s.is_empty())
+    {
+        return title;
+    }
+    let mut out = String::with_capacity(t.len().min(400));
+    let mut in_tag = false;
+    for ch in t.chars() {
+        match ch {
+            '<' => in_tag = true,
+            '>' => {
+                in_tag = false;
+                if !out.ends_with(' ') {
+                    out.push(' ');
+                }
+            }
+            _ if !in_tag => out.push(ch),
+            _ => {}
+        }
+    }
+    let clean = out.split_whitespace().collect::<Vec<_>>().join(" ");
+    if clean.is_empty() { "HTML error response".into() } else { clean }
+}
+
 /// Normalizes error details from JSON payloads into clamped, actionable messages.
 fn format_http_error(status: reqwest::StatusCode, body_text: &str, model: &str, url: &str) -> String {
     let clean_url = redact_url(url);
@@ -171,11 +209,11 @@ fn format_http_error(status: reqwest::StatusCode, body_text: &str, model: &str, 
     });
 
     let raw_detail = extracted.unwrap_or_else(|| {
-        let t = body_text.trim();
-        if t.is_empty() {
+        let cleaned = strip_html_error(body_text);
+        if cleaned.is_empty() {
             "Empty response body".into()
         } else {
-            t.to_string()
+            cleaned
         }
     });
     let detail: String = raw_detail.chars().take(400).collect();
@@ -594,7 +632,13 @@ impl LlmClient {
     }
 
     fn prepare_request(&self, body: &Value) -> reqwest::RequestBuilder {
-        let mut req = self.http.post(&self.config.base_url).header("Content-Type", "application/json").json(body);
+        let mut req = self
+            .http
+            .post(&self.config.base_url)
+            .header("Content-Type", "application/json")
+            .header("Accept", "text/event-stream, application/json")
+            .header("Cache-Control", "no-cache")
+            .json(body);
 
         if self.config.api_key != "not-needed" && !self.config.api_key.is_empty() {
             req = req.header("Authorization", format!("Bearer {}", self.config.api_key));
@@ -1306,5 +1350,33 @@ mod tests {
         let body = client.build_request_body(&msgs, None);
         assert!(body["messages"][2].get("reasoning_content").is_none());
         assert_eq!(body["messages"][4]["reasoning_content"], "active thought");
+    }
+
+    #[test]
+    fn test_format_http_error_strips_html_pages() {
+        let cf_html = "<!DOCTYPE html><html><head><title>502 Bad Gateway</title><style>body{color:red}</style></head><body><h1>502</h1></body></html>";
+        let out = format_http_error(reqwest::StatusCode::BAD_GATEWAY, cf_html, "m", "https://api.example.com");
+        assert!(out.contains("502 Bad Gateway"));
+        assert!(!out.contains("<!DOCTYPE") && !out.contains("color:red"));
+
+        let no_title = "<html><body><p>Upstream</p> <p>Overloaded</p></body></html>";
+        let out2 = format_http_error(reqwest::StatusCode::SERVICE_UNAVAILABLE, no_title, "m", "https://api.example.com");
+        assert!(out2.contains("Upstream Overloaded"));
+        assert!(!out2.contains("<p>"));
+    }
+
+    #[test]
+    fn test_prepare_request_sets_sse_anti_buffering_headers() {
+        let cfg = ProviderConfig {
+            base_url: "https://api.example.com/v1/chat/completions".into(),
+            api_key: "sk-test".into(),
+            model: "test-model".into(),
+            fallback_models: Vec::new(),
+            max_tokens: 8192,
+        };
+        let client = LlmClient::new(cfg);
+        let built = client.prepare_request(&serde_json::json!({})).build().unwrap();
+        assert_eq!(built.headers().get("accept").unwrap(), "text/event-stream, application/json");
+        assert_eq!(built.headers().get("cache-control").unwrap(), "no-cache");
     }
 }

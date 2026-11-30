@@ -69,7 +69,7 @@
 #   ├── skills/humanizer.md              - Anti-AI Slop Humanizer Directive
 #   ├── skills/impeccable-ui.md          - Distilled Impeccable Operate/Polish rules for lightweight HTML/CSS product UI
 #   ├── skills/minimalist-ui.md          - Classic style skill, opt-in: it runs only when called by name. Editorial product UI with a warm monochrome palette, typographic contrast and flat bento grids.
-#   ├── skills/ponytail.md               - Ponytail Architecture Directive for Rust
+#   ├── skills/ponytail.md               - Ponytail Architecture Directive for Rs-Agent & RailBot
 #   ├── skills/ub-mode.md                - Uncle Bob Clean Code & Craftsmanship Directive
 #   ├── src/adapter.rs                   - fn: strip_line_gutters, normalize_params, heal_json_args
 #   ├── src/bridge.rs                    - fn: run_bridge
@@ -108,11 +108,11 @@
 
 ### `plugins/railbot/src/main.rs`
 ```rust
-  L077: impl Default for RailConfig {
-    L078: fn default() -> Self;
+  L085: impl Default for RailConfig {
+    L086: fn default() -> Self;
   }
-  L4921: async fn main() -> Result<()>;
-  L4941: mod tests;
+  L5267: async fn main() -> Result<()>;
+  L5287: mod tests;
 ```
 
 ### `plugins/t3code/src/main.rs`
@@ -152,7 +152,7 @@
   }
   L146: /* CLI */ struct Cli { command: Option<Commands>, bridge: bool }
   L163: /* CLI */ enum Commands { Init { .. }, Match { .. }, New { .. }, Handoff, Mcp { .. } }
-  L1203: async fn main() -> anyhow :: Result<()>;
+  L1201: async fn main() -> anyhow :: Result<()>;
 ```
 
 ### `tools/model-select/src/lib.rs`
@@ -410,7 +410,7 @@
   L319: pub fn resilient_replace(original: &str, old_str: &str, new_str: &str) -> Result<String, String>; // 3-Stage Resilient Replacer (Exact -> Indent-Delta Whitespace -> Fuzzy)
   L459: pub async fn execute_tool(name: &str, raw_args: &str, workspace: &Path, boundary: &SecurityBoundary ,) -> Result<String, String>;
   L468: pub async fn execute_tool_with_auth(name: &str, raw_args: &str, workspace: &Path, boundary: &SecurityBoundary, preauthorized_cmd: bool ,) -> Result<String, String>;
-  L880: mod tests;
+  L925: mod tests;
 ```
 
 ### `src/ui.rs`

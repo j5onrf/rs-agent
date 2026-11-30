@@ -1,7 +1,7 @@
 <h1><img alt="" src="assets/logo.svg" width="36" height="36" /> Rs-Agent</h1>
 
   <p>
-    <a href="https://github.com/j5onrf/rs-agent"><img src="https://shieldcn.dev/badge/version-v0.9.4.svg?variant=secondary" alt="Version"></a>
+    <a href="https://github.com/j5onrf/rs-agent"><img src="https://shieldcn.dev/badge/version-v0.9.5.svg?variant=secondary" alt="Version"></a>
     <a href="https://github.com/j5onrf/rs-agent"><img src="https://shieldcn.dev/badge/Rust.svg?variant=branded&brand=rust" alt="Language"></a>
     <a href="https://github.com/j5onrf/rs-agent/blob/main/LICENSE"><img src="https://shieldcn.dev/badge/license-MIT.svg?variant=secondary" alt="License"></a>
     <a href="https://github.com/j5onrf/rs-agent"><img src="https://shieldcn.dev/badge/status-beta.svg?variant=secondary" alt="Status"></a>
@@ -73,7 +73,7 @@
 | **Browser Tab** | `rail web` · `rr web` | Standard browser tab via `xdg-open` |
 | **Themes & Appearance** | Settings & Controls | live `Omarchy` & `Noctalia` desktop sync, `+ Noctalia` catalog browser (Core & Community, `Dark`/`Light`), `+ VS Code` JSON import, custom JSON palettes (`Claude`, `DarkBot`), Vector / Pixel / Letter bot badges, and `JetBrains Mono` / `Geist` fonts |
 | **Sub-Agent & Security** | `/sub <goal>` · Shield | One-turn `delegate_task` injection (`0t` overhead otherwise); composer shield toggles **Zero Trust** (confirm edits, commands & `/sub`) vs **Allow All** (autonomous, `.env` still locked) |
-| **Workspaces & Actions** | **Browse** · **Actions** | Run concurrent workspaces with background status & Zero Trust gate indicators, link external folders outside RailBot internals, and pin per-workspace **Actions** |
+| **Workspaces & Actions** | **Browse** · **Actions** | Run concurrent workspaces with background status, live per-round telemetry, & Zero Trust gate indicators, collapsible read-only lookup groups, `< 860px` drawers, external folder links, and per-workspace **Actions** |
 
 **RailBots** (`rb`)
 
@@ -151,9 +151,9 @@ Terminal Input ─▶ rs-hook.sh (<0.2ms) ─▶ matcher.rs (rs-context.md) ─�
                                             └── mcp.rs      (MCP plugins + per-profile mcp_tools filter)
 ```
 
-* **Streaming & Retries (`client.rs`):** Talks straight to provider APIs without an external SDK, so local `llama-server` prompt caching and reasoning work natively. Strips prior-turn `reasoning_content` on the wire (keeping intra-turn tool reasoning), retries brief rate limits or server errors up to 2 times (`Retry-After`), or switches to the next model in comma-separated `*_MODEL` lists after `15s` (`↳ <model>`).
+* **Streaming & Retries (`client.rs`):** Talks straight to provider APIs without an external SDK, so local `llama-server` prompt caching and reasoning work natively. Strips prior-turn `reasoning_content` on the wire (keeping intra-turn tool reasoning), retries brief rate limits or server errors up to 2 times (`Retry-After`), or switches to the next model in comma-separated `*_MODEL` lists after `15s` (`↳ <model>`). Sends SSE anti-buffering headers and strips HTML proxy/502 error pages into concise messages.
 * **Deterministic Compaction (`state.rs`):** Auto-compacts older turns at 75% of `AI_MAX_TOKENS` / `ctx` (on by default; `/com [N|on|off]`), archiving dropped turns verbatim to `.rs/history.md` while keeping the system prefix KV-cached.
-* **Tool Runner (`tools.rs`):** Runs read-only lookups (`read_file`, `list_dir`, `search_code`) in parallel, applies file edits with whitespace and fuzzy matching plus inline diffs, and stops hung shell commands after `30s`.
+* **Tool Runner (`tools.rs`):** Runs read-only lookups (`read_file`, `list_dir`, `search_code`) in parallel, applies file edits with whitespace and fuzzy matching plus inline diffs, and stops hung shell commands after `30s`. Blocks `.env` access unconditionally and guards `read_file` against binary or oversized (> 2 MB) files.
 * **Input Cleanup (`adapter.rs`):** Strips copied line numbers (`12: `), fixes `/workspace/` paths, and repairs broken JSON tool arguments from small local models.
 * **Sandbox (`security.rs`):** Resolves symlinks to keep file access inside the workspace, and prompts before running risky commands (`rm`, `pip`, `sudo`).
 * **Auto-Scaffold (`profile.rs`):** First load of any new model silently creates `projects/<slug>`, a starter `profiles/<slug>.md` (6-tool + `adapters` for local, `core4` + `ctx: 65536` for cloud), and a `rs-context.md` alias without overwriting existing workspaces.

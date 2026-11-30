@@ -638,36 +638,6 @@ async fn maybe_switch_project_for_model(app: &AppRuntime, cur_model: &str) {
     }
 }
 
-fn is_env_path(p: &Path) -> bool {
-    p.file_name()
-        .and_then(|n| n.to_str())
-        .is_some_and(|n| n == ".env" || n.starts_with(".env."))
-}
-
-fn is_env_tool_blocked(fn_name: &str, args: &Value, boundary: &SecurityBoundary) -> bool {
-    let env_file = get_env_path();
-    if fn_name == "run_command" {
-        let low = args.get("command").and_then(|v| v.as_str()).unwrap_or("").to_ascii_lowercase();
-        if low.contains(".env") {
-            return true;
-        }
-        let env_str = env_file.to_string_lossy().to_ascii_lowercase();
-        return !env_str.is_empty() && low.contains(&env_str);
-    }
-    if let Some(p_str) = args.get("path").and_then(|v| v.as_str()) {
-        let resolved = boundary.resolve_path(p_str);
-        if is_env_path(&resolved) || resolved.components().any(|c| c.as_os_str() == ".env") {
-            return true;
-        }
-        if let (Ok(ce), Ok(cr)) = (env_file.canonicalize(), resolved.canonicalize()) {
-            if ce == cr {
-                return true;
-            }
-        }
-    }
-    false
-}
-
 fn is_valid_provider_slot(slot: &str) -> bool {
     matches!(slot, "DEFAULT" | "LOCAL" | "CUSTOM")
         || DIRECT_PROVIDERS.iter().any(|&(pfx, _, _, _)| pfx == slot)
@@ -3196,7 +3166,7 @@ async fn run_peer_call(
                     raw_a.to_string()
                 };
                 let parsed_peer = serde_json::from_str::<Value>(&args).unwrap_or_else(|_| json!({}));
-                if is_env_tool_blocked(cname, &parsed_peer, &boundary) {
+                if tools::is_env_tool_blocked(cname, &parsed_peer, &boundary) {
                     trace.push(format!("{cname}: denied (.env is zero-trust)"));
                     peer_history.push(ChatMessage::tool_response(
                         cid,
@@ -4747,6 +4717,9 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
                     elapsed_s: llm_elapsed,
                     tps,
                 });
+                if let Some(ref st) = last_stats {
+                    let _ = tx.send(emit("stats", json!(st)));
+                }
 
                 if !reply.is_empty() || opt_reasoning.is_some() {
                     let ms = think_ms.load(Ordering::Relaxed);
@@ -4827,7 +4800,7 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
                                 .unwrap_or_default();
                             let ws = workspace.clone();
                             let bnd = SecurityBoundary::new_headless(&ws);
-                            let env_blocked = is_env_tool_blocked(&c_name, &parsed_ro, &bnd);
+                            let env_blocked = tools::is_env_tool_blocked(&c_name, &parsed_ro, &bnd);
                             let is_dup = !seen_calls.insert((c_name.clone(), args.trim().to_string()));
                             futs.push(async move {
                                 let t0 = Instant::now();
@@ -4968,7 +4941,7 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
                         continue;
                     }
 
-                    if is_env_tool_blocked(fn_name, &parsed_args, &boundary) {
+                    if tools::is_env_tool_blocked(fn_name, &parsed_args, &boundary) {
                         let msg = "Blocked: .env is always zero-trust".to_string();
                         let item = UiTurnItem {
                             role: "tool_card".into(),
@@ -6077,11 +6050,11 @@ hi").unwrap();
         fs::create_dir_all(&tmp).unwrap();
         let bnd = SecurityBoundary::new_headless(&tmp);
 
-        assert!(is_env_tool_blocked("read_file", &json!({ "path": ".env" }), &bnd));
-        assert!(is_env_tool_blocked("edit_file", &json!({ "path": "./.env.local" }), &bnd));
-        assert!(is_env_tool_blocked("run_command", &json!({ "command": "cat ~/.config/rs-agent/.env" }), &bnd));
-        assert!(!is_env_tool_blocked("read_file", &json!({ "path": "src/main.rs" }), &bnd));
-        assert!(!is_env_tool_blocked("run_command", &json!({ "command": "cargo test" }), &bnd));
+        assert!(tools::is_env_tool_blocked("read_file", &json!({ "path": ".env" }), &bnd));
+        assert!(tools::is_env_tool_blocked("edit_file", &json!({ "path": "./.env.local" }), &bnd));
+        assert!(tools::is_env_tool_blocked("run_command", &json!({ "command": "cat ~/.config/rs-agent/.env" }), &bnd));
+        assert!(!tools::is_env_tool_blocked("read_file", &json!({ "path": "src/main.rs" }), &bnd));
+        assert!(!tools::is_env_tool_blocked("run_command", &json!({ "command": "cargo test" }), &bnd));
 
         let mut sec_map = serde_json::Map::new();
         sec_map.insert("flint".into(), json!("allow"));
