@@ -621,20 +621,30 @@ impl LlmClient {
             return;
         }
         let mut levels = Vec::new();
+        let mut should_cache = false;
         for url in derive_props_urls(&self.config.base_url, model) {
             if let Ok(Ok(resp)) =
                 tokio::time::timeout(Duration::from_millis(250), self.http.get(&url).send()).await
             {
-                if resp.status().is_success() {
+                let st = resp.status();
+                if st.is_success() {
+                    should_cache = true;
                     if let Ok(json) = resp.json::<Value>().await {
                         levels = parse_reasoning_effort_levels(&json);
                     }
                     break;
+                } else if matches!(st.as_u16(), 404 | 405) {
+                    should_cache = true;
+                } else {
+                    should_cache = false;
+                    break;
                 }
             }
         }
-        if let Ok(mut g) = self.props_cache.lock() {
-            *g = Some((self.config.base_url.clone(), model.to_string(), levels));
+        if should_cache {
+            if let Ok(mut g) = self.props_cache.lock() {
+                *g = Some((self.config.base_url.clone(), model.to_string(), levels));
+            }
         }
     }
 
@@ -1635,5 +1645,75 @@ mod tests {
         let b_empty = client.build_request_body_with_caps("Ling-3.0-tiny", &msgs, None, Some(Some(ReasoningSetting::Tokens(350))), &[]);
         assert_eq!(b_empty["reasoning_budget"], 350);
         assert!(b_empty.get("chat_template_kwargs").is_none());
+    }
+
+    #[tokio::test]
+    async fn test_ensure_local_effort_levels_skips_503_cache_and_caches_200_404() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            let responses = [
+                ("503 Service Unavailable", r#"{"error":"loading"}"#),
+                (
+                    "200 OK",
+                    r#"{"chat_template_caps":{"supports_reasoning_effort":true,"reasoning_effort_levels":["low","medium"]}}"#,
+                ),
+            ];
+            for (status, body) in responses {
+                if let Ok((mut sock, _)) = listener.accept().await {
+                    let mut buf = [0u8; 1024];
+                    let _ = sock.read(&mut buf).await;
+                    let hdr = format!(
+                        "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                        body.len()
+                    );
+                    let _ = sock.write_all(hdr.as_bytes()).await;
+                    let _ = sock.shutdown().await;
+                }
+            }
+        });
+
+        let cfg = ProviderConfig {
+            base_url: format!("http://{addr}/v1/chat/completions"),
+            api_key: "not-needed".into(),
+            model: "Inkling-2".into(),
+            fallback_models: Vec::new(),
+            max_tokens: 8192,
+        };
+        let client = LlmClient::new(cfg);
+
+        // 503 must NOT populate props_cache
+        client.ensure_local_effort_levels("Inkling-2").await;
+        assert!(client.props_cache.lock().unwrap().is_none());
+
+        // Subsequent 200 populates props_cache
+        client.ensure_local_effort_levels("Inkling-2").await;
+        assert_eq!(client.cached_effort_levels("Inkling-2"), vec!["low", "medium"]);
+
+        // 404 (e.g. non-llama.cpp server) caches empty [] so it won't re-probe every turn
+        let l404 = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let a404 = l404.local_addr().unwrap();
+        tokio::spawn(async move {
+            for _ in 0..2 {
+                if let Ok((mut sock, _)) = l404.accept().await {
+                    let mut buf = [0u8; 1024];
+                    let _ = sock.read(&mut buf).await;
+                    let _ = sock.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").await;
+                    let _ = sock.shutdown().await;
+                }
+            }
+        });
+        let c404 = LlmClient::new(ProviderConfig {
+            base_url: format!("http://{a404}/v1/chat/completions"),
+            api_key: "not-needed".into(),
+            model: "ollama-model".into(),
+            fallback_models: Vec::new(),
+            max_tokens: 8192,
+        });
+        c404.ensure_local_effort_levels("ollama-model").await;
+        let cached = c404.props_cache.lock().unwrap().clone().unwrap();
+        assert!(cached.2.is_empty());
     }
 }
