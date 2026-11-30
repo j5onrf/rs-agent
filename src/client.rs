@@ -92,9 +92,118 @@ impl ChatMessage {
     }
 }
 
+fn pct_encode_query(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for &b in s.as_bytes() {
+        if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~') {
+            out.push(b as char);
+        } else {
+            out.push_str(&format!("%{:02X}", b));
+        }
+    }
+    out
+}
+
+fn derive_props_urls(base_url: &str, model: &str) -> Vec<String> {
+    let no_query = base_url.split('?').next().unwrap_or(base_url).trim().trim_end_matches('/');
+    let root = no_query
+        .strip_suffix("/v1/chat/completions")
+        .or_else(|| no_query.strip_suffix("/chat/completions"))
+        .or_else(|| no_query.strip_suffix("/v1"))
+        .unwrap_or(no_query);
+    let plain = format!("{root}/props");
+    let m = model.trim();
+    if !m.is_empty() && !m.eq_ignore_ascii_case("local-model") && !m.eq_ignore_ascii_case("default") {
+        vec![format!("{plain}?model={}", pct_encode_query(m)), plain]
+    } else {
+        vec![plain]
+    }
+}
+
+fn parse_reasoning_effort_levels(json: &Value) -> Vec<String> {
+    let caps = match json.get("chat_template_caps") {
+        Some(c) => c,
+        None => return Vec::new(),
+    };
+    if caps.get("supports_reasoning_effort").and_then(|v| v.as_bool()) == Some(false) {
+        return Vec::new();
+    }
+    caps.get("reasoning_effort_levels")
+        .and_then(|v| v.as_array())
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|x| x.as_str().map(|s| s.trim().to_ascii_lowercase()))
+                .filter(|s| !s.is_empty())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn effort_rank(level: &str) -> Option<i32> {
+    match level.trim().to_ascii_lowercase().as_str() {
+        "none" => Some(0),
+        "minimal" => Some(1),
+        "low" => Some(2),
+        "medium" => Some(3),
+        "high" => Some(4),
+        "xhigh" => Some(5),
+        "max" => Some(6),
+        _ => None,
+    }
+}
+
+fn resolve_local_reasoning_effort(setting: &ReasoningSetting, levels: &[String]) -> Option<String> {
+    if levels.is_empty() {
+        return None;
+    }
+    let is_off = matches!(setting, ReasoningSetting::Tokens(0))
+        || matches!(setting, ReasoningSetting::Tier(t) if t.eq_ignore_ascii_case("none"));
+    if is_off {
+        // Only emit "none" if the loaded template explicitly accepts it (per llama.cpp server-common.cpp)
+        return levels.iter().find(|l| l.eq_ignore_ascii_case("none")).cloned();
+    }
+
+    let wanted = match setting {
+        ReasoningSetting::Tier(t) => t.to_ascii_lowercase(),
+        ReasoningSetting::Tokens(n) => {
+            if *n <= 100 {
+                "minimal".into()
+            } else if *n <= 350 {
+                "low".into()
+            } else if *n <= 750 {
+                "medium".into()
+            } else if *n <= 2000 {
+                "high".into()
+            } else {
+                "xhigh".into()
+            }
+        }
+    };
+
+    if let Some(exact) = levels.iter().find(|l| l.eq_ignore_ascii_case(&wanted)) {
+        return Some(exact.clone());
+    }
+
+    let non_none: Vec<&String> = levels.iter().filter(|l| !l.eq_ignore_ascii_case("none")).collect();
+    let pool = if non_none.is_empty() { levels.iter().collect() } else { non_none };
+
+    if let Some(w_rank) = effort_rank(&wanted) {
+        if let Some(best) = pool
+            .iter()
+            .filter_map(|cand| effort_rank(cand).map(|r| (r, *cand)))
+            .min_by_key(|(r, _)| ((r - w_rank).abs(), -*r))
+            .map(|(_, cand)| cand.clone())
+        {
+            return Some(best);
+        }
+    }
+    pool.first().map(|s| (*s).clone())
+}
+
 pub struct LlmClient {
     reasoning: std::sync::Mutex<Option<ReasoningSetting>>,
     last_model: std::sync::Mutex<String>,
+    props_cache: std::sync::Mutex<Option<(String, String, Vec<String>)>>,
     http: Client,
     config: ProviderConfig,
 }
@@ -488,8 +597,44 @@ impl LlmClient {
         Self {
             reasoning: std::sync::Mutex::new(None),
             last_model: std::sync::Mutex::new(initial_model),
+            props_cache: std::sync::Mutex::new(None),
             http,
             config,
+        }
+    }
+
+    fn cached_effort_levels(&self, model: &str) -> Vec<String> {
+        self.props_cache
+            .lock()
+            .ok()
+            .and_then(|g| g.as_ref().filter(|(u, m, _)| u == &self.config.base_url && m == model).map(|(_, _, l)| l.clone()))
+            .unwrap_or_default()
+    }
+
+    async fn ensure_local_effort_levels(&self, model: &str) {
+        let already = self
+            .props_cache
+            .lock()
+            .ok()
+            .is_some_and(|g| g.as_ref().is_some_and(|(u, m, _)| u == &self.config.base_url && m == model));
+        if already {
+            return;
+        }
+        let mut levels = Vec::new();
+        for url in derive_props_urls(&self.config.base_url, model) {
+            if let Ok(Ok(resp)) =
+                tokio::time::timeout(Duration::from_millis(250), self.http.get(&url).send()).await
+            {
+                if resp.status().is_success() {
+                    if let Ok(json) = resp.json::<Value>().await {
+                        levels = parse_reasoning_effort_levels(&json);
+                    }
+                    break;
+                }
+            }
+        }
+        if let Ok(mut g) = self.props_cache.lock() {
+            *g = Some((self.config.base_url.clone(), model.to_string(), levels));
         }
     }
 
@@ -504,6 +649,18 @@ impl LlmClient {
         messages: &[ChatMessage],
         tools: Option<Value>,
         reasoning_override: Option<Option<ReasoningSetting>>,
+    ) -> Value {
+        let levels = self.cached_effort_levels(model);
+        self.build_request_body_with_caps(model, messages, tools, reasoning_override, &levels)
+    }
+
+    fn build_request_body_with_caps(
+        &self,
+        model: &str,
+        messages: &[ChatMessage],
+        tools: Option<Value>,
+        reasoning_override: Option<Option<ReasoningSetting>>,
+        effort_levels: &[String],
     ) -> Value {
         let active_reasoning = reasoning_override.unwrap_or_else(|| self.current_reasoning());
         let is_local = is_local_endpoint(&self.config.base_url);
@@ -610,8 +767,15 @@ impl LlmClient {
                     obj.insert("reasoning_budget".to_string(), serde_json::json!(rb));
                     obj.insert("reasoning_budget_tokens".to_string(), serde_json::json!(rb));
                     obj.insert("thinking_budget_tokens".to_string(), serde_json::json!(rb));
+                    let mut ct_kwargs = serde_json::Map::new();
                     if rb == 0 {
-                        obj.insert("chat_template_kwargs".to_string(), serde_json::json!({ "enable_thinking": false }));
+                        ct_kwargs.insert("enable_thinking".to_string(), serde_json::json!(false));
+                    }
+                    if let Some(effort) = resolve_local_reasoning_effort(&setting, effort_levels) {
+                        ct_kwargs.insert("reasoning_effort".to_string(), serde_json::json!(effort));
+                    }
+                    if !ct_kwargs.is_empty() {
+                        obj.insert("chat_template_kwargs".to_string(), Value::Object(ct_kwargs));
                     }
                 }
             }
@@ -681,6 +845,11 @@ impl LlmClient {
     where
         F: FnMut(StreamEvent<'_>) + Send,
     {
+        if is_local_endpoint(&self.config.base_url)
+            && reasoning_override.as_ref().map_or_else(|| self.current_reasoning().is_some(), |o| o.is_some())
+        {
+            self.ensure_local_effort_levels(model).await;
+        }
         let body = self.build_request_body_with_reasoning(model, messages, tools, reasoning_override);
         let req = self.prepare_request(&body);
         let wait_secs = if has_fallback { FALLBACK_HEADER_TIMEOUT_SECS } else { STREAM_IDLE_TIMEOUT_SECS };
@@ -1378,5 +1547,93 @@ mod tests {
         let built = client.prepare_request(&serde_json::json!({})).build().unwrap();
         assert_eq!(built.headers().get("accept").unwrap(), "text/event-stream, application/json");
         assert_eq!(built.headers().get("cache-control").unwrap(), "no-cache");
+    }
+
+    #[test]
+    fn test_derive_props_urls_handles_router_and_single_model() {
+        assert_eq!(
+            derive_props_urls("http://127.0.0.1:8080/v1/chat/completions", "Inkling-2.gguf"),
+            vec![
+                "http://127.0.0.1:8080/props?model=Inkling-2.gguf",
+                "http://127.0.0.1:8080/props"
+            ]
+        );
+        assert_eq!(
+            derive_props_urls("http://127.0.0.1:8080/v1/chat/completions", "local-model"),
+            vec!["http://127.0.0.1:8080/props"]
+        );
+    }
+
+    #[test]
+    fn test_parse_reasoning_effort_levels_respects_caps_flag() {
+        let off = serde_json::json!({
+            "chat_template_caps": { "supports_reasoning_effort": false, "reasoning_effort_levels": ["low"] }
+        });
+        assert!(parse_reasoning_effort_levels(&off).is_empty());
+
+        let on = serde_json::json!({
+            "chat_template_caps": { "supports_reasoning_effort": true, "reasoning_effort_levels": ["low", "Medium", "xhigh"] }
+        });
+        assert_eq!(parse_reasoning_effort_levels(&on), vec!["low", "medium", "xhigh"]);
+    }
+
+    #[test]
+    fn test_resolve_local_reasoning_effort_snapping_across_models() {
+        let inkling: Vec<String> = ["none", "minimal", "low", "medium", "high", "xhigh", "max"]
+            .into_iter().map(String::from).collect();
+        assert_eq!(resolve_local_reasoning_effort(&ReasoningSetting::Tokens(0), &inkling).as_deref(), Some("none"));
+        assert_eq!(resolve_local_reasoning_effort(&ReasoningSetting::Tokens(200), &inkling).as_deref(), Some("low"));
+        assert_eq!(resolve_local_reasoning_effort(&ReasoningSetting::Tier("high".into()), &inkling).as_deref(), Some("high"));
+
+        let qwen38: Vec<String> = ["low", "medium", "xhigh"].into_iter().map(String::from).collect();
+        assert_eq!(resolve_local_reasoning_effort(&ReasoningSetting::Tokens(0), &qwen38), None);
+        assert_eq!(resolve_local_reasoning_effort(&ReasoningSetting::Tier("minimal".into()), &qwen38).as_deref(), Some("low"));
+        assert_eq!(resolve_local_reasoning_effort(&ReasoningSetting::Tier("high".into()), &qwen38).as_deref(), Some("xhigh"));
+        assert_eq!(resolve_local_reasoning_effort(&ReasoningSetting::Tokens(500), &qwen38).as_deref(), Some("medium"));
+
+        let hi_only: Vec<String> = ["high", "max"].into_iter().map(String::from).collect();
+        assert_eq!(resolve_local_reasoning_effort(&ReasoningSetting::Tokens(0), &hi_only), None);
+        assert_eq!(resolve_local_reasoning_effort(&ReasoningSetting::Tokens(250), &hi_only).as_deref(), Some("high"));
+        assert_eq!(resolve_local_reasoning_effort(&ReasoningSetting::Tier("xhigh".into()), &hi_only).as_deref(), Some("max"));
+
+        assert_eq!(resolve_local_reasoning_effort(&ReasoningSetting::Tokens(500), &[]), None);
+    }
+
+    #[test]
+    fn test_local_request_body_injects_chat_template_kwargs_safely() {
+        let cfg = ProviderConfig {
+            base_url: "http://127.0.0.1:8080/v1/chat/completions".into(),
+            api_key: "not-needed".into(),
+            model: "Inkling-2-Mini".into(),
+            fallback_models: Vec::new(),
+            max_tokens: 16384,
+        };
+        let client = LlmClient::new(cfg);
+        let msgs = vec![ChatMessage::user("hi")];
+        let qwen38: Vec<String> = ["low", "medium", "xhigh"].into_iter().map(String::from).collect();
+        let inkling: Vec<String> = ["none", "minimal", "low", "medium", "high", "xhigh", "max"]
+            .into_iter().map(String::from).collect();
+
+        // Off on Qwen3.8 -> enable_thinking: false without unsupported "none"
+        let b_q0 = client.build_request_body_with_caps("Qwen3.8", &msgs, None, Some(Some(ReasoningSetting::Tokens(0))), &qwen38);
+        assert_eq!(b_q0["reasoning_budget"], 0);
+        assert_eq!(b_q0["chat_template_kwargs"]["enable_thinking"], false);
+        assert!(b_q0["chat_template_kwargs"].get("reasoning_effort").is_none());
+
+        // Off on Inkling -> enable_thinking: false AND reasoning_effort: "none"
+        let b_i0 = client.build_request_body_with_caps("Inkling-2", &msgs, None, Some(Some(ReasoningSetting::Tokens(0))), &inkling);
+        assert_eq!(b_i0["chat_template_kwargs"]["enable_thinking"], false);
+        assert_eq!(b_i0["chat_template_kwargs"]["reasoning_effort"], "none");
+
+        // Positive budget on Inkling -> snapped reasoning_effort inside chat_template_kwargs
+        let b_i200 = client.build_request_body_with_caps("Inkling-2", &msgs, None, Some(Some(ReasoningSetting::Tokens(200))), &inkling);
+        assert_eq!(b_i200["reasoning_budget_tokens"], 200);
+        assert_eq!(b_i200["chat_template_kwargs"]["reasoning_effort"], "low");
+        assert!(b_i200["chat_template_kwargs"].get("enable_thinking").is_none());
+
+        // Empty caps (e.g. ling-tiny) -> no reasoning_effort injected
+        let b_empty = client.build_request_body_with_caps("Ling-3.0-tiny", &msgs, None, Some(Some(ReasoningSetting::Tokens(350))), &[]);
+        assert_eq!(b_empty["reasoning_budget"], 350);
+        assert!(b_empty.get("chat_template_kwargs").is_none());
     }
 }
