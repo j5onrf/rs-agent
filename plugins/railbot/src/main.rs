@@ -31,6 +31,10 @@ fn default_true() -> bool {
     true
 }
 
+fn is_false(b: &bool) -> bool {
+    !*b
+}
+
 #[derive(Clone, Serialize, Deserialize)]
 struct ActionItem {
     cmd: String,
@@ -68,6 +72,8 @@ struct RailConfig {
     project_security: HashMap<String, String>,
     #[serde(default, skip_serializing_if = "HashMap::is_empty")]
     project_rescue: HashMap<String, String>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    trust_all: bool,
     #[serde(default, skip_serializing_if = "HashMap::is_empty")]
     model_projects: HashMap<String, String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -93,6 +99,7 @@ impl Default for RailConfig {
             project_paths: HashMap::new(),
             project_security: HashMap::new(),
             project_rescue: HashMap::new(),
+            trust_all: false,
             model_projects: HashMap::new(),
             model_unlinked: Vec::new(),
             local_script: None,
@@ -388,11 +395,22 @@ fn sanitize_project_actions(obj: &serde_json::Map<String, Value>) -> HashMap<Str
 fn sanitize_project_security(obj: &serde_json::Map<String, Value>) -> HashMap<String, String> {
     let mut out = HashMap::new();
     for (proj, val) in obj {
-        if is_valid_slug(proj) && val.as_str() == Some("allow") {
-            out.insert(proj.clone(), "allow".into());
+        if is_valid_slug(proj) {
+            if let Some(mode @ ("allow" | "edits" | "zero")) = val.as_str() {
+                out.insert(proj.clone(), mode.into());
+            }
         }
     }
     out
+}
+
+fn resolve_sec_flags(cfg: &RailConfig, project: &str) -> (bool, bool) {
+    match cfg.project_security.get(project).map(String::as_str) {
+        Some("allow") => (true, true),
+        Some("edits") => (true, false),
+        Some("zero") => (false, false),
+        _ => if cfg.trust_all { (true, true) } else { (false, false) },
+    }
 }
 
 fn parse_rescue_val(raw: &str) -> Option<(String, bool)> {
@@ -2566,6 +2584,51 @@ fn save_rail_session(sess: &SessionState) {
     state::save_workspace_session(&sess.workspace, &snap);
 }
 
+fn is_synthetic_user_msg(m: &ChatMessage) -> bool {
+    let t = chat_msg_text(m);
+    t.starts_with("[Peer check -> @")
+        || t.starts_with("[Auto-Rescue from @")
+        || t.starts_with("[Rescue from @")
+}
+
+fn rewind_session_at(sess: &mut SessionState, ui_index: usize) -> std::result::Result<(), &'static str> {
+    if ui_index >= sess.ui_history.len() || sess.ui_history[ui_index].role != "user" {
+        return Err("Invalid rewind index");
+    }
+    let users_from_idx = sess.ui_history[ui_index..]
+        .iter()
+        .filter(|item| item.role == "user")
+        .count();
+    let mut seen_tail = 0usize;
+    let mut llm_cut = None;
+    for idx in (1..sess.llm_history.len()).rev() {
+        let m = &sess.llm_history[idx];
+        if m.role == "user" && !is_synthetic_user_msg(m) {
+            seen_tail += 1;
+            if seen_tail == users_from_idx {
+                llm_cut = Some(idx);
+                break;
+            }
+        }
+    }
+    let Some(cut) = llm_cut else {
+        return Err("Cannot rewind into compacted history; use Reset");
+    };
+    sess.ui_history.truncate(ui_index);
+    sess.llm_history.truncate(cut);
+    sess.generation += 1;
+    sess.cancel_flag.store(true, Ordering::SeqCst);
+    if sess.ui_history.is_empty() {
+        sess.last_stats = None;
+    } else if let Some(ref mut st) = sess.last_stats {
+        let chars: usize = sess.llm_history.iter().map(|m| m.content_as_str().chars().count()).sum();
+        st.prompt_tokens = (chars * 10) / 36;
+        st.completion_tokens = 0;
+    }
+    save_rail_session(sess);
+    Ok(())
+}
+
 fn set_last_project(root: &Path, name: &str) {
     let _guard = RAIL_CFG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let cfg_path = root.join("plugins/railbot/config.json");
@@ -3623,6 +3686,7 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
                     "project_actions": rail_cfg.project_actions,
                     "project_security": rail_cfg.project_security,
                     "project_rescue": rail_cfg.project_rescue,
+                    "trust_all": rail_cfg.trust_all,
                     "model_projects": rail_cfg.model_projects,
                     "model_unlinked": rail_cfg.model_unlinked,
                     "local_hud": multi_local
@@ -3715,6 +3779,29 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
         fresh.generation = next_gen;
         lock.insert(active, fresh);
         return write_http_json(&mut stream, 200, &json!({ "ok": true })).await;
+    }
+
+    if method == "POST" && path == "/api/rewind" {
+        let rcfg = RailConfig::load(&app.root.join("plugins/railbot/config.json"));
+        let fallback = app.active_project.lock().await.clone();
+        let active = match resolve_req_project(
+            &app.root,
+            &rcfg,
+            payload.get("project").and_then(|v| v.as_str()),
+            &fallback,
+        ) {
+            Ok(p) => p,
+            Err((status, msg)) => return write_http_err(&mut stream, status, &msg).await,
+        };
+        let Some(ui_idx) = payload.get("ui_index").and_then(|v| v.as_u64()).map(|n| n as usize) else {
+            return write_http_err(&mut stream, 400, "Missing ui_index").await;
+        };
+        let mut lock = app.sessions.lock().await;
+        let sess = lock.entry(active.clone()).or_insert_with(|| app.load_or_init_session(&active));
+        return match rewind_session_at(sess, ui_idx) {
+            Ok(()) => write_http_json(&mut stream, 200, &json!({ "ok": true })).await,
+            Err(msg) => write_http_err(&mut stream, 400, msg).await,
+        };
     }
 
     if method == "POST" && path == "/api/compact" {
@@ -4191,6 +4278,10 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
                 cfg.project_rescue = sanitize_project_rescue(obj, &app.root, &cfg);
                 dirty_cfg = true;
             }
+            if let Some(ta) = payload.get("trust_all").and_then(|v| v.as_bool()) {
+                cfg.trust_all = ta;
+                dirty_cfg = true;
+            }
             if let Some(obj) = payload.get("model_projects").and_then(|v| v.as_object()) {
                 cfg.model_projects = sanitize_model_projects(obj, &app.root, &cfg);
                 dirty_cfg = true;
@@ -4228,6 +4319,7 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
                 "project_actions": cfg.project_actions,
                 "project_security": cfg.project_security,
                 "project_rescue": cfg.project_rescue,
+                "trust_all": cfg.trust_all,
                 "model_projects": cfg.model_projects,
                 "model_unlinked": cfg.model_unlinked,
                 "bot_mode": cfg.bot_mode
@@ -4561,7 +4653,7 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
                 .get(&active)
                 .and_then(|s| parse_rescue_val(s))
                 .and_then(|(t, auto)| (auto && t != active && project_dir_in(&app_clone.root, &rail_cfg_chat, &t).is_dir()).then_some(t));
-            let allow_all = rail_cfg_chat.project_security.get(&active).is_some_and(|s| s == "allow");
+            let (allow_edits, allow_cmds) = resolve_sec_flags(&rail_cfg_chat, &active);
             let (collabs, collab_mode) = if is_agent && bot_mode {
                 resolve_collaborators(&app_clone.root, &active, &profile_name)
             } else {
@@ -4899,16 +4991,18 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
                         let cmd_str = parsed_args.get("command").and_then(|v| v.as_str()).unwrap_or("");
                         if let Some(reason) = boundary.check_command(cmd_str) {
                             Some((reason, cmd_str.to_string(), true))
-                        } else if !allow_all {
+                        } else if !allow_cmds {
                             Some(("Zero Trust: run command", cmd_str.to_string(), false))
                         } else {
                             None
                         }
-                    } else if !allow_all && matches!(fn_name, "edit_file" | "write_file" | "delegate_task") {
-                        let title = match fn_name {
-                            "edit_file" => "Zero Trust: edit file",
-                            "write_file" => "Zero Trust: write file",
-                            _ => "Zero Trust: delegate sub-agent",
+                    } else if fn_name == "delegate_task" && !allow_cmds {
+                        Some(("Zero Trust: delegate sub-agent", brief.clone(), false))
+                    } else if !allow_edits && matches!(fn_name, "edit_file" | "write_file") {
+                        let title = if fn_name == "edit_file" {
+                            "Zero Trust: edit file"
+                        } else {
+                            "Zero Trust: write file"
                         };
                         Some((title, brief.clone(), false))
                     } else {
@@ -5991,12 +6085,24 @@ hi").unwrap();
 
         let mut sec_map = serde_json::Map::new();
         sec_map.insert("flint".into(), json!("allow"));
+        sec_map.insert("sage".into(), json!("edits"));
         sec_map.insert("nemo".into(), json!("zero"));
+        sec_map.insert("bogus".into(), json!("bogus"));
         sec_map.insert("../bad".into(), json!("allow"));
         let clean = sanitize_project_security(&sec_map);
         assert_eq!(clean.get("flint").map(String::as_str), Some("allow"));
-        assert!(!clean.contains_key("nemo"));
+        assert_eq!(clean.get("sage").map(String::as_str), Some("edits"));
+        assert_eq!(clean.get("nemo").map(String::as_str), Some("zero"));
+        assert!(!clean.contains_key("bogus"));
         assert!(!clean.contains_key("../bad"));
+
+        let mut cfg = RailConfig { trust_all: true, project_security: clean, ..Default::default() };
+        assert_eq!(resolve_sec_flags(&cfg, "flint"), (true, true));
+        assert_eq!(resolve_sec_flags(&cfg, "sage"), (true, false));
+        assert_eq!(resolve_sec_flags(&cfg, "nemo"), (false, false));
+        assert_eq!(resolve_sec_flags(&cfg, "other"), (true, true));
+        cfg.trust_all = false;
+        assert_eq!(resolve_sec_flags(&cfg, "other"), (false, false));
         let _ = fs::remove_dir_all(&tmp);
     }
 
@@ -6142,6 +6248,60 @@ hi").unwrap();
         assert_eq!(clean.get("gem35").map(String::as_str), Some("?lfm3"));
         assert!(!clean.contains_key("self"));
         assert!(!clean.contains_key("bad"));
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn test_rewind_session_at_preserves_alignment_across_peer_calls() {
+        let tmp = std::env::temp_dir().join(format!("rs_rail_rewind_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(&tmp).unwrap();
+
+        let mut sess = SessionState {
+            project_name: "demo".into(),
+            workspace: tmp.clone(),
+            profile_name: "lfm3".into(),
+            is_agent: true,
+            adapters: false,
+            delegate: false,
+            tier: ToolTier::Smol,
+            mcp_servers: Vec::new(),
+            mcp_tools: Vec::new(),
+            ctx_override: None,
+            hud_summary: String::new(),
+            reasoning: None,
+            profile_reasoning: None,
+            active_skills: Vec::new(),
+            llm_history: vec![
+                ChatMessage::system("sys"),
+                ChatMessage::user("first"),
+                ChatMessage::assistant("ok1"),
+                ChatMessage::user("[Peer check -> @gem35 (none)]: check"),
+                ChatMessage::assistant("[Peer @gem35]: looks good"),
+                ChatMessage::user("second"),
+                ChatMessage::assistant("ok2"),
+            ],
+            ui_history: vec![
+                UiTurnItem { role: "user".into(), content: Some("first".into()), ..Default::default() },
+                UiTurnItem { role: "assistant".into(), content: Some("ok1".into()), ..Default::default() },
+                UiTurnItem { role: "peer_call".into(), name: Some("gem35".into()), ..Default::default() },
+                UiTurnItem { role: "user".into(), content: Some("second".into()), ..Default::default() },
+                UiTurnItem { role: "assistant".into(), content: Some("ok2".into()), ..Default::default() },
+            ],
+            last_stats: None,
+            cancel_flag: Arc::new(AtomicBool::new(false)),
+            generation: 0,
+        };
+
+        rewind_session_at(&mut sess, 3).unwrap();
+        assert_eq!(sess.ui_history.len(), 3);
+        assert_eq!(sess.llm_history.len(), 5);
+        assert_eq!(sess.llm_history.last().unwrap().content_as_str(), "[Peer @gem35]: looks good");
+
+        rewind_session_at(&mut sess, 0).unwrap();
+        assert!(sess.ui_history.is_empty());
+        assert_eq!(sess.llm_history.len(), 1);
+        assert!(rewind_session_at(&mut sess, 0).is_err());
         let _ = fs::remove_dir_all(&tmp);
     }
 }
