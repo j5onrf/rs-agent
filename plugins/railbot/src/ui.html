@@ -6,7 +6,6 @@
 <meta name="color-scheme" content="dark light" />
 <meta name="darkreader-lock" />
 <title>RailBot</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Fira+Code:wght@400;500;600&display=swap" />
 <style>
   :root {
     --bg: #0c0c0e;
@@ -56,7 +55,7 @@
   .app { display: flex; flex-direction: column; height: 100vh; }
 
   /* Topbar */
-  .topbar { height: 40px; min-height: 40px; background: var(--topbar-bg, var(--panel)); border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; padding: 0 12px; gap: 10px; }
+  .topbar { height: 40px; min-height: 40px; background: var(--topbar-bg, var(--panel)); display: flex; align-items: center; justify-content: space-between; padding: 0 12px; gap: 10px; }
   .tb-left, .tb-right { display: flex; align-items: center; gap: 6px; min-width: 0; }
   .brand { font-weight: 600; letter-spacing: .2px; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; color: var(--text); white-space: nowrap; background: var(--card); border: 1px solid var(--border); border-radius: 999px; cursor: default; }
   .brand.clickable { cursor: pointer; }
@@ -91,8 +90,6 @@
   .btn-icon { padding: 4px 6px; }
   .topbar .btn-icon { background: var(--card); border: 1px solid var(--border); border-radius: 999px; color: var(--muted); width: 26px; height: 26px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
   .topbar .btn-icon:hover { background: var(--hover); color: var(--text); border-color: color-mix(in srgb, var(--accent) 30%, var(--border)); }
-  #btn-close-app { margin-left: 6px; transition: background .12s, color .12s, border-color .12s; }
-  #btn-close-app:hover { color: var(--err-text); background: var(--del-bg); border-color: rgba(239,68,68,.4); }
   .btn-send-circle { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--border); background: var(--card); color: var(--muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; transition: background .12s, border-color .12s, color .12s, filter .12s; }
   .btn-send-circle:hover { background: var(--hover); color: var(--text); }
   .btn-send-circle.ready { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
@@ -106,8 +103,8 @@
 
   /* Main 3-pane body */
   .main { flex: 1; display: flex; min-height: 0; position: relative; }
-  .sidebar-left { width: 230px; min-width: 200px; background: var(--panel); border-right: 1px solid var(--border); display: flex; flex-direction: column; min-height: 0; }
-  .sidebar-right { width: 230px; min-width: 200px; background: var(--panel); border-left: 1px solid var(--border); display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+  .sidebar-left { width: 230px; min-width: 200px; background: var(--panel); display: flex; flex-direction: column; min-height: 0; }
+  .sidebar-right { width: 230px; min-width: 200px; background: var(--panel); display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
   .sidebar-left.hidden, .sidebar-right.hidden { display: none; }
   .sec-head { padding: 10px 12px 6px; font-size: 12px; font-weight: 600; color: var(--muted); display: flex; justify-content: space-between; align-items: center; }
   .rs-head { padding: 8px 10px 6px; font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--dim); display: flex; justify-content: space-between; align-items: center; gap: 6px; }
@@ -230,6 +227,10 @@
   /* Center Chat */
   .center { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
   .stream { flex: 1; overflow-y: auto; padding: 18px 24px; display: flex; flex-direction: column; gap: 14px; scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--muted) 35%, transparent) transparent; }
+  body.pane-borders .topbar { border-bottom: 1px solid var(--border); }
+  body.pane-borders .sidebar-left { border-right: 1px solid var(--border); }
+  body.pane-borders .sidebar-right { border-left: 1px solid var(--border); }
+  body:not(.pane-borders) .stream { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%); }
   .proj-list, .file-list, .modal-pane { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--muted) 35%, transparent) transparent; }
   .stream::-webkit-scrollbar, .proj-list::-webkit-scrollbar, .file-list::-webkit-scrollbar, .modal-pane::-webkit-scrollbar, .dir-list::-webkit-scrollbar { width: 6px; }
   .stream::-webkit-scrollbar-track, .proj-list::-webkit-scrollbar-track, .file-list::-webkit-scrollbar-track, .modal-pane::-webkit-scrollbar-track, .dir-list::-webkit-scrollbar-track { background: transparent; }
@@ -579,7 +580,6 @@
         <span class="ctx-tip" id="tb-ctx-tip"></span>
       </span>
       <button class="btn btn-sm btn-icon" id="btn-toggle-task" aria-label="Toggle workspace panel"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="11" rx="2"/><line x1="10" y1="2.5" x2="10" y2="13.5"/></svg></button>
-      <button class="btn btn-sm btn-icon" id="btn-close-app" aria-label="Close RailBot"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><line x1="4" y1="4" x2="12" y2="12"/><line x1="12" y1="4" x2="4" y2="12"/></svg></button>
     </div>
   </header>
 
@@ -616,10 +616,6 @@
           <div class="comp-bar">
             <div class="comp-left">
               <button type="button" class="micro-pill" id="btn-model-pill">—</button>
-              <div class="pop-wrap" id="local-pop-wrap" style="display:none;">
-                <button type="button" class="micro-pill muted" id="btn-local-pill" aria-haspopup="menu" aria-expanded="false" title="Local Model Switcher"><span id="local-hud-val">Local</span><svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4.5 6.5L8 10l3.5-3.5"/></svg></button>
-                <div class="pop" id="pop-local" role="menu" style="min-width:260px;"></div>
-              </div>
               <div class="pop-wrap">
                 <button type="button" class="micro-pill muted" id="btn-reasoning-pill" aria-haspopup="menu" aria-expanded="false"><span id="reasoning-val">Default</span><svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4.5 6.5L8 10l3.5-3.5"/></svg></button>
                 <div class="pop" id="pop-reasoning" role="menu"></div>
@@ -793,6 +789,18 @@
         </div>
       </div>
       <div class="bot-grid" id="mb-grid"></div>
+      <div style="display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--border);padding-top:10px;">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;">
+          <span style="font-weight:600;font-size:12px;">Bot Pack</span>
+          <span class="muted" id="mb-pack-name">None installed</span>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <input id="mb-pack-url" placeholder="Repo URL, pack .json, or single-bot .json" style="flex:1;min-width:0;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:5px 8px;font-size:12px;color:var(--text);" />
+          <button type="button" class="btn btn-sm btn-primary" id="btn-pack-install">Add URL</button>
+          <button type="button" class="btn btn-sm btn-danger" id="btn-pack-remove" style="display:none;">Clear</button>
+        </div>
+        <div class="tool-err" id="mb-pack-err"></div>
+      </div>
       <div id="mb-collab-sec" style="display:none;flex-direction:column;gap:6px;border-top:1px solid var(--border);padding-top:10px;">
         <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;">
           <span style="font-weight:600;font-size:12px;">Can auto-call</span>
@@ -921,7 +929,8 @@ const DEFAULT_APPEARANCE = {
   showDesc: true,
   showThink: false,
   showAttach: false,
-  autoHideScroll: false
+  autoHideScroll: false,
+  paneBorders: true
 };
 
 function hexLum(hex) {
@@ -950,16 +959,22 @@ function allThemes() {
   return out;
 }
 
-function getBadgeMode(cfg) {
-  const b = (cfg || getAppearance()).microBots;
-  if (b === "none") return "none";
-  if (b === false || b === "letters") return "letters";
-  return b === "pixel" ? "pixel" : "vector";
+function packBots() {
+  return Array.isArray(STATE?.botpack?.bots) ? STATE.botpack.bots : [];
 }
 
-function isBotMode(cfg) {
-  const m = getBadgeMode(cfg);
-  return m === "vector" || m === "pixel";
+function getBadgeMode(cfg) {
+  const b = (cfg || getAppearance()).microBots;
+  if (b === "none" || b === false) return "none";
+  return b === "plush" ? "plush" : "vector";
+}
+
+function showBotIcons(cfg) {
+  return packBots().length > 0 && getBadgeMode(cfg) !== "none";
+}
+
+function isBotMode() {
+  return STATE?.ui_prefs?.bot_mode !== false;
 }
 
 function renderBrandLogo(cfg) {
@@ -967,19 +982,18 @@ function renderBrandLogo(cfg) {
   if (!btn) return;
   const c = cfg || getAppearance();
   const isMono = (c.logoStyle || "a") === "a";
-  const badgeMode = isBotMode(c) ? "bots" : getBadgeMode(c);
   const ap = STATE?.active_project;
-  const canPick = Boolean(ap && badgeMode === "bots");
-  btn.classList.toggle("clickable", canPick);
-  btn.tabIndex = canPick ? 0 : -1;
-  if (canPick) {
-    btn.title = "Bot Setup & RailBot";
-    btn.setAttribute("aria-label", "Bot Setup & RailBot");
+  const iconsOn = showBotIcons(c);
+  btn.classList.toggle("clickable", Boolean(ap));
+  btn.tabIndex = ap ? 0 : -1;
+  if (ap) {
+    btn.title = "Bot Pack & Setup";
+    btn.setAttribute("aria-label", "Bot Pack & Setup");
   } else {
     btn.removeAttribute("title");
     btn.removeAttribute("aria-label");
   }
-  if (ap && badgeMode === "bots") {
+  if (ap && iconsOn) {
     btn.innerHTML = botSvg(ap.name, 17, isMono ? "currentColor" : "var(--accent)");
   } else {
     const stroke = isMono ? "currentColor" : "var(--accent)";
@@ -1068,6 +1082,7 @@ function applyAppearance(next) {
   root.setProperty("--code-size", `${cfg.codeSize}px`);
   document.body.classList.toggle("theme-dark", !isLight);
   document.body.classList.toggle("sb-auto", cfg.autoHideScroll === true);
+  document.body.classList.toggle("pane-borders", cfg.paneBorders !== false);
   const att = $("btn-attach");
   if (att) att.style.display = cfg.showAttach === true ? "inline-flex" : "none";
   renderBrandLogo(cfg);
@@ -1176,8 +1191,7 @@ async function api(path, body) {
 function closeReasoningPop() {
   $("pop-reasoning")?.classList.remove("open");
   $("pop-sec")?.classList.remove("open");
-  $("pop-local")?.classList.remove("open");
-  for (const id of ["btn-reasoning-pill", "btn-sec-pill", "btn-local-pill"]) {
+  for (const id of ["btn-reasoning-pill", "btn-sec-pill"]) {
     const b = $(id);
     if (b) { b.classList.remove("open"); b.setAttribute("aria-expanded", "false"); }
   }
@@ -1255,100 +1269,117 @@ function unpinSkill(proj, sk) {
   }
 }
 
-const CHAT_BOT_MASK = 0x8010;
-const VEC_PRESETS = {
-  0x8010: { shell:`M4.2 2.4h7.6L14 4.8v5l-2.4 2.2H6.2l-3 2.2V12L2 10.6V4.8Z`, eyes:`M4.1 5.7q1.7.7 3 1.8-2 .6-3-1.8Zm7.8 0q-1.7.7-3 1.8 2 .6 3-1.8Z` },
-  0x8011: { shell:`M5.7 1.8h4.6l3.2 3.2v4.4L11 11.9v3H9.4v-2.2H6.6v2.2H5v-3L2.5 9.4V5Z`, eyes:`M4.1 5.7q1.7.7 3.1 1.9-2.1.6-3.1-1.9Zm7.8 0q-1.7.7-3.1 1.9 2.1.6 3.1-1.9Z` },
-  0x8012: { shell:`M8 1.5 12.5 4.2 13.8 9.2 11.2 13.6H4.8L2.2 9.2 3.5 4.2Z`, eyes:`M4 6.2 8 7.6 12 6.2 11.3 8.6 8 9.3 4.7 8.6Z` },
-  0x8013: { shell:`M3 2 5.8 4h4.4L13 2l.6 5.8-2 5.6H4.4L2.4 7.8Z`, eyes:`M4.2 6.7 7.1 7.9 6.8 8.8 4.2 7.8Zm7.6 0-2.9 1.2.3.9 2.6-1Z` },
-  0x8014: { shell:`M4.8 2.2h6.4l3 4-1.8 7L8 14.4 3.6 13.2 1.8 6.2Z`, eyes:`M4.1 6.3q1.8.7 3.1 2-2.1.6-3.1-2Zm7.8 0q-1.8.7-3.1 2 2.1.6 3.1-2Z` },
-  0x8015: { shell:`M2.6 2 6 4.3h4L13.4 2l.4 6.6-3.2 5H5.4l-3.2-5Z`, eyes:`M4.1 6.8q1.7.7 3 1.8-2 .5-3-1.8Zm7.8 0q-1.7.7-3 1.8 2 .5 3-1.8Z` },
-  0x8016: { shell:`M1.2 5.2 2.7 4.4v7l-1.5-.8Zm13.6 0-1.5-.8v7l1.5-.8ZM5 2.6h6L12.9 5v6l-2.5 2.6H5.6L3.1 11V5Z`, eyes:`M4.2 6.7 7.1 7.9 6.8 8.8 4.2 7.8Zm7.6 0-2.9 1.2.3.9 2.6-1Z` },
-  0x8017: { shell:`M8 1.8 13.2 5.2l.4 8.6-2.4-2.2-1.8 2.2L8 12l-1.4 1.8-1.8-2.2-2.4 2.2.4-8.6Z`, eyes:`M4.1 6.5q1.7.7 3.1 1.9-2.1.6-3.1-1.9Zm7.8 0q-1.7.7-3.1 1.9 2.1.6 3.1-1.9Z` }
-};
-const VEC_PRESET_IDS = Object.keys(VEC_PRESETS).map(Number);
-const VEC_BASES = [
-  { d:"M5.8 2.8h4.4l3.2 3.2v4l-2.4 2.4V15H9.4v-2H6.6v2H5v-2.6L2.6 10V6Z", ey:8.0, top:1 },
-  { d:"M4.4 3.2h7.2l2 2.2v6l-2 2H4.4l-2-2v-6Z", ey:8.2, top:1 },
-  { d:"M8 2.6 13.6 5.4l-.8 6.4L8 14.4l-4.8-2.6-.8-6.4Z", ey:8.0, top:1 },
-  { d:"M5 3h6l2.8 3.6L12 13H4L2.2 6.6Z", ey:8.2, top:1 },
-  { d:"M5 3h6l1.9 2.4v5.8l-2.5 2.4H5.6l-2.5-2.4V5.4ZM1.2 5.2 2.7 4.4v7l-1.5-.8Zm13.6 0-1.5-.8v7l1.5-.8Z", ey:8.1, top:1 },
-  { d:"M2.6 2.2 6 4.4h4l3.4-2.2.4 6.6-3.2 4.8H5.4L2.2 8.8Z", ey:8.4, top:0 },
-  { d:"M8 1.8 13.2 5.4l-.8 6.4-2.2 2H5.8l-2.2-2-.8-6.4Z", ey:8.4, top:0 },
-  { d:"M8 2 13.4 5.2v8.4l-2.4-2-1.6 2.2L8 12l-1.4 1.8-1.6-2.2-2.4 2V5.2Z", ey:7.6, top:0 }
-];
-const vecEyes = (ey, k) => {
-  if (k === 0) return `M4.1 ${ey-1.5}Q5.7 ${ey-0.7} 7.1 ${ey+0.5}Q5.1 ${ey+1.1} 4.1 ${ey-1.5}ZM11.9 ${ey-1.5}Q10.3 ${ey-0.7} 8.9 ${ey+0.5}Q10.9 ${ey+1.1} 11.9 ${ey-1.5}Z`;
-  if (k === 1) return `M4.2 ${ey-1.3}L7.1 ${ey-0.1}L6.8 ${ey+0.8}L4.2 ${ey-0.2}ZM11.8 ${ey-1.3}L8.9 ${ey-0.1}L9.2 ${ey+0.8}L11.8 ${ey-0.2}Z`;
-  if (k === 2) return `M4 ${ey-1.5}L8 ${ey-0.2}L12 ${ey-1.5}L11.3 ${ey+0.8}L8 ${ey+1.4}L4.7 ${ey+0.8}Z`;
-  return `M4.1 ${ey-1.4}L7.1 ${ey+0.2}L5 ${ey+0.9}ZM11.9 ${ey-0.8}L8.9 ${ey+0.1}L9.3 ${ey+0.7}L11.7 ${ey+0.2}Z`;
-};
-const VEC_TOPS = ["", `M8 .3Q8 1.5 9.3 1.5Q8 1.5 8 2.7Q8 1.5 6.7 1.5Q8 1.5 8 .3Z`, `M3.8 1 6.2 2.4 5 3.4 3.4 2Zm8.4 0-2.4 1.4 1.2 1 1.6-1.4Z`, `M4.2 1.2h7.6l-1 1.1H5.2Z`];
 let maskUid = 0;
-function vecParts(mask) {
-  if (mask & 0x8000) return { preset: VEC_PRESETS[mask] || VEC_PRESETS[0x8011], key: `p:${mask}` };
-  const bits = (mask & 0xf) | ((mask >> 1) & 0x3ff0);
-  const bIdx = bits & 7, eIdx = (bits >> 3) & 3, tIdx = VEC_BASES[bIdx].top ? ((bits >> 5) & 3) : 0;
-  return { bIdx, eIdx, tIdx, key: `g:${bIdx}:${eIdx}:${tIdx}` };
-}
-function hashBotMask(name) {
-  if (name === "chat" || name === "chatbot") return CHAT_BOT_MASK;
+function hashBotIdx(name, len) {
+  if (!len) return 0;
   let h = 2166136261;
   for (let i = 0; i < name.length; i++) h = Math.imul(h ^ name.charCodeAt(i), 16777619);
-  return (h & 0x7fff) | (1 << 4);
+  return (h >>> 0) % len;
 }
-function parseBotVal(val) {
-  if (typeof val !== "string" || !val.startsWith("b:")) return null;
-  const n = parseInt(val.slice(2), 16);
-  return Number.isFinite(n) ? ((n & 0xffff) | (1 << 4)) : null;
+function isChatBotId(id) {
+  return id === "chat" || id.endsWith("-chat") || id.startsWith("chat-");
 }
-function projectBotMask(name) {
-  return parseBotVal(STATE?.ui_prefs?.project_bots?.[name]) ?? hashBotMask(name);
-}
-function botSvgFromMask(mask, size = 12, fill = "currentColor", defs = "") {
-  if (getBadgeMode() === "pixel") {
-    const rects = [];
-    if (mask === CHAT_BOT_MASK) {
-      for (const [x, y] of [[1,0],[2,0],[3,0],[0,1],[2,1],[4,1],[0,2],[1,2],[2,2],[3,2],[4,2],[1,3],[2,3],[3,3],[1,4]]) {
-        rects.push(`<rect x="${3 + x * 2}" y="${3 + y * 2}" width="2" height="2" rx="0.4"/>`);
-      }
-      return `<svg class="rb-svg" width="${size}" height="${size}" viewBox="0 0 16 16" fill="${fill}" aria-hidden="true">${defs}${rects.join("")}</svg>`;
+function matchBotForProject(proj, takenIds = null) {
+  const bots = packBots();
+  if (!bots.length) return null;
+  const name = proj?.name || "";
+  if (name === "chat" || name === "chatbot") {
+    for (let i = bots.length - 1; i >= 0; i--) {
+      if (isChatBotId(bots[i].id) && (!takenIds || !takenIds.has(bots[i].id))) return bots[i];
     }
-    for (let y = 0; y < 5; y++) {
-      for (let x = 0; x < 3; x++) {
-        if ((mask >> (y * 3 + x)) & 1 || (y === 1 && x === 1)) {
-          rects.push(`<rect x="${3 + x * 2}" y="${3 + y * 2}" width="2" height="2" rx="0.4"/>`);
-          if (x < 2) rects.push(`<rect x="${11 - x * 2}" y="${3 + y * 2}" width="2" height="2" rx="0.4"/>`);
-        }
-      }
-    }
-    return `<svg class="rb-svg" width="${size}" height="${size}" viewBox="0 0 16 16" fill="${fill}" aria-hidden="true">${defs}${rects.join("")}</svg>`;
   }
+  const tokens = [
+    name,
+    projDisplay(name),
+    proj?.profile_name,
+    STATE?.ui_prefs?.project_descriptions?.[name],
+    STATE?.profile_descriptions?.[proj?.profile_name],
+    proj?.peer_provider,
+  ].filter(Boolean).join(" ").toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length >= 2);
+  for (const b of bots) {
+    if (isChatBotId(b.id) || (takenIds && takenIds.has(b.id))) continue;
+    const bid = b.id.toLowerCase();
+    if (tokens.some((t) => t === bid || (bid.length >= 3 && (t.startsWith(bid) || bid.startsWith(t))))) return b;
+  }
+  return null;
+}
+function hashFallbackBot(name, takenIds = null) {
+  const bots = packBots();
+  if (!bots.length) return null;
+  const start = hashBotIdx(name, bots.length);
+  for (let pass = 0; pass < 2; pass++) {
+    for (let k = 0; k < bots.length; k++) {
+      const b = bots[(start + k) % bots.length];
+      if (takenIds && takenIds.has(b.id)) continue;
+      if (pass === 0 && isChatBotId(b.id)) continue;
+      return b;
+    }
+  }
+  return bots[start];
+}
+function defaultBotForProject(name, takenIds = null) {
+  const proj = (STATE?.projects || []).find((p) => p.name === name) || { name };
+  return matchBotForProject(proj, takenIds) || hashFallbackBot(name, takenIds);
+}
+function buildProjectBotMap() {
+  const bots = packBots();
+  const map = new Map();
+  if (!bots.length) return map;
+  const used = new Set();
+  const projs = STATE?.projects || [];
+  const saved = STATE?.ui_prefs?.project_bots || {};
+  for (const p of projs) {
+    const raw = saved[p.name];
+    if (typeof raw === "string" && raw.startsWith("p:")) {
+      const found = bots.find((b) => b.id === raw.slice(2));
+      if (found) { map.set(p.name, found); used.add(found.id); }
+    }
+  }
+  for (const p of projs) {
+    if (!map.has(p.name)) {
+      const b = matchBotForProject(p, used);
+      if (b) { map.set(p.name, b); used.add(b.id); }
+    }
+  }
+  for (const p of projs) {
+    if (!map.has(p.name)) {
+      const b = hashFallbackBot(p.name, used);
+      if (b) { map.set(p.name, b); used.add(b.id); }
+    }
+  }
+  return map;
+}
+function projectBotEntry(name) {
+  return buildProjectBotMap().get(name) || defaultBotForProject(name);
+}
+function botSvgFromEntry(bot, size = 12, fill = "currentColor", defs = "") {
+  if (!bot || !bot.shell) return "";
   const id = `rbm-${++maskUid}`;
-  let shell = "", eyes = "", crest = "", extra = "";
-  if (mask & 0x8000) {
-    const pr = VEC_PRESETS[mask] || VEC_PRESETS[0x8011];
-    shell = pr.shell; eyes = pr.eyes;
-  } else {
-    const bits = (mask & 0xf) | ((mask >> 1) & 0x3ff0);
-    const bi = bits & 7, ei = (bits >> 3) & 3, ti = VEC_BASES[bi].top ? ((bits >> 5) & 3) : 0;
-    shell = VEC_BASES[bi].d;
-    extra = VEC_BASES[bi].ex || "";
-    eyes = vecEyes(VEC_BASES[bi].ey, ei);
-    crest = VEC_TOPS[ti];
-  }
-  return `<svg class="rb-svg" width="${size}" height="${size}" viewBox="0 0 16 16" fill="${fill}" aria-hidden="true">
-    ${defs}<defs><mask id="${id}"><rect width="16" height="16" fill="white"/><path class="rb-eye" d="${eyes}" fill="black"/></mask></defs>
+  const vb = bot.viewBox || STATE?.botpack?.viewBox || "0 0 16 16";
+  const vbParts = vb.split(/\s+/);
+  const vx = vbParts[0] || "0", vy = vbParts[1] || "0", vw = vbParts[2] || "16", vh = vbParts[3] || "16";
+  const eyes = bot.eyes || "";
+  const crest = bot.crest || "";
+  const isPlush = getBadgeMode() === "plush";
+  const pDef = isPlush
+    ? `<radialGradient id="${id}p" cx="34%" cy="26%" r="72%"><stop offset="0%" stop-color="#fff" stop-opacity="0.52"/><stop offset="48%" stop-color="#fff" stop-opacity="0.06"/><stop offset="100%" stop-color="#000" stop-opacity="0.34"/></radialGradient>`
+    : "";
+  const maskDef = eyes
+    ? `<mask id="${id}"><rect x="${vx}" y="${vy}" width="${vw}" height="${vh}" fill="white"/><path class="rb-eye" d="${eyes}" fill="black"/></mask>`
+    : "";
+  const maskAttr = eyes ? ` mask="url(#${id})"` : "";
+  return `<svg class="rb-svg" width="${size}" height="${size}" viewBox="${vb}" fill="${fill}" aria-hidden="true">
+    ${defs}<defs>${pDef}${maskDef}</defs>
     <g class="rb-bot-grp">
       ${crest ? `<path class="rb-crest" d="${crest}"/>` : ""}
-      ${extra}
-      <path class="rb-shell" d="${shell}" mask="url(#${id})"/>
-      <path class="rb-eye-glow" d="${eyes}" fill="var(--accent)"/>
+      <path class="rb-shell" d="${bot.shell}"${maskAttr}/>
+      ${isPlush ? `<path class="rb-shell" d="${bot.shell}" fill="url(#${id}p)"${maskAttr} style="pointer-events:none"/>` : ""}
+      ${eyes ? `<path class="rb-eye-glow" d="${eyes}" fill="var(--accent)"/>` : ""}
     </g>
   </svg>`;
 }
 function botSvg(name, size = 12, fill = "currentColor", defs = "") {
-  return botSvgFromMask(projectBotMask(name), size, fill, defs);
+  return showBotIcons() ? botSvgFromEntry(projectBotEntry(name), size, fill, defs) : "";
 }
 
 const projDisplay = (name) => (STATE?.ui_prefs?.project_names?.[name] || name);
@@ -1415,8 +1446,8 @@ function renderAll() {
   const ap = STATE.active_project;
   const dispName = projDisplay(ap.name);
   $("msg-input").placeholder = ap.is_agent
-    ? (isBotMode() ? `Ask ${dispName}... (/ commands, /call peer)` : `Ask ${dispName}... (/ commands, Enter to send)`)
-    : `Message ${dispName}... (/ commands, Enter to send)`;
+    ? (isBotMode() ? `Ask ${dispName}. / commands, /call peer` : `Ask ${dispName}. / commands, Enter to send`)
+    : `Message ${dispName}. / commands, Enter to send`;
   renderTopbarProfile(ap);
   const gitLabel = (ap.git || "").replace(/^git:\s*/i, "").trim();
   const showGit = !!gitLabel && gitLabel !== "[none]";
@@ -1428,15 +1459,9 @@ function renderAll() {
     $("tb-git").title = gitLabel.replace(" · ", " — ");
     $("tb-git-dot").classList.toggle("dirty", isDirty);
   }
-  const showHud = Boolean(STATE.provider.is_local && STATE.ui_prefs?.local_hud);
   const mp = $("btn-model-pill");
   mp.innerHTML = `<span class="mp-name">${esc(STATE.provider.model)}</span>`;
   mp.title = `${STATE.provider.model} (${STATE.provider.endpoint})`;
-  const lwrap = $("local-pop-wrap");
-  if (lwrap) {
-    lwrap.style.display = showHud ? "inline-flex" : "none";
-    if (showHud && !localPollTimer) $("local-hud-val").textContent = "Local";
-  }
   disarmReset();
   $("btn-reset").style.display = (ap.history && ap.history.length) ? "inline-flex" : "none";
 
@@ -1456,7 +1481,7 @@ function renderAll() {
   const curAp = getAppearance();
   const badgeRaw = curAp.microBots;
   const showDesc = curAp.showDesc !== false;
-  const badgeMode = isBotMode(curAp) ? "bots" : getBadgeMode(curAp);
+  const iconsOn = showBotIcons(curAp);
   if (!shownProjects.length) {
     plist.innerHTML = `<div class="muted" style="padding:10px 8px;display:flex;flex-direction:column;gap:6px;"><span>No visible projects.</span><button class="btn btn-sm" id="btn-empty-proj-mgr">Manage Projects</button></div>`;
     $("btn-empty-proj-mgr").onclick = () => openSettings("projects");
@@ -1470,7 +1495,7 @@ function renderAll() {
     const profileDesc = STATE.profile_descriptions?.[p.profile_name] || "";
     const shownRaw = customDesc || (showDesc ? profileDesc : "");
     const pDesc = shortDesc(shownRaw);
-    const badgeHtml = badgeMode === "none" ? "" : `<span class="proj-badge${badgeMode === "bots" ? " bot" : ""}${pDesc ? " lg" : ""}">${badgeMode === "bots" ? botSvg(p.name, pDesc ? 32 : 12) : esc(dname.replace(/[^a-zA-Z0-9]/g, "").slice(0, 2) || dname.slice(0, 2))}</span>`;
+    const badgeHtml = !iconsOn ? "" : `<span class="proj-badge bot${pDesc ? " lg" : ""}">${botSvg(p.name, pDesc ? 32 : 12)}</span>`;
     const callBtn = isBotMode() && p.name !== ap.name
       ? `<button type="button" class="proj-call" title="Call ${esc(dname)}"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 3.5h11v7.5h-6l-3 2.5V11H2.5z"/></svg></button>`
       : "";
@@ -1601,7 +1626,7 @@ function renderAll() {
     secBtn.classList.toggle("muted", !cur.warn);
 
     const popS = $("pop-sec");
-    popS.innerHTML = `<div class="sec-title">Permissions</div><div class="sec-seg"></div><div class="sec-cap"><div class="sec-cap-title"></div><div class="sec-cap-desc"></div></div>`;
+    popS.innerHTML = `<div class="sec-seg"></div><div class="sec-cap"><div class="sec-cap-title"></div><div class="sec-cap-desc"></div></div>`;
     const seg = popS.querySelector(".sec-seg");
     const capT = popS.querySelector(".sec-cap-title");
     const capD = popS.querySelector(".sec-cap-desc");
@@ -3332,14 +3357,15 @@ function renderModalTab() {
       && (ap.showDesc !== false) === DEFAULT_APPEARANCE.showDesc
       && (ap.showThink === true) === DEFAULT_APPEARANCE.showThink
       && (ap.showAttach === true) === DEFAULT_APPEARANCE.showAttach
-      && (ap.autoHideScroll === true) === DEFAULT_APPEARANCE.autoHideScroll;
+      && (ap.autoHideScroll === true) === DEFAULT_APPEARANCE.autoHideScroll
+      && (ap.paneBorders !== false) === DEFAULT_APPEARANCE.paneBorders;
     const ctrlHead = document.createElement("div");
     ctrlHead.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:2px;";
     ctrlHead.innerHTML = `<div><div style="font-weight:600">Interface &amp; Layout</div><div class="muted">Fonts, logo, RailBot style, and sidebar density</div></div><button class="btn btn-sm" id="btn-reset-appearance" ${isApDef ? "disabled" : ""}>↺ Reset defaults</button>`;
     pane.appendChild(ctrlHead);
     $("btn-reset-appearance").onclick = async () => {
-      const { uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, botAnim, showDesc, showThink, showAttach, autoHideScroll } = DEFAULT_APPEARANCE;
-      applyAppearance({ uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, botAnim, showDesc, showThink, showAttach, autoHideScroll });
+      const { uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, botAnim, showDesc, showThink, showAttach, autoHideScroll, paneBorders } = DEFAULT_APPEARANCE;
+      applyAppearance({ uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, botAnim, showDesc, showThink, showAttach, autoHideScroll, paneBorders });
       try { await api("/api/settings/ui", { bot_mode: true }); } catch {}
       await loadState();
     };
@@ -3388,14 +3414,18 @@ function renderModalTab() {
     const botRow = document.createElement("div");
     botRow.className = "setting-row";
     const badgeMode = getBadgeMode(ap);
-    botRow.innerHTML = `<div><strong>RailBot Style</strong><div class="muted">Vector or Pixel RailBots (/call, auto-call), Letters, or None</div></div>
+    botRow.innerHTML = `<div><strong>RailBot Style</strong><div class="muted">Icon finish for installed Bot Pack (or None for text-only)</div></div>
       <div style="display:flex;gap:4px;" class="rs-tabs">
         <button class="rs-tab ${badgeMode === "vector" ? "active" : ""}" id="btn-bots-vector">Vector</button>
-        <button class="rs-tab ${badgeMode === "pixel" ? "active" : ""}" id="btn-bots-pixel">Pixel</button>
-        <button class="rs-tab ${badgeMode === "letters" ? "active" : ""}" id="btn-bots-off">Letters</button>
+        <button class="rs-tab ${badgeMode === "plush" ? "active" : ""}" id="btn-bots-plush">Plush</button>
         <button class="rs-tab ${badgeMode === "none" ? "active" : ""}" id="btn-bots-none">None</button>
       </div>`;
     pane.appendChild(botRow);
+
+    const featRow = document.createElement("div");
+    featRow.className = "setting-row";
+    featRow.innerHTML = `<div><strong>Peer Bot Features (/call)</strong><div class="muted">Enable /call, auto-call collaborators, and peer providers (works without icons)</div></div><button class="btn btn-sm" id="btn-bot-features">${isBotMode() ? "Enabled" : "Disabled"}</button>`;
+    pane.appendChild(featRow);
 
     const animRow = document.createElement("div");
     animRow.className = "setting-row";
@@ -3406,18 +3436,19 @@ function renderModalTab() {
       <div style="display:flex;gap:4px;" class="rs-tabs">${animOpts.map(([v, l]) => `<button class="rs-tab ${(isCompact ? v === "off" : curAnim === v) ? "active" : ""}" data-anim="${v}" ${isCompact ? "disabled" : ""}>${l}</button>`).join("")}</div>`;
     pane.appendChild(animRow);
     animRow.querySelectorAll("[data-anim]").forEach((b) => { b.onclick = () => { applyAppearance({ botAnim: b.dataset.anim }); renderModalTab(); }; });
-    const setBotMode = async (microBots, bot_mode) => {
-      applyAppearance({ microBots });
+    const setBotStyle = (microBots) => { applyAppearance({ microBots }); renderAll(); renderModalTab(); };
+    $("btn-bots-vector").onclick = () => setBotStyle("vector");
+    $("btn-bots-plush").onclick = () => setBotStyle("plush");
+    $("btn-bots-none").onclick = () => setBotStyle("none");
+    $("btn-bot-features").onclick = async () => {
+      const next = !isBotMode();
       try {
-        const res = await api("/api/settings/ui", { bot_mode });
+        const res = await api("/api/settings/ui", { bot_mode: next });
         if (STATE?.ui_prefs) STATE.ui_prefs.bot_mode = res.bot_mode;
       } catch {}
       await loadState();
+      renderModalTab();
     };
-    $("btn-bots-vector").onclick = () => setBotMode("vector", true);
-    $("btn-bots-pixel").onclick = () => setBotMode("pixel", true);
-    $("btn-bots-off").onclick = () => setBotMode("letters", false);
-    $("btn-bots-none").onclick = () => setBotMode("none", false);
 
     const descRow = document.createElement("div");
     descRow.className = "setting-row";
@@ -3442,6 +3473,12 @@ function renderModalTab() {
     sbRow.innerHTML = `<div><strong>Auto-Fade Scrollbar</strong><div class="muted">Hide scrollbars at rest and reveal on hover</div></div><button class="btn btn-sm">${ap.autoHideScroll === true ? "Auto-Fade" : "Always Shown"}</button>`;
     sbRow.querySelector("button").onclick = () => { applyAppearance({ autoHideScroll: ap.autoHideScroll !== true }); renderModalTab(); };
     pane.appendChild(sbRow);
+
+    const pbRow = document.createElement("div");
+    pbRow.className = "setting-row";
+    pbRow.innerHTML = `<div><strong>Pane Borders</strong><div class="muted">On: 1px dividers (no fade) · Off: borderless with edge fade</div></div><button class="btn btn-sm">${ap.paneBorders !== false ? "On" : "Off"}</button>`;
+    pbRow.querySelector("button").onclick = () => { applyAppearance({ paneBorders: ap.paneBorders === false }); renderModalTab(); };
+    pane.appendChild(pbRow);
 
   }
 }
@@ -3856,81 +3893,56 @@ $("btn-export-md").onclick = async () => {
   } catch (err) { alert(err.message); }
 };
 $("btn-settings").onclick = () => openSettings();
-let botPage = 0;
-function buildBotCandidates(curMask, defMask, taken, page) {
-  const isVec = getBadgeMode() === "vector";
-  const out = [curMask];
-  const seen = new Set([curMask]);
-  const visSeen = new Set(isVec ? [vecParts(curMask).key] : []);
-  const pushIfNew = (m) => {
-    if (seen.has(m)) return;
-    if (isVec) {
-      const k = vecParts(m).key;
-      if (visSeen.has(k)) return;
-      visSeen.add(k);
-    }
-    out.push(m);
-    seen.add(m);
-  };
-  if (defMask !== curMask && !taken.has(defMask)) pushIfNew(defMask);
-  if (page === 0) {
-    for (const pm of (isVec ? VEC_PRESET_IDS : [CHAT_BOT_MASK])) pushIfNew(pm);
-  }
-  let s = (0x9e3779b9 ^ Math.imul(page + 1, 0x85ebca6b)) >>> 0;
-  for (let guard = 0; out.length < 24 && guard < 4000; guard++) {
-    s = (Math.imul(s ^ (s >>> 15), 0x85ebca6b) + 0x27d4eb2d) >>> 0;
-    const m = (s & 0x7fff) | (1 << 4);
-    if (seen.has(m) || taken.has(m)) continue;
-    if (isVec) { pushIfNew(m); continue; }
-    let bits = 0, top = 0, bot = 0;
-    for (let i = 0; i < 15; i++) {
-      if ((m >> i) & 1) { bits++; if (i < 6) top++; if (i >= 9) bot++; }
-    }
-    if (bits >= 6 && bits <= 11 && top >= 1 && bot >= 1) pushIfNew(m);
-  }
-  return out;
-}
 function renderBotPicker() {
   const ap = STATE?.active_project;
   if (!ap) return;
-  const showIcons = isBotMode();
+  const pack = STATE?.botpack;
+  const bots = packBots();
+  const iconsOn = showBotIcons();
+  const botMap = buildProjectBotMap();
   const taken = new Map();
   for (const p of STATE.projects || []) {
-    if (p.name !== ap.name) taken.set(projectBotMask(p.name), p.name);
+    if (p.name !== ap.name) {
+      const b = botMap.get(p.name);
+      if (b) taken.set(b.id, p.name);
+    }
   }
-  const curMask = projectBotMask(ap.name);
-  const defMask = hashBotMask(ap.name);
+  const cur = botMap.get(ap.name) || defaultBotForProject(ap.name);
+  const def = defaultBotForProject(ap.name);
   const isMono = (getAppearance().logoStyle || "a") === "a";
   const fill = isMono ? "currentColor" : "var(--accent)";
   $("mb-proj").textContent = projDisplay(ap.name);
-  $("mb-sub").textContent = showIcons ? "Pick a unique RailBot" : "Bot configuration";
-  $("mb-cur").innerHTML = botSvgFromMask(curMask, 22, fill);
+  $("mb-sub").textContent = bots.length ? (iconsOn ? "Pick a unique RailBot" : "Icons hidden (style: None)") : "No bot pack installed (text-only)";
+  $("mb-cur").innerHTML = cur && iconsOn
+    ? botSvgFromEntry(cur, 22, fill)
+    : `<span class="muted" style="font-size:11px;font-weight:600;">${esc(projDisplay(ap.name).slice(0, 2).toUpperCase())}</span>`;
 
   const rb = $("btn-bot-reset");
-  const sb = $("btn-bot-shuffle");
+  $("btn-bot-shuffle").style.display = "none";
   const grid = $("mb-grid");
-  grid.style.display = showIcons ? "grid" : "none";
-  sb.style.display = showIcons ? "inline-flex" : "none";
-  rb.style.display = showIcons && curMask !== defMask ? "inline-flex" : "none";
-  rb.disabled = taken.has(defMask);
-  rb.title = taken.has(defMask) ? `Default used by ${taken.get(defMask)}` : "Restore default RailBot";
+  grid.style.display = bots.length && iconsOn ? "grid" : "none";
+  rb.style.display = iconsOn && cur && def && cur.id !== def.id ? "inline-flex" : "none";
+  rb.disabled = Boolean(def && taken.has(def.id));
+  rb.title = def && taken.has(def.id) ? `Default used by ${taken.get(def.id)}` : "Restore default RailBot";
 
   grid.innerHTML = "";
-  if (showIcons) {
-    for (const m of buildBotCandidates(curMask, defMask, taken, botPage)) {
+  if (bots.length && iconsOn) {
+    for (const bot of bots) {
       const b = document.createElement("button");
       b.type = "button";
-      b.className = "bot-opt" + (m === curMask ? " active" : "");
-      b.innerHTML = botSvgFromMask(m, 22, m === curMask ? fill : "currentColor");
-      const owner = taken.get(m);
+      const active = cur && bot.id === cur.id;
+      b.className = "bot-opt" + (active ? " active" : "");
+      b.innerHTML = botSvgFromEntry(bot, 22, active ? fill : "currentColor");
+      const owner = taken.get(bot.id);
       if (owner) {
         b.disabled = true;
-        b.title = `Used by ${owner}`;
+        b.title = `${bot.name || bot.id} (used by ${owner})`;
       } else {
+        b.title = bot.name || bot.id;
         b.onclick = async () => {
           const nextBots = { ...(STATE.ui_prefs?.project_bots || {}) };
-          if (m === defMask) delete nextBots[ap.name];
-          else nextBots[ap.name] = `b:${m.toString(16).padStart(4, "0")}`;
+          if (def && bot.id === def.id) delete nextBots[ap.name];
+          else nextBots[ap.name] = `p:${bot.id}`;
           const res = await api("/api/settings/ui", { project_bots: nextBots });
           STATE.ui_prefs.project_bots = res.project_bots || nextBots;
           renderAll();
@@ -3941,12 +3953,19 @@ function renderBotPicker() {
     }
   }
 
+  $("mb-pack-name").textContent = pack ? `${pack.name} (${bots.length})` : "None installed";
+  if ($("mb-pack-url") && document.activeElement !== $("mb-pack-url")) {
+    $("mb-pack-url").value = pack?.url || "";
+  }
+  $("btn-pack-remove").style.display = pack ? "inline-flex" : "none";
+  $("mb-pack-err").textContent = "";
+
   const siblings = (STATE.projects || []).filter((p) => p.name !== ap.name);
   const csec = $("mb-collab-sec");
   const cbox = $("mb-collabs");
-  csec.style.display = ap.is_agent && siblings.length ? "flex" : "none";
+  csec.style.display = ap.is_agent && isBotMode() && siblings.length ? "flex" : "none";
   cbox.innerHTML = "";
-  if (ap.is_agent && siblings.length) {
+  if (ap.is_agent && isBotMode() && siblings.length) {
     const activeCollabs = new Set(ap.collaborators || []);
     for (const p of siblings) {
       const on = activeCollabs.has(p.name);
@@ -3957,7 +3976,7 @@ function renderBotPicker() {
       chip.onclick = async () => {
         if (chip.disabled) return;
         const chips = Array.from(cbox.querySelectorAll("button"));
-        chips.forEach((b) => { b.disabled = true; });
+        chips.forEach((x) => { x.disabled = true; });
         try {
           const nextSet = new Set(activeCollabs);
           if (on) nextSet.delete(p.name); else nextSet.add(p.name);
@@ -3984,7 +4003,7 @@ function renderBotPicker() {
           renderTopbarProfile(ap);
           if ($("modal-actions").classList.contains("open")) renderManageActions();
         } finally {
-          chips.forEach((b) => { b.disabled = false; });
+          chips.forEach((x) => { x.disabled = false; });
         }
       };
       cbox.appendChild(chip);
@@ -3992,12 +4011,10 @@ function renderBotPicker() {
   }
 }
 function openBotPicker() {
-  botPage = 0;
   renderBotPicker();
   $("modal-bot").classList.add("open");
 }
 $("btn-close-bot").onclick = () => $("modal-bot").classList.remove("open");
-$("btn-bot-shuffle").onclick = () => { botPage += 1; renderBotPicker(); };
 $("btn-bot-reset").onclick = async () => {
   const ap = STATE?.active_project;
   if (!ap) return;
@@ -4008,16 +4025,40 @@ $("btn-bot-reset").onclick = async () => {
   renderAll();
   renderBotPicker();
 };
+$("btn-pack-install").onclick = async () => {
+  const url = ($("mb-pack-url").value || "").trim();
+  const err = $("mb-pack-err");
+  const btn = $("btn-pack-install");
+  err.textContent = "";
+  if (!url) { err.textContent = "Enter a GitHub repo or .json URL"; return; }
+  btn.disabled = true;
+  btn.textContent = "Adding...";
+  try {
+    const res = await api("/api/botpack/install", { url });
+    if (res?.single_id && STATE?.active_project) {
+      const nextBots = { ...(STATE.ui_prefs?.project_bots || {}), [STATE.active_project.name]: `p:${res.single_id}` };
+      await api("/api/settings/ui", { project_bots: nextBots });
+    }
+    await loadState();
+    renderBotPicker();
+  } catch (e) {
+    err.textContent = e.message || "Install failed";
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Add URL";
+  }
+};
+$("btn-pack-remove").onclick = async () => {
+  $("mb-pack-err").textContent = "";
+  await api("/api/botpack/remove", {});
+  await loadState();
+  renderBotPicker();
+};
 $("btn-brand-settings").onclick = () => {
-  if (STATE?.active_project && isBotMode()) openBotPicker();
+  if (STATE?.active_project) openBotPicker();
 };
 $("btn-projects-nav").onclick = () => openSettings("projects");
 $("btn-profiles-nav").onclick = () => openSettings("profiles");
-$("btn-close-app").onclick = async () => {
-  try { await api("/api/shutdown", {}); } catch {}
-  window.close();
-  document.body.innerHTML = `<div style="display:flex;align-items:center;justify-content:center;height:100vh;color:var(--muted);">RailBot closed.</div>`;
-};
 $("btn-model-pill").onclick = () => openSettings("providers");
 $("btn-close-settings").onclick = () => $("modal-settings").classList.remove("open");
 $("btn-close-file").onclick = () => $("modal-file").classList.remove("open");
@@ -4065,7 +4106,6 @@ let localPollTimer = 0;
 function stopLocalPoll() { if (localPollTimer) { clearInterval(localPollTimer); localPollTimer = 0; } }
 function startLocalPoll(targetLabel) {
   stopLocalPoll();
-  $("local-hud-val").textContent = `Loading ${targetLabel}...`;
   let ticks = 0;
   localPollTimer = setInterval(async () => {
     ticks += 1;
@@ -4080,83 +4120,10 @@ function startLocalPoll(targetLabel) {
     } catch {}
     if (ticks >= 75) {
       stopLocalPoll();
-      $("local-hud-val").textContent = "Local";
       if ($("modal-settings").classList.contains("open") && ACTIVE_TAB === "local") renderLocalTab();
     }
   }, 800);
 }
-
-async function renderLocalPop() {
-  const pop = $("pop-local");
-  pop.innerHTML = `<div class="muted" style="padding:6px 9px;">Checking local server...</div>`;
-  try {
-    const st = await api("/api/local/status");
-    pop.innerHTML = "";
-    if (st.cpu || st.ram) {
-      const hdr = document.createElement("div");
-      hdr.className = "muted";
-      hdr.style.cssText = "padding:4px 9px;font-size:10.5px;border-bottom:1px solid var(--border);margin-bottom:2px;";
-      hdr.textContent = [st.cpu, st.ram].filter(Boolean).join(" · ");
-      pop.appendChild(hdr);
-    }
-    const models = st.models || [];
-    if (!models.length) {
-      const em = document.createElement("div");
-      em.className = "muted"; em.style.padding = "6px 9px";
-      em.textContent = `No models on :${st.port}`;
-      pop.appendChild(em);
-    } else {
-      for (const m of models) {
-        const b = document.createElement("button");
-        b.type = "button"; b.setAttribute("role", "menuitem");
-        b.className = m.ready ? "on" : "";
-        b.disabled = m.exists === false;
-        const badge = m.ready ? "● ready" : (m.running ? "◐ loading" : (m.exists === false ? "missing" : "load"));
-        b.innerHTML = `<span style="overflow:hidden;text-overflow:ellipsis;">${esc(m.alias || m.name)}</span><span class="muted" style="font-size:10.5px;">${badge}</span>`;
-        b.onclick = async (e) => {
-          e.stopPropagation(); closeReasoningPop();
-          if (m.ready) return;
-          try {
-            const res = await api("/api/local/load", { id: m.id });
-            if (res.routed === "env") await loadState();
-            else startLocalPoll(m.alias || m.name);
-          } catch (err) { alert(err.message); }
-        };
-        pop.appendChild(b);
-      }
-    }
-    if (st.mode === "script" || st.mode === "router") {
-      const ub = document.createElement("button");
-      ub.type = "button";
-      ub.style.cssText = "border-top:1px solid var(--border);margin-top:2px;color:var(--err-text);";
-      ub.innerHTML = `<span>Unload Model</span><span>✕</span>`;
-      ub.onclick = async (e) => {
-        e.stopPropagation(); closeReasoningPop(); stopLocalPoll();
-        try { await api("/api/local/unload", { id: st.active || "" }); await loadState(); } catch (err) { alert(err.message); }
-      };
-      pop.appendChild(ub);
-    }
-    const sb = document.createElement("button");
-    sb.type = "button"; sb.style.cssText = "border-top:1px solid var(--border);margin-top:2px;";
-    sb.innerHTML = `<span>Local Models Settings…</span><span>⚙</span>`;
-    sb.onclick = (e) => { e.stopPropagation(); closeReasoningPop(); openSettings("local"); };
-    pop.appendChild(sb);
-  } catch (err) {
-    pop.innerHTML = `<div class="tool-err" style="padding:6px 9px;font-size:11px;">${esc(err.message)}</div>`;
-  }
-}
-
-$("btn-local-pill").onclick = (e) => {
-  e.stopPropagation(); closeAc();
-  const wasOpen = $("pop-local").classList.contains("open");
-  closeReasoningPop();
-  if (!wasOpen) {
-    $("pop-local").classList.add("open");
-    $("btn-local-pill").classList.add("open");
-    $("btn-local-pill").setAttribute("aria-expanded", "true");
-    renderLocalPop();
-  }
-};
 
 async function renderLocalTab() {
   const box = $("loc-settings-body");

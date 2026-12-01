@@ -294,6 +294,158 @@ fn default_bot_mask(name: &str) -> u16 {
     ((h as u16) & 0x7fff) | (1 << 4)
 }
 
+fn botpack_path(root: &Path) -> PathBuf {
+    root.join("plugins/railbot/botpack.json")
+}
+
+fn is_safe_viewbox(s: &str) -> bool {
+    let t = s.trim();
+    if t.is_empty() || t.len() > 32 || !t.bytes().all(|b| b.is_ascii_digit() || b == b' ') {
+        return false;
+    }
+    let nums: Vec<u32> = t.split_whitespace().filter_map(|p| p.parse().ok()).collect();
+    nums.len() == 4 && nums[2] > 0 && nums[3] > 0
+}
+
+fn is_safe_svg_path(s: &str) -> bool {
+    let t = s.trim();
+    !t.is_empty()
+        && t.len() <= 4096
+        && t.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b' ' | b'.' | b',' | b'+' | b'-'))
+}
+
+fn resolve_botpack_urls(raw: &str) -> Result<Vec<String>, String> {
+    let t = raw.trim().trim_end_matches('/');
+    let rest = t
+        .strip_prefix("https://")
+        .ok_or_else(|| "URL must start with https://".to_string())?;
+    let host_part = rest.split('/').next().unwrap_or("");
+    let host = host_part.split(':').next().unwrap_or("").to_ascii_lowercase();
+    if host.is_empty()
+        || host_part.contains('@')
+        || host == "localhost"
+        || host.starts_with("127.")
+        || host.starts_with("10.")
+        || host.starts_with("192.168.")
+        || host.starts_with("169.254.")
+        || host == "0.0.0.0"
+        || host.contains('[')
+        || (host.starts_with("172.")
+            && host
+                .split('.')
+                .nth(1)
+                .and_then(|o| o.parse::<u8>().ok())
+                .is_some_and(|n| (16..=31).contains(&n)))
+    {
+        return Err("Invalid or private host".into());
+    }
+    if host == "github.com" {
+        let segs: Vec<&str> = rest.split('/').skip(1).filter(|s| !s.is_empty()).collect();
+        if segs.len() == 2 {
+            let repo = segs[1].strip_suffix(".git").unwrap_or(segs[1]);
+            return Ok(vec![
+                format!("https://raw.githubusercontent.com/{}/{}/main/botpack.json", segs[0], repo),
+                format!("https://raw.githubusercontent.com/{}/{}/master/botpack.json", segs[0], repo),
+            ]);
+        }
+        if segs.len() >= 5 && segs[2] == "blob" {
+            return Ok(vec![format!(
+                "https://raw.githubusercontent.com/{}/{}/{}",
+                segs[0],
+                segs[1],
+                segs[3..].join("/")
+            )]);
+        }
+    }
+    Ok(vec![t.to_string()])
+}
+
+fn parse_botpack_json(raw: &str, url: Option<&str>) -> Result<(Value, Option<String>), String> {
+    let v: Value = serde_json::from_str(raw).map_err(|_| "Invalid botpack JSON".to_string())?;
+    let default_vb = v.get("viewBox").and_then(|x| x.as_str()).unwrap_or("0 0 16 16").trim();
+    if !is_safe_viewbox(default_vb) {
+        return Err("Invalid viewBox".into());
+    }
+    let (arr_owned, single_id): (Vec<Value>, Option<String>) = match v.get("bots").and_then(|x| x.as_array()) {
+        Some(a) => (a.clone(), None),
+        None if v.get("id").is_some() && v.get("shell").is_some() => {
+            let sid = v.get("id").and_then(|x| x.as_str()).unwrap_or("").trim().to_string();
+            (vec![v.clone()], Some(sid))
+        }
+        None => return Err("Missing 'bots' array or single bot 'id'/'shell'".into()),
+    };
+    if arr_owned.is_empty() || arr_owned.len() > 256 {
+        return Err("Bot pack must contain 1..=256 bots".into());
+    }
+    let pack_name = v
+        .get("name")
+        .and_then(|x| x.as_str())
+        .map(|s| s.trim().chars().take(48).collect::<String>())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "Bot Library".to_string());
+    let mut seen = std::collections::HashSet::new();
+    let mut bots = Vec::with_capacity(arr_owned.len());
+    for item in &arr_owned {
+        let id = item.get("id").and_then(|x| x.as_str()).unwrap_or("").trim();
+        if !is_valid_slug(id) || id.len() > 48 || !seen.insert(id.to_string()) {
+            return Err(format!("Invalid or duplicate bot id '{id}'"));
+        }
+        let vb = item.get("viewBox").and_then(|x| x.as_str()).unwrap_or(default_vb).trim();
+        if !is_safe_viewbox(vb) {
+            return Err(format!("Invalid viewBox in '{id}'"));
+        }
+        let shell = item.get("shell").and_then(|x| x.as_str()).unwrap_or("").trim();
+        if !is_safe_svg_path(shell) {
+            return Err(format!("Invalid SVG shell path in '{id}'"));
+        }
+        let eyes = item.get("eyes").and_then(|x| x.as_str()).unwrap_or("").trim();
+        if !eyes.is_empty() && !is_safe_svg_path(eyes) {
+            return Err(format!("Invalid SVG eyes path in '{id}'"));
+        }
+        let crest = item.get("crest").and_then(|x| x.as_str()).unwrap_or("").trim();
+        if !crest.is_empty() && !is_safe_svg_path(crest) {
+            return Err(format!("Invalid SVG crest path in '{id}'"));
+        }
+        let bname = item
+            .get("name")
+            .and_then(|x| x.as_str())
+            .map(|s| s.trim().chars().take(32).collect::<String>())
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| id.to_string());
+        bots.push(json!({ "id": id, "name": bname, "viewBox": vb, "shell": shell, "eyes": eyes, "crest": crest }));
+    }
+    let mut out = json!({ "name": pack_name, "viewBox": default_vb, "bots": bots });
+    if let Some(u) = url.filter(|s| !s.trim().is_empty()) {
+        out["url"] = Value::String(u.trim().to_string());
+    }
+    Ok((out, single_id))
+}
+
+fn load_botpack(path: &Path) -> Value {
+    fs::read_to_string(path)
+        .ok()
+        .and_then(|raw| parse_botpack_json(&raw, None).ok().map(|(mut v, _)| {
+            if let Ok(orig) = serde_json::from_str::<Value>(&raw) {
+                if let Some(u) = orig.get("url").and_then(|x| x.as_str()) {
+                    v["url"] = Value::String(u.to_string());
+                }
+            }
+            v
+        }))
+        .unwrap_or(Value::Null)
+}
+
+fn save_botpack_atomic(path: &Path, content: &str) -> Result<()> {
+    atomic_write(path, content)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = fs::set_permissions(path, fs::Permissions::from_mode(0o600));
+    }
+    Ok(())
+}
+
 fn parse_bot_val(raw: &str) -> Option<u16> {
     let hex = raw.strip_prefix("b:")?;
     if hex.is_empty() || hex.len() > 4 {
@@ -310,50 +462,54 @@ fn sanitize_project_bots(
     sanitize_project_bots_with_ext(obj, projects_dir, &HashMap::new())
 }
 
+fn parse_bot_key(raw: &str) -> Option<(String, bool)> {
+    if let Some(m) = parse_bot_val(raw) {
+        return Some((format!("b:{m:04x}"), true));
+    }
+    let slug = raw.strip_prefix("p:")?;
+    (is_valid_slug(slug) && slug.len() <= 48).then(|| (format!("p:{slug}"), false))
+}
+
 fn sanitize_project_bots_with_ext(
     obj: &serde_json::Map<String, Value>,
     projects_dir: &Path,
     ext_paths: &HashMap<String, String>,
 ) -> Result<HashMap<String, String>, String> {
-    let mut parsed = Vec::new();
+    let mut parsed: Vec<(String, String, bool)> = Vec::new();
     for (proj, val) in obj {
         if !is_valid_slug(proj) {
             continue;
         }
-        if let Some(mask) = val.as_str().and_then(parse_bot_val) {
-            parsed.push((proj.clone(), mask));
+        if let Some((key, is_hex)) = val.as_str().and_then(parse_bot_key) {
+            parsed.push((proj.clone(), key, is_hex));
         }
     }
-    let mut owners: HashMap<u16, String> = HashMap::new();
-    if let Ok(rd) = fs::read_dir(projects_dir) {
-        for ent in rd.flatten() {
-            if !ent.path().is_dir() {
-                continue;
+    let mut owners: HashMap<String, String> = HashMap::new();
+    if parsed.iter().any(|(_, _, h)| *h) {
+        if let Ok(rd) = fs::read_dir(projects_dir) {
+            for ent in rd.flatten() {
+                if !ent.path().is_dir() { continue; }
+                let Some(name) = ent.file_name().to_str().map(ToString::to_string) else { continue };
+                if name.starts_with('.') || parsed.iter().any(|(p, _, _)| p == &name) { continue; }
+                owners.entry(format!("b:{:04x}", default_bot_mask(&name))).or_insert(name);
             }
-            let Some(name) = ent.file_name().to_str().map(ToString::to_string) else {
-                continue;
-            };
-            if name.starts_with('.') || parsed.iter().any(|(p, _)| p == &name) {
-                continue;
-            }
-            owners.entry(default_bot_mask(&name)).or_insert(name);
         }
-    }
-    for name in ext_paths.keys() {
-        if is_valid_slug(name) && !parsed.iter().any(|(p, _)| p == name) {
-            owners.entry(default_bot_mask(name)).or_insert_with(|| name.clone());
+        for name in ext_paths.keys() {
+            if is_valid_slug(name) && !parsed.iter().any(|(p, _, _)| p == name) {
+                owners.entry(format!("b:{:04x}", default_bot_mask(name))).or_insert_with(|| name.clone());
+            }
         }
     }
     let mut out = HashMap::new();
-    for (proj, mask) in parsed {
-        if let Some(prev) = owners.get(&mask) {
+    for (proj, key, is_hex) in parsed {
+        if let Some(prev) = owners.get(&key) {
             if prev != &proj {
                 return Err(format!("RailBot already used by '{prev}'"));
             }
         }
-        owners.insert(mask, proj.clone());
-        if mask != default_bot_mask(&proj) {
-            out.insert(proj, format!("b:{mask:04x}"));
+        owners.insert(key.clone(), proj.clone());
+        if !is_hex || key != format!("b:{:04x}", default_bot_mask(&proj)) {
+            out.insert(proj, key);
         }
     }
     Ok(out)
@@ -2341,6 +2497,34 @@ fn delete_custom_theme(themes_dir: &Path, id: &str) -> Result<()> {
     Ok(())
 }
 
+fn count_workspace_files(dir: &Path, count: &mut usize) {
+    if *count >= 120 {
+        return;
+    }
+    if let Ok(rd) = fs::read_dir(dir) {
+        for ent in rd.flatten() {
+            if *count >= 120 {
+                break;
+            }
+            let name = ent.file_name();
+            let s = name.to_string_lossy();
+            if s.starts_with('.') || s == "target" || s == "node_modules" {
+                continue;
+            }
+            let p = ent.path();
+            let Ok(meta) = fs::symlink_metadata(&p) else { continue };
+            if meta.file_type().is_symlink() {
+                continue;
+            }
+            if meta.is_dir() {
+                count_workspace_files(&p, count);
+            } else if meta.is_file() {
+                *count += 1;
+            }
+        }
+    }
+}
+
 fn list_workspace_files(dir: &Path, root: &Path, include_rs: bool, out: &mut Vec<String>) {
     if out.len() >= 120 {
         return;
@@ -3534,12 +3718,14 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
                 .unwrap_or_default();
             let has_git = p.join(".git").exists();
             let dirty = name == active_name && active_dirty;
-            let mut files = Vec::new();
-            list_workspace_files(&p, &p, false, &mut files);
-            let file_count = files.len();
-            if name == active_name {
-                active_files = files;
-            }
+            let file_count = if name == active_name {
+                list_workspace_files(&p, &p, false, &mut active_files);
+                active_files.len()
+            } else {
+                let mut cnt = 0usize;
+                count_workspace_files(&p, &mut cnt);
+                cnt
+            };
             let peer_prov = effective_project_provider(&app.root, &rail_cfg, &name, &prof).unwrap_or_default();
             proj_entries.push(json!({
                 "name": name,
@@ -3641,6 +3827,7 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
                     "max_rounds": max_rounds
                 },
                 "themes": load_custom_themes(&app.root.join("plugins/railbot/themes")),
+                "botpack": load_botpack(&botpack_path(&app.root)),
                 "mcp_servers": mcp_list,
                 "ui_prefs": {
                     "pad": state::get_pad(),
@@ -3671,6 +3858,90 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
     }
     let payload: Value = serde_json::from_slice(&body).unwrap_or_else(|_| json!({}));
 
+
+    if method == "POST" && path == "/api/botpack/install" {
+        let raw_url = payload.get("url").and_then(|v| v.as_str()).unwrap_or("").trim();
+        let replace_all = payload.get("replace").and_then(|v| v.as_bool()) == Some(true);
+        let candidates = match resolve_botpack_urls(raw_url) {
+            Ok(c) => c,
+            Err(e) => return write_http_err(&mut stream, 400, &e).await,
+        };
+        let mut fetched: Option<String> = None;
+        let mut last_err = "Failed to fetch botpack".to_string();
+        for u in candidates {
+            match app.http.get(&u).timeout(std::time::Duration::from_secs(10)).send().await {
+                Ok(resp) if resp.status().is_success() => {
+                    if resp.content_length().is_some_and(|n| n > 1024 * 1024) {
+                        return write_http_err(&mut stream, 413, "Bot pack exceeds 1 MB").await;
+                    }
+                    match resp.bytes().await {
+                        Ok(b) if b.len() <= 1024 * 1024 => {
+                            fetched = Some(String::from_utf8_lossy(&b).into_owned());
+                            break;
+                        }
+                        Ok(_) => return write_http_err(&mut stream, 413, "Bot pack exceeds 1 MB").await,
+                        Err(e) => last_err = format!("Read error: {e}"),
+                    }
+                }
+                Ok(resp) => last_err = format!("HTTP {}", resp.status()),
+                Err(e) => last_err = format!("Request failed: {e}"),
+            }
+        }
+        let Some(body_txt) = fetched else {
+            return write_http_err(&mut stream, 400, &last_err).await;
+        };
+        let (incoming, single_id) = match parse_botpack_json(&body_txt, Some(raw_url)) {
+            Ok(v) => v,
+            Err(e) => return write_http_err(&mut stream, 400, &e).await,
+        };
+        let bp = botpack_path(&app.root);
+        let mut merged = incoming.clone();
+        if !replace_all {
+            let existing = load_botpack(&bp);
+            if let Some(old_bots) = existing.get("bots").and_then(|x| x.as_array()) {
+                let mut list = old_bots.clone();
+                if let Some(new_bots) = incoming.get("bots").and_then(|x| x.as_array()) {
+                    for nb in new_bots {
+                        let nid = nb.get("id").and_then(|x| x.as_str()).unwrap_or("");
+                        if let Some(pos) = list.iter().position(|x| x.get("id").and_then(|s| s.as_str()) == Some(nid)) {
+                            list[pos] = nb.clone();
+                        } else if list.len() < 256 {
+                            list.push(nb.clone());
+                        }
+                    }
+                }
+                merged["bots"] = Value::Array(list);
+                if single_id.is_some() {
+                    if let Some(n) = existing.get("name").and_then(|x| x.as_str()) {
+                        merged["name"] = Value::String(n.to_string());
+                    }
+                }
+            }
+        }
+        let serialized = serde_json::to_string_pretty(&merged).unwrap_or_default();
+        if let Err(e) = save_botpack_atomic(&bp, &serialized) {
+            return write_http_err(&mut stream, 500, &format!("Save failed: {e}")).await;
+        }
+        return write_http_json(&mut stream, 200, &json!({ "botpack": merged, "single_id": single_id })).await;
+    }
+
+    if method == "POST" && path == "/api/botpack/remove" {
+        let bp = botpack_path(&app.root);
+        if let Some(rm_id) = payload.get("id").and_then(|v| v.as_str()).map(str::trim).filter(|s| !s.is_empty()) {
+            let mut cur = load_botpack(&bp);
+            if let Some(arr) = cur.get_mut("bots").and_then(|x| x.as_array_mut()) {
+                arr.retain(|b| b.get("id").and_then(|s| s.as_str()) != Some(rm_id));
+                if arr.is_empty() {
+                    let _ = fs::remove_file(&bp);
+                } else {
+                    let _ = save_botpack_atomic(&bp, &serde_json::to_string_pretty(&cur).unwrap_or_default());
+                }
+            }
+        } else {
+            let _ = fs::remove_file(&bp);
+        }
+        return write_http_json(&mut stream, 200, &json!({ "ok": true })).await;
+    }
 
     if method == "POST" && path == "/api/noctalia/install" {
         let name = payload.get("name").and_then(|v| v.as_str()).unwrap_or("");
@@ -5237,7 +5508,7 @@ fn resolve_railbot_port(default_port: &str) -> String {
         .unwrap_or_else(|| default_port.to_string())
 }
 
-#[tokio::main]
+#[tokio::main(worker_threads = 4)]
 async fn main() -> Result<()> {
     let port = resolve_railbot_port("24243");
     let addr = format!("127.0.0.1:{port}");
@@ -5250,6 +5521,7 @@ async fn main() -> Result<()> {
             Ok(p) => p,
             Err(_) => continue,
         };
+        let _ = socket.set_nodelay(true);
         let app_ref = Arc::clone(&app);
         tokio::spawn(async move {
             let _ = handle_client(socket, app_ref).await;
@@ -5391,6 +5663,9 @@ mod tests {
         fs::create_dir_all(tmp.join("__pycache__")).unwrap();
         fs::write(tmp.join("__pycache__/a.pyc"), "pyc").unwrap();
         list_workspace_files(&tmp, &tmp, false, &mut files);
+        let mut cnt = 0usize;
+        count_workspace_files(&tmp, &mut cnt);
+        assert_eq!(cnt, files.len());
         assert_eq!(files, vec!["__pycache__/a.pyc", "a.py", "src/b.rs"]);
         let mut with_rs = Vec::new();
         list_workspace_files(&tmp, &tmp, true, &mut with_rs);
@@ -5665,6 +5940,31 @@ mod tests {
         let cleaned = sanitize_project_labels(&raw);
         assert!(!cleaned.contains_key("demo"));
         assert_eq!(cleaned.get("nemo").unwrap(), &vec!["cloud".to_string()]);
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn test_botpack_url_svg_and_project_bot_ids() {
+        assert_eq!(
+            resolve_botpack_urls("https://github.com/j5onrf/railbot-bots").unwrap(),
+            vec![
+                "https://raw.githubusercontent.com/j5onrf/railbot-bots/main/botpack.json",
+                "https://raw.githubusercontent.com/j5onrf/railbot-bots/master/botpack.json",
+            ]
+        );
+        assert!(resolve_botpack_urls("http://127.0.0.1/botpack.json").is_err());
+        assert!(parse_botpack_json(r#"{"bots":[{"id":"x","shell":"<script>"}]}"#, None).is_err());
+        let (ok, _) = parse_botpack_json(
+            r#"{"name":"T","viewBox":"0 0 16 16","bots":[{"id":"grok","shell":"M0 0h16v16H0Z"}]}"#,
+            Some("https://github.com/j5onrf/railbot-bots"),
+        ).unwrap();
+        assert_eq!(ok["bots"][0]["id"], "grok");
+
+        let tmp = std::env::temp_dir().join(format!("rs_rail_bp_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(&tmp).unwrap();
+        let dup = serde_json::json!({"a":"p:grok","b":"p:grok"}).as_object().unwrap().clone();
+        assert!(sanitize_project_bots(&dup, &tmp).is_err());
         let _ = fs::remove_dir_all(&tmp);
     }
 
