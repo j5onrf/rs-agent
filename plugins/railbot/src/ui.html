@@ -33,7 +33,7 @@
     --add-bg: rgba(34, 197, 94, 0.14);
     --add-text: #86efac;
     --mono: "JetBrainsMono Nerd Font", "JetBrainsMono NF", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    --sans: "Geist", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --sans: "JetBrainsMono Nerd Font", "JetBrainsMono NF", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     --warn-bg: rgba(245, 158, 11, 0.08);
     --warn-border: rgba(245, 158, 11, 0.45);
     --warn-text: #fcd34d;
@@ -919,7 +919,7 @@ const BUILTIN_THEMES = [
 
 const DEFAULT_APPEARANCE = {
   theme: "dark-default",
-  uiFont: "Geist",
+  uiFont: "JetBrains Mono",
   uiSize: 13,
   codeFont: "JetBrains Mono",
   codeSize: 12,
@@ -3347,7 +3347,7 @@ function renderModalTab() {
     for (const t of [...BUILTIN_THEMES, ...customThemes, ...vscodeThemes]) grid.appendChild(buildCard(t));
     pane.appendChild(grid);
 
-    const isApDef = (ap.uiFont || "Geist") === DEFAULT_APPEARANCE.uiFont
+    const isApDef = (ap.uiFont || DEFAULT_APPEARANCE.uiFont) === DEFAULT_APPEARANCE.uiFont
       && (ap.uiSize || 13) === DEFAULT_APPEARANCE.uiSize
       && (ap.codeFont || "JetBrains Mono") === DEFAULT_APPEARANCE.codeFont
       && (ap.codeSize || 12) === DEFAULT_APPEARANCE.codeSize
@@ -3373,7 +3373,7 @@ function renderModalTab() {
     const uiRow = document.createElement("div");
     uiRow.className = "setting-row";
     const uiSz = ap.uiSize || 13;
-    const curFont = (ap.uiFont === "Inter") ? "Inter" : ((ap.uiFont === "JetBrains Mono" || ap.uiFont === "Terminal") ? "JetBrains Mono" : "Geist");
+    const curFont = (ap.uiFont === "Geist") ? "Geist" : ((ap.uiFont === "Inter") ? "Inter" : "JetBrains Mono");
     uiRow.innerHTML = `<div><strong>Interface Font &amp; Size</strong><div class="muted">Labels, headings, and chat prose</div></div>
       <div style="display:flex;gap:6px;align-items:center;">
         <select id="ap-ui-font" class="comp-select">
