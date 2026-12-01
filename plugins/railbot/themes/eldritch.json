@@ -1,12 +1,16 @@
 {
-  "accent": "#37f499",
-  "bg": "#212337",
-  "border": "#454759",
-  "card": "#323449",
-  "cyan": "#04d1f9",
-  "mode": "dark",
-  "muted": "#a4b1cd",
   "name": "Eldritch",
+  "mode": "dark",
+  "bg": "#212337",
   "panel": "#292b40",
-  "text": "#ebfafa"
+  "card": "#323449",
+  "border": "#454759",
+  "text": "#ebfafa",
+  "muted": "#a4b1cd",
+  "accent": "#37f499",
+  "cyan": "#04d1f9",
+  "code_bg": "#171928",
+  "syn_kw": "#a48cf2",
+  "syn_str": "#f1fc79",
+  "syn_num": "#f7c67f"
 }
