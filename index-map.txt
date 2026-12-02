@@ -26,10 +26,9 @@
 #   ├── plugins/railbot/src/main.rs      - CLI Entrypoint & Runtime Loop
 #   ├── plugins/railbot/src/ui.html      - --bg: #0c0c0e;
 #   ├── plugins/railbot/themes/claude.json - "name": "Claude",
+#   ├── plugins/railbot/themes/dark-default.json - "name": "Dark Default",
 #   ├── plugins/railbot/themes/darkbot.json - "name": "DarkBot",
-#   ├── plugins/railbot/themes/eldritch.json - "accent": "#37f499",
-#   ├── plugins/railbot/themes/noctalia.json - "name": "Noctalia",
-#   ├── plugins/railbot/themes/pure-light.json - "name": "Pure Light",
+#   ├── plugins/railbot/themes/t3dark.json - "name": "T3 Dark",
 #   ├── plugins/t3code/Cargo.toml        - name = "t3code-bridge"
 #   ├── plugins/t3code/Readme.md         - A native Rust Agent Client Protocol (ACP) stdio bridge connecting the `rs-agent`
 #   ├── plugins/t3code/launch.sh         - #!/usr/bin/env bash
@@ -85,7 +84,7 @@
 #   ├── src/spinner.rs                   - types: InlineSpinner
 #   ├── src/state.rs                     - types: CompactCmd, AppState, WorkspaceSession
 #   ├── src/stream.rs                    - types: UsageStats, StreamRenderer
-#   ├── src/tools.rs                     - fn: is_read_only_tool, get_tools_schema, get_tools_schema_with_mcp
+#   ├── src/tools.rs                     - fn: is_env_tool_blocked, is_read_only_tool, get_tools_schema
 #   ├── src/ui.rs                        - types: InputResult
 #   ├── system_instructions.md           - Global System Instructions (identical to .cursorrules or CLAUDE.md):
 #   ├── tools/eval-stack/eval-stack      - #!/usr/bin/env python3
@@ -111,8 +110,8 @@
   L085: impl Default for RailConfig {
     L086: fn default() -> Self;
   }
-  L5267: async fn main() -> Result<()>;
-  L5287: mod tests;
+  L5511: async fn main() -> Result<()>;
+  L5532: mod tests;
 ```
 
 ### `plugins/t3code/src/main.rs`
@@ -191,7 +190,8 @@
 
 ### `src/bridge.rs`
 ```rust
-  L579: pub async fn run_bridge() -> Result<()>;
+  L583: pub async fn run_bridge() -> Result<()>;
+  L1081: mod tests;
 ```
 
 ### `src/client.rs`
@@ -206,17 +206,17 @@
     L080: pub fn tool_response(tool_call_id: String, content: String) -> Self;
     L090: pub fn content_as_str(&self) -> &str;
   }
-  L095: pub struct LlmClient
-  L102: pub fn is_local_endpoint(url: &str) -> bool;
-  L425: impl LlmClient {
-    L426: pub fn set_reasoning(&self, setting: Option<ReasoningSetting>);
-    L436: pub fn last_model(&self) -> String;
-    L440: pub fn new(config: ProviderConfig) -> Self;
-    L934: pub async fn stream_chat_raw_with_reasoning<F>(&self, messages: &[ChatMessage], tools: Option<Value>, cancel_flag: Option<Arc<AtomicBool>>, reasoning_override: Option<Option<ReasoningSetting>>, mut on_chunk: F ,) -> Result<(String, Option<String>, Option<Vec<Value>>, UsageStats)>where F: FnMut(&str, bool) + Send ,;
-    L953: pub async fn stream_chat_raw<F>(&self, messages: &[ChatMessage], tools: Option<Value>, cancel_flag: Option<Arc<AtomicBool>>, on_chunk: F ,) -> Result<(String, Option<String>, Option<Vec<Value>>, UsageStats)>where F: FnMut(&str, bool) + Send ,;
-    L966: pub async fn stream_chat(&self, messages: &[ChatMessage], tools: Option<Value>, renderer: &mut StreamRenderer, spinner: &mut InlineSpinner ,) -> Result<(String, Option<String>, Option<Vec<Value>>, UsageStats)>;
+  L203: pub struct LlmClient
+  L211: pub fn is_local_endpoint(url: &str) -> bool;
+  L572: impl LlmClient {
+    L573: pub fn set_reasoning(&self, setting: Option<ReasoningSetting>);
+    L583: pub fn last_model(&self) -> String;
+    L587: pub fn new(config: ProviderConfig) -> Self;
+    L1157: pub async fn stream_chat_raw_with_reasoning<F>(&self, messages: &[ChatMessage], tools: Option<Value>, cancel_flag: Option<Arc<AtomicBool>>, reasoning_override: Option<Option<ReasoningSetting>>, mut on_chunk: F ,) -> Result<(String, Option<String>, Option<Vec<Value>>, UsageStats)>where F: FnMut(&str, bool) + Send ,;
+    L1176: pub async fn stream_chat_raw<F>(&self, messages: &[ChatMessage], tools: Option<Value>, cancel_flag: Option<Arc<AtomicBool>>, on_chunk: F ,) -> Result<(String, Option<String>, Option<Vec<Value>>, UsageStats)>where F: FnMut(&str, bool) + Send ,;
+    L1189: pub async fn stream_chat(&self, messages: &[ChatMessage], tools: Option<Value>, renderer: &mut StreamRenderer, spinner: &mut InlineSpinner ,) -> Result<(String, Option<String>, Option<Vec<Value>>, UsageStats)>;
   }
-  L1060: mod tests;
+  L1283: mod tests;
 ```
 
 ### `src/config.rs`
@@ -399,18 +399,19 @@
 
 ### `src/tools.rs`
 ```rust
-  L038: pub fn is_read_only_tool(name: &str) -> bool;
-  L043: pub fn get_tools_schema(tier: &ToolTier, delegate: bool) -> Value;
-  L074: pub async fn get_tools_schema_with_mcp(tier: &ToolTier, delegate: bool, mcp_servers: &[String], mcp_tools: &[String] ,) -> Value;
-  L260: impl Drop for SubagentDepthGuard {
-    L261: fn drop(&mut self);
+  L045: pub fn is_env_tool_blocked(fn_name: &str, args: &Value, boundary: &SecurityBoundary) -> bool;
+  L069: pub fn is_read_only_tool(name: &str) -> bool;
+  L074: pub fn get_tools_schema(tier: &ToolTier, delegate: bool) -> Value;
+  L105: pub async fn get_tools_schema_with_mcp(tier: &ToolTier, delegate: bool, mcp_servers: &[String], mcp_tools: &[String] ,) -> Value;
+  L291: impl Drop for SubagentDepthGuard {
+    L292: fn drop(&mut self);
   }
-  L266: pub fn read_task_spec(target_dir: &Path) -> Option<String>;
-  L281: pub fn is_task_complete(text: &str) -> bool;
-  L319: pub fn resilient_replace(original: &str, old_str: &str, new_str: &str) -> Result<String, String>; // 3-Stage Resilient Replacer (Exact -> Indent-Delta Whitespace -> Fuzzy)
-  L459: pub async fn execute_tool(name: &str, raw_args: &str, workspace: &Path, boundary: &SecurityBoundary ,) -> Result<String, String>;
-  L468: pub async fn execute_tool_with_auth(name: &str, raw_args: &str, workspace: &Path, boundary: &SecurityBoundary, preauthorized_cmd: bool ,) -> Result<String, String>;
-  L925: mod tests;
+  L297: pub fn read_task_spec(target_dir: &Path) -> Option<String>;
+  L312: pub fn is_task_complete(text: &str) -> bool;
+  L350: pub fn resilient_replace(original: &str, old_str: &str, new_str: &str) -> Result<String, String>; // 3-Stage Resilient Replacer (Exact -> Indent-Delta Whitespace -> Fuzzy)
+  L490: pub async fn execute_tool(name: &str, raw_args: &str, workspace: &Path, boundary: &SecurityBoundary ,) -> Result<String, String>;
+  L499: pub async fn execute_tool_with_auth(name: &str, raw_args: &str, workspace: &Path, boundary: &SecurityBoundary, preauthorized_cmd: bool ,) -> Result<String, String>;
+  L983: mod tests;
 ```
 
 ### `src/ui.rs`

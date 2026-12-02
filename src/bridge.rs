@@ -485,7 +485,7 @@ async fn run_agent_round(
                             } else {
                                 format!("$ {}", cmd_str)
                             };
-                            content_blocks.push(json!({ "type": "text", "text": text }));
+                            content_blocks.push(json!({ "type": "content", "content": { "type": "text", "text": text } }));
                         }
                     }
 
@@ -533,7 +533,11 @@ async fn run_agent_round(
                     };
 
                     if !is_permission_approved(&perm_res) {
-                        send_acp_chunk(sid, &format!("\n\n*Action `{}` was declined by user.*\n", fn_name), false);
+                        if let Some(err) = perm_res.get("error") {
+                            send_acp_chunk(sid, &format!("\n\n*(Permission RPC error for `{}`: {})*\n", fn_name, err), false);
+                        } else {
+                            send_acp_chunk(sid, &format!("\n\n*Action `{}` was declined by user.*\n", fn_name), false);
+                        }
                         history.push(ChatMessage::tool_response(
                             call_id,
                             "User declined permission for this tool action. Do not retry this action; ask the user what to do next.".to_string(),
@@ -1072,4 +1076,25 @@ pub async fn run_bridge() -> Result<()> {
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_is_permission_approved_handles_selected_reject_and_rpc_error() {
+        assert!(is_permission_approved(&json!({
+            "result": { "outcome": { "outcome": "selected", "optionId": "allow" } }
+        })));
+        assert!(!is_permission_approved(&json!({
+            "result": { "outcome": { "outcome": "selected", "optionId": "deny" } }
+        })));
+        assert!(!is_permission_approved(&json!({
+            "result": { "outcome": { "outcome": "cancelled" } }
+        })));
+        assert!(!is_permission_approved(&json!({
+            "error": { "code": -32602, "message": "Invalid params" }
+        })));
+    }
 }
