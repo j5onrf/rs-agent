@@ -65,19 +65,18 @@
 
 | **Interactive Demo** · [j5onrf.github.io/railbot](https://j5onrf.github.io/railbot) |
 | :--- |
-| [<img alt="RailBot — Local-First Desktop & Web UI" src="assets/rb-rounded1.png" />](https://j5onrf.github.io/railbot) |
+| [<img alt="RailBot — Local-First Desktop & Web UI" src="assets/railbot-demo.png" />](https://j5onrf.github.io/railbot) |
 
 | Feature | Mechanism | Behavior |
 | :--- | :--- | :--- |
 | **Frameless App** | `rail` · `rr` | Dedicated standalone desktop app window (`--app=http://127.0.0.1:24243`) |
 | **Browser Tab** | `rail web` · `rr web` | Standard browser tab via `xdg-open` |
-| **Themes & Appearance** | Settings & Controls | live `Omarchy` & `Noctalia` desktop sync, `+ Noctalia` catalog browser (Core & Community, `Dark`/`Light`), `+ VS Code` JSON import, custom JSON palettes (`Claude`, `DarkBot`), Vector / Pixel / Letter bot badges, and `JetBrains Mono` / `Geist` fonts |
-| **Sub-Agent & Security** | `/sub <goal>` · Shield | One-turn `delegate_task` injection (`0t` overhead otherwise); composer shield toggles **Zero Trust** (confirm edits, commands & `/sub`) vs **Allow All** (autonomous, `.env` still locked) |
-| **Workspaces & Actions** | **Browse** · **Actions** | Run concurrent workspaces with background status, live per-round telemetry, & Zero Trust gate indicators, collapsible read-only lookup groups, `< 860px` drawers, external folder links, and per-workspace **Actions** |
+| **Themes & Appearance** | Settings & Controls | Live `+ Noctalia` catalog browser (Core & Community, `Dark`/`Light`), built-in `Eldritch` + custom JSON palettes (`Hydro`, etc.), Bot Pack (`Plush` / `Vector` / `None` with `Scan` / `Blink` / `Pulse` hover animations), and `Geist` / `Inter` / `JetBrains Mono` fonts |
+| **Sub-Agent & Security** | `/sub <goal>` | One-turn `delegate_task` injection (`0t` overhead otherwise); |
 
 **RailBots** (`rb`)
 
-Use `/call` (or hover a project) to consult any peer bot read-only. Assign per-bot cloud providers in **Settings → Projects** and auto-collaborators in the bot badge menu.
+Use `/call` (or hover a project) to consult any peer bot read-only. Install Bot Packs via GitHub/JSON URL (e.g. [railbot-bots](https://github.com/j5onrf/railbot-bots)), assign per-bot cloud providers in **Settings → Projects**, and configure auto-collaborators in the **RailBot** menu.
 
 ---
 
@@ -268,7 +267,7 @@ source ~/.config/rs-agent/rs-hook.sh
 <details>
 <summary><b>Provider Cascade &amp; Governors (<code>~/.config/rs-agent/.env</code>)</b></summary>
 
-Priority goes to the first uncommented active key; when all cloud keys are commented out, `rs-agent` falls back to local `llama-server` on `:8080`. Model select with: /ms or ms.
+Priority goes to the first uncommented active key; when all cloud keys are commented out, `rs-agent` falls back to local `llama-server` on `:8080`. Model select with: `/ms` or `ms`.
 
 ```env
 # ── 1. Google Gemini ──────────────────────────────────────────────────────────

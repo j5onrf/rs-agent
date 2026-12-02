@@ -519,7 +519,7 @@
   .modal { width: 760px; max-width: 94vw; height: 540px; max-height: 88vh; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,.6); }
   body.theme-dark .modal, body.theme-dark .pop { border-color: color-mix(in srgb, var(--border) 90%, var(--text)); }
   .modal-head { padding: 12px 16px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; font-weight: 600; }
-  #modal-bot .modal-head, #modal-file .modal-head { border-bottom: none; }
+  #modal-bot .modal-head, #modal-file .modal-head, #modal-actions .modal-head { border-bottom: none; }
   #modal-settings .modal { flex-direction: row; }
   .set-head { padding: 4px 10px 8px; display: flex; align-items: center; gap: 8px; font-weight: 600; }
   .set-top { padding: 12px 16px 0; display: flex; justify-content: flex-end; flex-shrink: 0; }
@@ -729,7 +729,7 @@
       <span>Manage Actions</span>
       <button class="btn btn-sm" id="btn-close-actions">✕</button>
     </div>
-    <div class="modal-pane" style="gap:12px;">
+    <div class="modal-pane" style="gap:12px;padding-top:4px;">
       <div class="field">
         <label class="muted">Add Action Shortcut</label>
         <div style="display:flex;gap:6px;">
