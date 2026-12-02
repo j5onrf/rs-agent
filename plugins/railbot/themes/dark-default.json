@@ -1,0 +1,14 @@
+{
+  "name": "Dark Default",
+  "mode": "dark",
+  "bg": "#09090b",
+  "panel": "#0f0f12",
+  "card": "#16161a",
+  "border": "#232329",
+  "text": "#ececef",
+  "muted": "#8e8e98",
+  "accent": "#1a73e8",
+  "cyan": "#669df6",
+  "active_bg": "#151923",
+  "active_border": "#28344d"
+}

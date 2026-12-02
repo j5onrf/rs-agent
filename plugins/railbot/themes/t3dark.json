@@ -1,7 +1,7 @@
 {
   "name": "T3 Dark",
   "mode": "dark",
-  "bg": "#0a0a0a",
+  "bg": "#000000",
   "panel": "#000000",
   "card": "#111111",
   "border": "#1e1e1e",
@@ -12,6 +12,7 @@
   "user_bg": "#141414",
   "user_border": "rgba(255, 255, 255, 0.06)",
   "user_radius": "12px",
+  "composer_radius": "14px",
   "user_pad": "8px 14px",
   "code_bg": "#111111"
 }

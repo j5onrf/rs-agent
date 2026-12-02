@@ -44,7 +44,7 @@ struct ActionItem {
 
 #[derive(Serialize, Deserialize)]
 struct RailConfig {
-    #[serde(default = "default_true")]
+    #[serde(default)]
     show_right_panel: bool,
     #[serde(default = "default_true")]
     bot_mode: bool,
@@ -85,7 +85,7 @@ struct RailConfig {
 impl Default for RailConfig {
     fn default() -> Self {
         Self {
-            show_right_panel: true,
+            show_right_panel: false,
             bot_mode: true,
             last_project: None,
             hidden_projects: Vec::new(),
@@ -5672,10 +5672,10 @@ mod tests {
         assert_eq!(with_rs, vec![".rs/config.json", "__pycache__/a.pyc", "a.py", "src/b.rs"]);
 
         let rcfg_path = tmp.join("rail_cfg.json");
-        assert!(RailConfig::load(&rcfg_path).show_right_panel);
-        RailConfig { show_right_panel: false, last_project: Some("ling-tiny".into()), ..Default::default() }.save(&rcfg_path).unwrap();
+        assert!(!RailConfig::load(&rcfg_path).show_right_panel);
+        RailConfig { show_right_panel: true, last_project: Some("ling-tiny".into()), ..Default::default() }.save(&rcfg_path).unwrap();
         let loaded_rcfg = RailConfig::load(&rcfg_path);
-        assert!(!loaded_rcfg.show_right_panel);
+        assert!(loaded_rcfg.show_right_panel);
         assert_eq!(loaded_rcfg.last_project.as_deref(), Some("ling-tiny"));
         assert_eq!(url_decode("src%2Fb%20c.rs"), "src/b c.rs");
 

@@ -33,7 +33,7 @@
     --add-bg: rgba(34, 197, 94, 0.14);
     --add-text: #86efac;
     --mono: "JetBrainsMono Nerd Font", "JetBrainsMono NF", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    --sans: "JetBrainsMono Nerd Font", "JetBrainsMono NF", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --sans: "Geist", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     --warn-bg: rgba(245, 158, 11, 0.08);
     --warn-border: rgba(245, 158, 11, 0.45);
     --warn-text: #fcd34d;
@@ -55,7 +55,10 @@
   .app { display: flex; flex-direction: column; height: 100vh; }
 
   /* Topbar */
-  .topbar { height: 40px; min-height: 40px; background: var(--topbar-bg, var(--panel)); display: flex; align-items: center; justify-content: space-between; padding: 0 12px; gap: 10px; }
+  .topbar, .sb-top, .rs-bar { height: 40px; min-height: 40px; background: var(--panel); display: flex; align-items: center; justify-content: space-between; padding: 0 12px; gap: 6px; flex-shrink: 0; }
+  .topbar { background: var(--topbar-bg, var(--bg)); }
+  .sb-top { justify-content: flex-start; padding-right: 10px; }
+  .rs-bar { justify-content: flex-end; }
   .tb-left, .tb-right { display: flex; align-items: center; gap: 6px; min-width: 0; }
   .brand { font-weight: 600; letter-spacing: .2px; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; color: var(--text); white-space: nowrap; background: var(--card); border: 1px solid var(--border); border-radius: 999px; cursor: default; }
   .brand.clickable { cursor: pointer; }
@@ -63,7 +66,14 @@
   .tele { font-family: var(--mono); font-size: 12px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: 6px; user-select: none; }
   .tele strong { color: var(--text); font-weight: 500; }
   #tb-git-txt { display: inline-flex; align-items: center; gap: 1.5ch; }
-  #tb-profile, #tb-git, #tb-bg-pill, #tb-ch, #tb-spd, #tb-ctx { background: var(--card); border: 1px solid var(--border); border-radius: 999px; padding: 2px 9px; gap: 1.5ch; }
+  #tb-proj, #tb-proj-mini, #tb-profile, #tb-git, #tb-bg-pill, #tb-ch, #tb-spd, #tb-ctx { background: var(--card); border: 1px solid var(--border); border-radius: 999px; padding: 2px 9px; gap: 1.5ch; }
+  #tb-proj, #tb-proj-mini { min-width: 0; overflow: hidden; }
+  #tb-proj strong, #tb-proj-mini strong { overflow: hidden; text-overflow: ellipsis; }
+  #tb-proj-mini { cursor: pointer; display: none; }
+  #tb-proj-mini:hover { background: var(--hover); }
+  #btn-open-proj, #btn-open-task { display: none; }
+  .main:has(#sidebar-left.hidden) #btn-open-proj, .main:has(#sidebar-left.hidden) #tb-proj-mini { display: inline-flex; }
+  .main:has(#sidebar-right.hidden) #btn-open-task { display: inline-flex; }
   #tb-bg-pill { cursor: pointer; transition: background .12s, border-color .12s; }
   #tb-bg-pill:hover { background: var(--hover); border-color: color-mix(in srgb, var(--cyan) 45%, var(--border)); }
   .bg-dot, .proj-status { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; display: inline-block; }
@@ -88,10 +98,10 @@
   .btn-danger { background: var(--del-bg); color: var(--err-text); border-color: rgba(239,68,68,.4); }
   .btn-sm { padding: 2px 8px; font-size: 11px; }
   .btn-icon { padding: 4px 6px; }
-  .topbar .btn-icon { background: var(--card); border: 1px solid var(--border); border-radius: 999px; color: var(--muted); width: 26px; height: 26px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
-  .topbar .btn-icon:hover { background: var(--hover); color: var(--text); border-color: color-mix(in srgb, var(--accent) 30%, var(--border)); }
-  .btn-send-circle { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--border); background: var(--card); color: var(--muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; transition: background .12s, border-color .12s, color .12s, filter .12s; }
-  .btn-send-circle:hover { background: var(--hover); color: var(--text); }
+  :is(.topbar, .sb-top, .rs-bar) .btn-icon { background: var(--card); border: 1px solid var(--border); border-radius: 999px; color: var(--muted); width: 26px; height: 26px; padding: 0; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  :is(.topbar, .sb-top, .rs-bar) .btn-icon:hover { background: var(--hover); color: var(--text); border-color: color-mix(in srgb, var(--accent) 30%, var(--border)); }
+  .btn-send-circle { width: 30px; height: 30px; border-radius: 50%; border: 1.5px solid color-mix(in srgb, var(--text) 26%, var(--border)); background: color-mix(in srgb, var(--bg) 35%, var(--card)); color: color-mix(in srgb, var(--text) 78%, var(--muted)); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; flex-shrink: 0; transition: background .12s, border-color .12s, color .12s, filter .12s; }
+  .btn-send-circle:hover { border-color: color-mix(in srgb, var(--text) 45%, var(--border)); background: var(--hover); color: var(--text); }
   .btn-send-circle.ready { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
   .btn-send-circle.ready:hover { filter: brightness(1.08); }
   .btn-send-circle.stop { background: var(--del-bg); border-color: rgba(239,68,68,.45); color: var(--err-text); }
@@ -103,11 +113,11 @@
 
   /* Main 3-pane body */
   .main { flex: 1; display: flex; min-height: 0; position: relative; }
-  .sidebar-left { width: 230px; min-width: 200px; background: var(--panel); display: flex; flex-direction: column; min-height: 0; }
-  .sidebar-right { width: 230px; min-width: 200px; background: var(--panel); display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+  .sidebar-left { width: 230px; min-width: 200px; background: var(--panel); border-right: 1px solid var(--border); display: flex; flex-direction: column; min-height: 0; }
+  .sidebar-right { width: 230px; min-width: 200px; background: var(--panel); border-left: 1px solid var(--border); display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
   .sidebar-left.hidden, .sidebar-right.hidden { display: none; }
-  .sec-head { padding: 10px 12px 6px; font-size: 12px; font-weight: 600; color: var(--muted); display: flex; justify-content: space-between; align-items: center; }
-  .rs-head { padding: 8px 10px 6px; font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--dim); display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .sec-head { padding: 4px 12px 6px; font-size: 12px; font-weight: 600; color: var(--muted); display: flex; justify-content: space-between; align-items: center; }
+  .rs-head { padding: 4px 10px 6px; font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--dim); display: flex; justify-content: space-between; align-items: center; gap: 6px; }
   .rs-head .btn-icon { background: transparent; border-color: transparent; color: var(--muted); padding: 3px 5px; }
   .rs-head .btn-icon:hover { background: var(--hover); color: var(--text); }
   .rs-head .btn-icon.btn-danger { background: var(--del-bg); border-color: rgba(239,68,68,.4); color: var(--err-text); padding: 2px 7px; }
@@ -225,12 +235,10 @@
   .collab-chip.on { background: var(--accent-bg); border-color: var(--accent); color: var(--accent); font-weight: 500; }
 
   /* Center Chat */
-  .center { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .center { position: relative; flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  body.stream-fade .center::before { content: ""; position: absolute; top: 40px; left: 0; right: 10px; height: 22px; background: linear-gradient(to bottom, var(--bg) 0%, color-mix(in srgb, var(--bg) 65%, transparent) 45%, transparent 100%); pointer-events: none; z-index: 5; }
+  body.stream-fade .composer-wrap::before { content: ""; position: absolute; left: 0; right: 10px; bottom: 100%; height: 22px; background: linear-gradient(to top, var(--bg) 0%, color-mix(in srgb, var(--bg) 65%, transparent) 45%, transparent 100%); pointer-events: none; z-index: 5; }
   .stream { flex: 1; overflow-y: auto; padding: 18px 24px; display: flex; flex-direction: column; gap: 14px; scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--muted) 35%, transparent) transparent; }
-  body.pane-borders .topbar { border-bottom: 1px solid var(--border); }
-  body.pane-borders .sidebar-left { border-right: 1px solid var(--border); }
-  body.pane-borders .sidebar-right { border-left: 1px solid var(--border); }
-  body:not(.pane-borders) .stream { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%); }
   .proj-list, .file-list, .modal-pane { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--muted) 35%, transparent) transparent; }
   .stream::-webkit-scrollbar, .proj-list::-webkit-scrollbar, .file-list::-webkit-scrollbar, .modal-pane::-webkit-scrollbar, .dir-list::-webkit-scrollbar { width: 6px; }
   .stream::-webkit-scrollbar-track, .proj-list::-webkit-scrollbar-track, .file-list::-webkit-scrollbar-track, .modal-pane::-webkit-scrollbar-track, .dir-list::-webkit-scrollbar-track { background: transparent; }
@@ -445,9 +453,9 @@
   .gate-actions { display: flex; gap: 8px; }
 
   /* Composer */
-  .composer-wrap { padding: 10px 24px 16px; background: var(--bg); }
-  .composer { position: relative; max-width: 820px; margin: 0 auto; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px 9px; display: flex; flex-direction: column; gap: 8px; transition: border-color .15s; }
-  .composer:focus-within { border-color: color-mix(in srgb, var(--accent) 50%, var(--border)); }
+  .composer-wrap { position: relative; padding: 10px 24px 16px; background: var(--bg); }
+  .composer { position: relative; max-width: 820px; margin: 0 auto; background: var(--card); border: 1px solid color-mix(in srgb, var(--border) 82%, transparent); border-radius: var(--comp-radius, 12px); padding: 11px 13px 10px; display: flex; flex-direction: column; gap: 6px; transition: border-color .15s, box-shadow .15s; }
+  .composer:focus-within { border-color: color-mix(in srgb, var(--accent) 52%, var(--border)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 11%, transparent); }
   .img-strip { display: none; gap: 6px; flex-wrap: wrap; }
   .img-strip.open { display: flex; }
   .img-thumb { position: relative; width: 44px; height: 44px; border-radius: 6px; border: 1px solid var(--border); overflow: hidden; background: var(--bg); }
@@ -459,18 +467,22 @@
   .file-chip button:hover { color: var(--err-text); }
   .msg-imgs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
   .msg-img { max-width: 180px; max-height: 140px; border-radius: 6px; border: 1px solid var(--border); object-fit: cover; display: block; }
-  .composer textarea { width: 100%; background: transparent; border: none; outline: none; resize: none; min-height: 36px; max-height: 180px; line-height: 1.45; color: var(--text); }
-  .comp-bar { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; }
-  .comp-left { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; flex: 1; min-width: 0; min-height: 30px; }
-  .comp-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+  .composer textarea { width: 100%; background: transparent; border: none; outline: none; resize: none; min-height: 30px; max-height: 180px; line-height: 1.45; color: var(--text); }
+  .comp-bar { display: flex; align-items: center; justify-content: flex-end; gap: 4px; min-height: 30px; }
+  .comp-drawer { display: none; align-items: center; justify-content: flex-end; gap: 2px; flex-wrap: wrap; flex: 1; min-width: 0; }
+  .composer.controls-open .comp-drawer { display: inline-flex; animation: compReveal .14s ease; }
+  @keyframes compReveal { from { opacity: 0; transform: translateX(4px); } to { opacity: 1; transform: translateX(0); } }
+  .comp-right { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
   #skills-bar { display: contents; }
-  #btn-model-pill { max-width: min(340px, 100%); gap: 0.75ch; overflow: hidden; }
-  .mp-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-weight: 500; }
-  .micro-pill { height: 26px; background: var(--panel); border: 1px solid var(--border); border-radius: 999px; padding: 0 10px; font: inherit; font-size: 12px; color: var(--text); cursor: pointer; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; user-select: none; transition: background .12s, border-color .12s, color .12s; }
-  .micro-pill:hover, .micro-pill.open { background: var(--hover); }
-  .micro-pill.muted { color: var(--muted); }
-  .micro-pill.muted:hover, .micro-pill.muted.open { color: var(--text); }
+  #btn-model-pill { max-width: min(300px, 100%); gap: 0.75ch; overflow: hidden; }
+  .mp-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: color-mix(in srgb, var(--text) 86%, var(--muted)); font-weight: 500; }
+  .micro-pill, .comp-ghost { height: 28px; background: transparent; border: 1px solid transparent; border-radius: 8px; padding: 0 8px; font: inherit; font-size: 12px; color: var(--muted); cursor: pointer; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; user-select: none; transition: background .12s, border-color .12s, color .12s; }
+  .micro-pill:hover, .micro-pill.open, .comp-ghost:hover, .comp-ghost.open { background: var(--hover); color: var(--text); }
   .micro-pill.warn { color: var(--warn-text); border-color: var(--warn-border); background: var(--warn-bg); }
+  .comp-ghost.icon { width: 28px; padding: 0; justify-content: center; position: relative; }
+  .dot-warn { position: absolute; top: 5px; right: 5px; width: 5px; height: 5px; border-radius: 50%; background: var(--warn-text); display: none; }
+  .composer:not(.controls-open) .comp-bar:has(#btn-sec-pill.warn) #btn-more .dot-warn { display: block; }
+  .comp-drawer .pop { left: auto; right: 0; }
   .pop-wrap { position: relative; display: inline-flex; }
   .pop { position: absolute; bottom: calc(100% + 6px); left: 0; min-width: 168px; max-height: min(320px, 55vh); overflow-y: auto; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 4px; display: none; flex-direction: column; gap: 1px; box-shadow: 0 12px 28px rgba(0,0,0,.32); z-index: 30; }
   .pop.open { display: flex; }
@@ -508,8 +520,9 @@
   .modal-backdrop.open { display: flex; }
   .modal { width: 760px; max-width: 94vw; height: 540px; max-height: 88vh; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,.6); }
   .modal-head { padding: 12px 16px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; font-weight: 600; }
+  #modal-settings .modal-head, #modal-bot .modal-head { border-bottom: none; }
   .modal-body { flex: 1; display: flex; min-height: 0; }
-  .modal-nav { width: 190px; border-right: 1px solid var(--border); padding: 10px 8px; display: flex; flex-direction: column; gap: 2px; background: var(--nav-bg); }
+  .modal-nav { width: 190px; padding: 10px 8px; display: flex; flex-direction: column; gap: 2px; background: var(--nav-bg); }
   .nav-group { font-size: 10px; color: var(--muted); opacity: 0.58; padding: 6px 10px 4px; font-weight: 600; letter-spacing: .08em; user-select: none; }
   .nav-btn + .nav-group { margin-top: 8px; padding-top: 12px; border-top: 1px solid color-mix(in srgb, var(--border) 65%, transparent); }
   .nav-btn { text-align: left; background: transparent; border: 1px solid transparent; padding: 7px 10px; border-radius: 6px; cursor: pointer; color: color-mix(in srgb, var(--text) 78%, var(--muted)); }
@@ -564,27 +577,13 @@
 </head>
 <body>
 <div class="app">
-  <header class="topbar">
-    <div class="tb-left">
-      <button class="btn btn-sm btn-icon" id="btn-toggle-proj" aria-label="Toggle sidebar"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="11" rx="2"/><line x1="6" y1="2.5" x2="6" y2="13.5"/></svg></button>
-      <button type="button" class="brand" id="btn-brand-settings"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path id="brand-path" d="M 7.2 3.5 L 12.7 8 L 7.2 12.5 L 3.7 12.5" stroke="currentColor"/></svg></button>
-      <span class="tele" id="tb-profile">—</span>
-      <span class="tele" id="tb-git" style="display:none;"><span class="git-dot" id="tb-git-dot"></span><span id="tb-git-txt"></span></span>
-      <button type="button" class="tele" id="tb-bg-pill" style="display:none;" title="Switch to active background project"></button>
-    </div>
-    <div class="tb-right">
-      <span class="tele" id="tb-ch" style="display:none;"></span>
-      <span class="tele" id="tb-spd" style="display:none;"></span>
-      <span class="tele" id="tb-ctx">
-        <span id="tb-usage">0.0%</span>
-        <span class="ctx-tip" id="tb-ctx-tip"></span>
-      </span>
-      <button class="btn btn-sm btn-icon" id="btn-toggle-task" aria-label="Toggle workspace panel"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="11" rx="2"/><line x1="10" y1="2.5" x2="10" y2="13.5"/></svg></button>
-    </div>
-  </header>
-
   <div class="main">
     <aside class="sidebar-left" id="sidebar-left">
+      <div class="sb-top">
+        <button class="btn btn-sm btn-icon" id="btn-toggle-proj" aria-label="Toggle sidebar"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="11" rx="2"/><line x1="6" y1="2.5" x2="6" y2="13.5"/></svg></button>
+        <button type="button" class="brand" id="btn-brand-settings"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path id="brand-path" d="M 7.2 3.5 L 12.7 8 L 7.2 12.5 L 3.7 12.5" stroke="currentColor"/></svg></button>
+        <span class="tele" id="tb-proj">—</span>
+      </div>
       <div class="sec-head">
         <div class="rs-tabs">
           <button class="rs-tab active" id="btn-projects-nav">Projects</button>
@@ -599,6 +598,24 @@
     </aside>
 
     <section class="center">
+      <header class="topbar">
+        <div class="tb-left">
+          <button class="btn btn-sm btn-icon" id="btn-open-proj" aria-label="Show sidebar"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="11" rx="2"/><line x1="6" y1="2.5" x2="6" y2="13.5"/></svg></button>
+          <button type="button" class="tele" id="tb-proj-mini">—</button>
+          <span class="tele" id="tb-profile" style="display:none;"></span>
+          <span class="tele" id="tb-git" style="display:none;"><span class="git-dot" id="tb-git-dot"></span><span id="tb-git-txt"></span></span>
+          <button type="button" class="tele" id="tb-bg-pill" style="display:none;" title="Switch to active background project"></button>
+        </div>
+        <div class="tb-right">
+          <span class="tele" id="tb-ch" style="display:none;"></span>
+          <span class="tele" id="tb-spd" style="display:none;"></span>
+          <span class="tele" id="tb-ctx">
+            <span id="tb-usage">0.0%</span>
+            <span class="ctx-tip" id="tb-ctx-tip"></span>
+          </span>
+          <button class="btn btn-sm btn-icon" id="btn-open-task" aria-label="Show workspace panel"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="11" rx="2"/><line x1="10" y1="2.5" x2="10" y2="13.5"/></svg></button>
+        </div>
+      </header>
       <div class="stream" id="stream">
         <div class="empty-state" id="empty-state">
           <div style="font-size:16px;color:var(--text);font-weight:600;margin-bottom:6px;">Ready</div>
@@ -614,20 +631,21 @@
           <div class="img-strip" id="img-strip"></div>
           <textarea id="msg-input" rows="1"></textarea>
           <div class="comp-bar">
-            <div class="comp-left">
+            <div class="comp-drawer" id="comp-drawer">
+              <div id="skills-bar"></div>
               <button type="button" class="micro-pill" id="btn-model-pill">—</button>
               <div class="pop-wrap">
-                <button type="button" class="micro-pill muted" id="btn-reasoning-pill" aria-haspopup="menu" aria-expanded="false"><span id="reasoning-val">Default</span><svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4.5 6.5L8 10l3.5-3.5"/></svg></button>
+                <button type="button" class="micro-pill" id="btn-reasoning-pill" aria-haspopup="menu" aria-expanded="false"><span id="reasoning-val">Default</span><svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4.5 6.5L8 10l3.5-3.5"/></svg></button>
                 <div class="pop" id="pop-reasoning" role="menu"></div>
               </div>
               <div class="pop-wrap" id="sec-pop-wrap">
-                <button type="button" class="micro-pill muted" id="btn-sec-pill" aria-haspopup="menu" aria-expanded="false" title="Security: Zero Trust" style="padding:0 8px;gap:3px;"><span id="sec-val" style="display:inline-flex;align-items:center;"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.8l5 2v4.1c0 3.1-2.1 5.2-5 6.1-2.9-.9-5-3-5-6.1V3.8l5-2z"/><path d="M6 8.2l1.4 1.4 2.8-2.8"/></svg></span><svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4.5 6.5L8 10l3.5-3.5"/></svg></button>
+                <button type="button" class="micro-pill" id="btn-sec-pill" aria-haspopup="menu" aria-expanded="false" title="Security: Zero Trust" style="padding:0 8px;gap:3px;"><span id="sec-val" style="display:inline-flex;align-items:center;"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.8l5 2v4.1c0 3.1-2.1 5.2-5 6.1-2.9-.9-5-3-5-6.1V3.8l5-2z"/><path d="M6 8.2l1.4 1.4 2.8-2.8"/></svg></span><svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4.5 6.5L8 10l3.5-3.5"/></svg></button>
                 <div class="pop sec-pop" id="pop-sec" role="menu"></div>
               </div>
-              <div id="skills-bar"></div>
+              <button type="button" class="comp-ghost icon" id="btn-attach" aria-label="Attach file or image"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></button>
             </div>
             <div class="comp-right">
-              <button type="button" class="btn-send-circle" id="btn-attach" aria-label="Attach file or image" title="Attach file or image"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></button>
+              <button type="button" class="comp-ghost icon" id="btn-more" aria-label="Toggle composer controls" aria-expanded="false">⋯<span class="dot-warn"></span></button>
               <button type="button" class="btn-send-circle" id="btn-send" aria-label="Send message"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 12.5V3.5"/><path d="M4 7.5L8 3.5l4 4"/></svg></button>
               <button type="button" class="btn-send-circle stop" id="btn-stop" aria-label="Stop generation" style="display:none;"><svg width="11" height="11" viewBox="0 0 12 12" fill="currentColor"><rect x="1.5" y="1.5" width="9" height="9" rx="2"/></svg></button>
             </div>
@@ -636,13 +654,16 @@
       </div>
     </section>
 
-    <aside class="sidebar-right" id="sidebar-right">
+    <aside class="sidebar-right hidden" id="sidebar-right">
+      <div class="rs-bar">
+        <button class="btn btn-sm btn-icon" id="btn-toggle-task" aria-label="Toggle workspace panel"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="11" rx="2"/><line x1="10" y1="2.5" x2="10" y2="13.5"/></svg></button>
+      </div>
       <div class="rs-top">
         <div class="rs-head">
           <span id="files-count" style="white-space:nowrap;flex-shrink:0;text-transform:none;letter-spacing:0;font-size:12px;color:var(--muted);">0 files</span>
           <div style="display:flex;gap:3px;align-items:center;">
-            <button class="btn btn-sm btn-icon" id="btn-reset" title="Reset session" aria-label="Reset session" style="display:none;"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9L2.5 5.7"/><path d="M2.5 2.5v3.2h3.2"/></svg></button>
-            <button class="btn btn-sm btn-icon" id="btn-export-md" title="Export .md" aria-label="Export .md"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v7.5"/><path d="M5 7l3 3 3-3"/><path d="M3 12.5h10"/></svg></button>
+            <button class="btn btn-sm btn-icon" id="btn-reset" aria-label="Reset session" style="display:none;"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9L2.5 5.7"/><path d="M2.5 2.5v3.2h3.2"/></svg></button>
+            <button class="btn btn-sm btn-icon" id="btn-export-md" aria-label="Export .md"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v7.5"/><path d="M5 7l3 3 3-3"/><path d="M3 12.5h10"/></svg></button>
           </div>
         </div>
         <div class="file-list" id="file-list"></div>
@@ -655,7 +676,7 @@
           </div>
           <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
             <button class="btn btn-sm btn-primary" id="btn-run-task" style="display:none;">Run</button>
-            <button class="btn btn-sm btn-icon" id="btn-add-action" title="Manage Actions" aria-label="Manage Actions"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="8" y1="3" x2="8" y2="13"/><line x1="3" y1="8" x2="13" y2="8"/></svg></button>
+            <button class="btn btn-sm btn-icon" id="btn-add-action" aria-label="Manage Actions"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="8" y1="3" x2="8" y2="13"/><line x1="3" y1="8" x2="13" y2="8"/></svg></button>
             <button class="btn btn-sm" id="btn-save-mem" style="display:none;">Save</button>
           </div>
         </div>
@@ -789,19 +810,19 @@
         </div>
       </div>
       <div class="bot-grid" id="mb-grid"></div>
-      <div style="display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--border);padding-top:10px;">
+      <div style="display:flex;flex-direction:column;gap:6px;padding-top:6px;">
         <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;">
           <span style="font-weight:600;font-size:12px;">Bot Pack</span>
           <span class="muted" id="mb-pack-name">None installed</span>
         </div>
         <div style="display:flex;gap:6px;">
-          <input id="mb-pack-url" placeholder="Repo URL, pack .json, or single-bot .json" style="flex:1;min-width:0;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:5px 8px;font-size:12px;color:var(--text);" />
+          <input id="mb-pack-url" value="https://github.com/j5onrf/railbot-bots" placeholder="Repo URL, pack .json, or single-bot .json" style="flex:1;min-width:0;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:5px 8px;font-size:12px;color:var(--text);" />
           <button type="button" class="btn btn-sm btn-primary" id="btn-pack-install">Add URL</button>
           <button type="button" class="btn btn-sm btn-danger" id="btn-pack-remove" style="display:none;">Clear</button>
         </div>
         <div class="tool-err" id="mb-pack-err"></div>
       </div>
-      <div id="mb-collab-sec" style="display:none;flex-direction:column;gap:6px;border-top:1px solid var(--border);padding-top:10px;">
+      <div id="mb-collab-sec" style="display:none;flex-direction:column;gap:6px;padding-top:6px;">
         <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;">
           <span style="font-weight:600;font-size:12px;">Can auto-call</span>
           <span class="muted">Sibling bots for call_bot &amp; Actions</span>
@@ -874,63 +895,31 @@ let ACTIVE_TAB = "providers";
 const LIVE_STREAMS = new Map();
 const FINISHED_NOTIFY = new Set();
 const BG_ERRORS = new Map();
-const VSCODE_THEMES_KEY = "railbot_vscode_themes";
 const QUEUED_PROMPTS = new Map();
 let recallIdx = -1, recallDraft = "", recallProj = "";
 const isProjectStreaming = (name) => LIVE_STREAMS.has(name);
 let skillFilter = "";
-function loadVscodeThemes() {
-  try {
-    const arr = JSON.parse(localStorage.getItem(VSCODE_THEMES_KEY) || "[]");
-    return Array.isArray(arr) ? arr.filter((t) => t && t.id && t.bg && t.accent) : [];
-  } catch { return []; }
-}
-function saveVscodeThemes(list) {
-  localStorage.setItem(VSCODE_THEMES_KEY, JSON.stringify(list));
-}
-function stripJsonc(raw) {
-  return raw
-    .replace(/("(?:\\.|[^"\\])*")|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, (_, s) => s || "")
-    .replace(/("(?:\\.|[^"\\])*")|,\s*([}\]])/g, (_, s, b) => s || b);
-}
-function parseVscodeTheme(rawText, fileName) {
-  const v = JSON.parse(stripJsonc(rawText));
-  const c = v?.colors || {};
-  const hex6 = (val) => (typeof val === "string" && /^#[0-9a-f]{8}$/i.test(val.trim())) ? val.trim().slice(0, 7) : (typeof val === "string" ? val.trim() : "");
-  const bg = hex6(c["editor.background"]);
-  if (!/^#[0-9a-f]{6}$/i.test(bg)) throw new Error("Missing colors['editor.background'] hex in VS Code theme.");
-  const panel = hex6(c["sideBar.background"]) || bg;
-  const card = hex6(c["activityBar.background"] || c["editorWidget.background"]) || panel;
-  const border = (c["editorGroup.border"] || c["sideBar.border"] || c["panel.border"] || "#3c3c3c").trim();
-  const text = hex6(c["editor.foreground"] || c["foreground"]) || (hexLum(bg) > 140 ? "#1f2328" : "#d4d4d4");
-  const muted = hex6(c["descriptionForeground"] || c["sideBar.foreground"]) || "#858585";
-  const accent = hex6(c["focusBorder"] || c["activityBarBadge.background"] || c["button.background"]) || "#007acc";
-  const cyan = hex6(c["terminal.ansiCyan"] || c["textLink.foreground"]) || accent;
-  const mode = (v.type === "light" || v.uiTheme === "vs") ? "light" : ((v.type === "dark" || v.uiTheme === "vs-dark") ? "dark" : (hexLum(bg) > 140 ? "light" : "dark"));
-  const name = String(v.name || String(fileName || "VS Code Theme").replace(/\.jsonc?$/i, "")).trim().slice(0, 48) || "VS Code Theme";
-  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "vscode-theme";
-  return { id: `vscode:${slug}`, name, source: "vscode", mode, bg, panel, card, border, text, muted, accent, cyan };
-}
 let noctaliaBrowse = false, noctaliaSource = "core", noctaliaMode = "dark", noctaliaFilter = "", noctaliaCore = null, noctaliaCommunity = null, noctaliaWarn = "", noctaliaBusy = "";
 
 const BUILTIN_THEMES = [
-  { id:"dark-default", name:"Dark Default", mode:"dark", bg:"#09090b", panel:"#0f0f12", card:"#16161a", border:"#232329", text:"#ececef", muted:"#8e8e98", accent:"#1a73e8", cyan:"#669df6", active_bg:"#151923", active_border:"#28344d" }
+  { id:"eldritch", name:"Eldritch", tag:"default", mode:"dark", bg:"#212337", panel:"#292b40", card:"#323449", border:"#454759", text:"#ebfafa", muted:"#a4b1cd", accent:"#37f499", cyan:"#04d1f9" },
+  { id:"hydro", name:"Hydro", tag:"core", mode:"dark", bg:"#191919", panel:"#191919", card:"#252525", border:"#262626", text:"#d4d4d4", muted:"#8c8c8c", accent:"#87a9ff", cyan:"#87a9ff", user_bg:"#282a2c", user_border:"rgba(255, 255, 255, 0.06)", user_radius:"18px", user_pad:"8px 16px", composer_radius:"20px", code_bg:"#161719" }
 ];
 
 const DEFAULT_APPEARANCE = {
-  theme: "dark-default",
-  uiFont: "JetBrains Mono",
+  theme: "eldritch",
+  uiFont: "Geist",
   uiSize: 13,
   codeFont: "JetBrains Mono",
   codeSize: 12,
   logoStyle: "d",
-  microBots: "vector",
-  botAnim: "blink",
+  microBots: "plush",
+  botAnim: "large",
   showDesc: true,
   showThink: false,
   showAttach: false,
   autoHideScroll: false,
-  paneBorders: true
+  streamFade: true
 };
 
 function hexLum(hex) {
@@ -943,7 +932,9 @@ function hexLum(hex) {
 function getAppearance() {
   try {
     const c = { ...DEFAULT_APPEARANCE, ...JSON.parse((localStorage.getItem("railbot_appearance") ?? localStorage.getItem("rs_rail_appearance")) || "{}") };
-    if (c.theme === "pitch-dark") c.theme = "dark-default";
+    if (c.theme === "custom:eldritch") c.theme = "eldritch";
+    if (c.theme === "custom:hydro") c.theme = "hydro";
+    if (c.theme === "pitch-dark" || c.theme === "dark-default") c.theme = "custom:dark-default";
     if (c.theme === "pure-light") c.theme = "custom:pure-light";
     return c;
   }
@@ -953,7 +944,7 @@ function getAppearance() {
 function allThemes() {
   const seen = new Set();
   const out = [];
-  for (const t of [...BUILTIN_THEMES, ...(STATE?.themes || []), ...loadVscodeThemes()]) {
+  for (const t of [...BUILTIN_THEMES, ...(STATE?.themes || [])]) {
     if (t && t.id && !seen.has(t.id)) { seen.add(t.id); out.push(t); }
   }
   return out;
@@ -987,7 +978,7 @@ function renderBrandLogo(cfg) {
   btn.classList.toggle("clickable", Boolean(ap));
   btn.tabIndex = ap ? 0 : -1;
   if (ap) {
-    btn.title = "Bot Pack & Setup";
+    btn.removeAttribute("title");
     btn.setAttribute("aria-label", "Bot Pack & Setup");
   } else {
     btn.removeAttribute("title");
@@ -1039,11 +1030,12 @@ function applyAppearance(next) {
     "--code-head": t.panel,
     "--accent": t.accent, "--accent-fg": accentFg,
     "--accent-bg": `color-mix(in srgb, ${t.accent} 14%, transparent)`,
-    "--topbar-bg": t.topbar_bg || t.panel,
+    "--topbar-bg": t.topbar_bg || t.bg,
     "--user-bg": t.user_bg || `color-mix(in srgb, ${t.accent} ${isLight ? "20%" : "22%"}, ${t.panel})`,
     "--user-border": t.user_border || `color-mix(in srgb, ${t.accent} ${isLight ? "34%" : "42%"}, ${t.border})`,
     "--user-text": t.text,
     "--user-radius": t.user_radius || "8px",
+    "--comp-radius": t.composer_radius || "12px",
     "--user-pad": t.user_pad || "8px 12px",
     "--active-bg": t.active_bg || `color-mix(in srgb, ${t.accent} 16%, ${t.panel})`,
     "--active-border": t.active_border || `color-mix(in srgb, ${t.accent} 48%, ${t.border})`,
@@ -1082,7 +1074,7 @@ function applyAppearance(next) {
   root.setProperty("--code-size", `${cfg.codeSize}px`);
   document.body.classList.toggle("theme-dark", !isLight);
   document.body.classList.toggle("sb-auto", cfg.autoHideScroll === true);
-  document.body.classList.toggle("pane-borders", cfg.paneBorders !== false);
+  document.body.classList.toggle("stream-fade", cfg.streamFade !== false);
   const att = $("btn-attach");
   if (att) att.style.display = cfg.showAttach === true ? "inline-flex" : "none";
   renderBrandLogo(cfg);
@@ -1391,11 +1383,15 @@ function renderTopbarProfile(ap) {
   const cols = (ap.is_agent && isBotMode() && Array.isArray(ap.collaborators)) ? ap.collaborators : [];
   const peerProv = isBotMode() ? (STATE?.projects?.find((p) => p.name === ap.name)?.peer_provider || "") : "";
   if (cols.length || peerProv) hudParts.push("rb");
-  $("tb-profile").innerHTML = `<strong>${esc(dispName)}</strong>${hudParts.map(t => `<span>${esc(t)}</span>`).join("")}`;
-  const projTip = dispName !== ap.name ? `${dispName} (${ap.name})` : ap.name;
-  const colTip = cols.length ? `\nAuto-call: ${cols.join(", ")}` : "";
-  const provTip = peerProv ? `\nPeer provider: ${peerProv}` : "";
-  $("tb-profile").title = `Project: ${projTip}\nProfile: ${ap.profile_name || "missing"}${colTip}${provTip}`;
+  const projHtml = `<strong>${esc(dispName)}</strong>`;
+  $("tb-proj").innerHTML = projHtml;
+  $("tb-proj-mini").innerHTML = projHtml;
+  const tp = $("tb-profile");
+  tp.innerHTML = hudParts.map(t => `<span>${esc(t)}</span>`).join("");
+  tp.style.display = hudParts.length ? "inline-flex" : "none";
+  $("tb-proj").removeAttribute("title");
+  $("tb-proj-mini").removeAttribute("title");
+  tp.removeAttribute("title");
 }
 
 function shortDesc(str) {
@@ -1466,7 +1462,7 @@ function renderAll() {
   $("btn-reset").style.display = (ap.history && ap.history.length) ? "inline-flex" : "none";
 
   if (window.innerWidth > 860) {
-    $("sidebar-right").classList.toggle("hidden", STATE.ui_prefs?.show_right_panel === false);
+    $("sidebar-right").classList.toggle("hidden", STATE.ui_prefs?.show_right_panel !== true);
   }
   renderTelemetryStats(ap.last_stats, STATE.provider.max_tokens || 8192);
 
@@ -1643,8 +1639,7 @@ function renderAll() {
       b.setAttribute("role", "menuitem");
       b.className = "seg-btn" + (m.id === curMode ? " on" : "") + (m.warn ? " global" : "");
       b.innerHTML = m.svg;
-      b.title = m.label;
-      b.onmouseenter = b.onfocus = () => setCap(m);
+        b.onmouseenter = b.onfocus = () => setCap(m);
       b.onmouseleave = b.onblur = () => setCap(cur);
       b.onclick = async (e) => {
         e.stopPropagation();
@@ -1781,7 +1776,7 @@ function syncComposerStreaming() {
   const running = isProjectStreaming(apName);
   const sendBtn = $("btn-send");
   sendBtn.style.display = (!running || getComposerHasInput()) ? "inline-flex" : "none";
-  sendBtn.title = running ? "Queue follow-up (runs after current turn)" : "Send message";
+  sendBtn.title = running ? "Queue follow-up (runs after current turn)" : "";
   $("btn-stop").style.display = running ? "inline-flex" : "none";
   renderQueueStrip();
 }
@@ -2276,7 +2271,7 @@ function renderImgStrip() {
   pendingImages.forEach((src, i) => {
     const box = document.createElement("div");
     box.className = "img-thumb";
-    box.innerHTML = `<img src="${src}" /><button class="img-rm" title="Remove">✕</button>`;
+    box.innerHTML = `<img src="${src}" /><button class="img-rm" aria-label="Remove">✕</button>`;
     box.querySelector("button").onclick = () => { pendingImages.splice(i, 1); renderImgStrip(); };
     strip.appendChild(box);
   });
@@ -2284,7 +2279,7 @@ function renderImgStrip() {
     const chip = document.createElement("div");
     chip.className = "file-chip";
     chip.title = f.name;
-    chip.innerHTML = `<span>${esc(f.name)}</span><button type="button" title="Remove">✕</button>`;
+    chip.innerHTML = `<span>${esc(f.name)}</span><button type="button" aria-label="Remove">✕</button>`;
     chip.querySelector("button").onclick = () => { pendingFiles.splice(i, 1); renderImgStrip(); };
     strip.appendChild(chip);
   });
@@ -3237,7 +3232,7 @@ function renderModalTab() {
                 return;
               }
               await api("/api/themes/delete", { id: customId });
-              if (getAppearance().theme === customId) applyAppearance({ theme: "dark-default" });
+              if (getAppearance().theme === customId) applyAppearance({ theme: "eldritch" });
               await loadState();
             };
           }
@@ -3253,32 +3248,17 @@ function renderModalTab() {
       return;
     }
 
-    const liveThemes = (STATE?.themes || []).filter((t) => t.source === "live");
     const customThemes = (STATE?.themes || []).filter((t) => t.source === "custom");
-    const vscodeThemes = loadVscodeThemes();
 
     const buildCard = (t) => {
       const card = document.createElement("div");
       card.className = "theme-card" + (ap.theme === t.id ? " active" : "");
       card.setAttribute("role", "button");
       card.tabIndex = 0;
-      const tag = t.source === "live" ? (t.pending ? "click to sync" : `live ${t.mode}`) : (t.source === "custom" ? `custom ${t.mode}` : (t.source === "vscode" ? `vscode ${t.mode}` : "fallback"));
-      const delHtml = (t.source === "custom" || t.source === "vscode") ? `<button class="theme-del" title="Delete theme">✕</button>` : "";
+      const tag = t.source === "custom" ? `custom ${t.mode}` : `${t.tag || "core"} ${t.mode}`;
+      const delHtml = t.source === "custom" ? `<button class="theme-del" title="Delete theme">✕</button>` : "";
       card.innerHTML = `<span class="theme-swatch" style="background:linear-gradient(135deg, ${esc(t.bg)} 50%, ${esc(t.accent)} 50%)"></span><span class="theme-meta"><span class="theme-name">${esc(t.name)}</span><span class="theme-tag">${esc(tag)}</span></span>${delHtml}`;
-      card.onclick = async () => {
-        if (t.source === "live") {
-          const ok = await syncThemes(true, t.id);
-          if (ok) applyAppearance({ theme: t.id });
-          else {
-            const tagEl = card.querySelector(".theme-tag");
-            if (tagEl) tagEl.textContent = "not found";
-          }
-          renderModalTab();
-          return;
-        }
-        applyAppearance({ theme: t.id });
-        renderModalTab();
-      };
+      card.onclick = () => { applyAppearance({ theme: t.id }); renderModalTab(); };
       card.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); card.click(); } };
       const db = card.querySelector(".theme-del");
       if (db) {
@@ -3289,14 +3269,8 @@ function renderModalTab() {
             setTimeout(() => { db.classList.remove("arm"); db.textContent = "✕"; }, 2200);
             return;
           }
-          if (t.source === "vscode") {
-            saveVscodeThemes(loadVscodeThemes().filter((x) => x.id !== t.id));
-            if (getAppearance().theme === t.id) applyAppearance({ theme: "dark-default" });
-            renderModalTab();
-            return;
-          }
           await api("/api/themes/delete", { id: t.id });
-          if (getAppearance().theme === t.id) applyAppearance({ theme: "dark-default" });
+          if (getAppearance().theme === t.id) applyAppearance({ theme: "eldritch" });
           await loadState();
         };
       }
@@ -3304,47 +3278,16 @@ function renderModalTab() {
     };
 
     pane.innerHTML = "";
-    const cachedTheme = (() => {
-      try { return JSON.parse((localStorage.getItem("railbot_theme_cache") ?? localStorage.getItem("rs_rail_theme_cache")) || "null"); }
-      catch { return null; }
-    })();
-    const deskTargets = [
-      { id:"omarchy",  name:"Omarchy",  bg:"#16161a", accent:"#8e8e98", mode:"light" },
-      { id:"noctalia", name:"Noctalia", bg:"#16161a", accent:"#8e8e98", mode:"dark" },
-    ].map((def) => liveThemes.find((x) => x.id === def.id) || (cachedTheme?.id === def.id ? cachedTheme : { ...def, source:"live", pending:true }));
-
-    const syncHead = document.createElement("div");
-    syncHead.innerHTML = `<div style="font-weight:600">Desktop Sync</div><div class="muted">On-demand sync — only runs when selected</div>`;
-    const syncGrid = document.createElement("div");
-    syncGrid.className = "theme-grid";
-    for (const t of deskTargets) syncGrid.appendChild(buildCard(t));
-    pane.appendChild(syncHead);
-    pane.appendChild(syncGrid);
-
     const thHead = document.createElement("div");
     thHead.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:8px;";
-    thHead.innerHTML = `<div><div style="font-weight:600">Themes</div><div class="muted">Fallback + custom <code>themes/*.json</code> + VS Code</div></div><div style="display:flex;gap:6px;"><input type="file" id="input-vscode-theme" accept=".json,.jsonc" style="display:none" /><button class="btn btn-sm" id="btn-import-vscode">+ VS Code</button><button class="btn btn-sm" id="btn-browse-noctalia">+ Noctalia</button><button class="btn btn-sm" id="btn-reload-themes">Reload</button></div>`;
+    thHead.innerHTML = `<div><div style="font-weight:600">Themes</div><div class="muted">Core + custom <code>themes/*.json</code></div></div><div style="display:flex;gap:6px;"><button class="btn btn-sm" id="btn-browse-noctalia">+ Noctalia</button><button class="btn btn-sm" id="btn-reload-themes">Reload</button></div>`;
     pane.appendChild(thHead);
-    $("btn-import-vscode").onclick = () => $("input-vscode-theme").click();
-    $("input-vscode-theme").onchange = async (e) => {
-      const file = e.target.files?.[0];
-      e.target.value = "";
-      if (!file) return;
-      try {
-        const theme = parseVscodeTheme(await file.text(), file.name);
-        const list = loadVscodeThemes().filter((x) => x.id !== theme.id);
-        list.push(theme);
-        saveVscodeThemes(list);
-        applyAppearance({ theme: theme.id });
-        renderModalTab();
-      } catch (err) { alert(err.message); }
-    };
     $("btn-browse-noctalia").onclick = () => { noctaliaBrowse = true; noctaliaSource = "core"; noctaliaWarn = ""; renderModalTab(); };
-    $("btn-reload-themes").onclick = async () => { await loadState(); const id = getAppearance().theme; if (id === "omarchy" || id === "noctalia") { await syncThemes(true, id); applyAppearance(); renderModalTab(); } };
+    $("btn-reload-themes").onclick = async () => { await loadState(); applyAppearance(); renderModalTab(); };
 
     const grid = document.createElement("div");
     grid.className = "theme-grid";
-    for (const t of [...BUILTIN_THEMES, ...customThemes, ...vscodeThemes]) grid.appendChild(buildCard(t));
+    for (const t of [...BUILTIN_THEMES, ...customThemes]) grid.appendChild(buildCard(t));
     pane.appendChild(grid);
 
     const isApDef = (ap.uiFont || DEFAULT_APPEARANCE.uiFont) === DEFAULT_APPEARANCE.uiFont
@@ -3353,19 +3296,19 @@ function renderModalTab() {
       && (ap.codeSize || 12) === DEFAULT_APPEARANCE.codeSize
       && (ap.logoStyle || "d") === DEFAULT_APPEARANCE.logoStyle
       && getBadgeMode(ap) === DEFAULT_APPEARANCE.microBots
-      && (ap.botAnim || "blink") === DEFAULT_APPEARANCE.botAnim
+      && (ap.botAnim || DEFAULT_APPEARANCE.botAnim) === DEFAULT_APPEARANCE.botAnim
       && (ap.showDesc !== false) === DEFAULT_APPEARANCE.showDesc
       && (ap.showThink === true) === DEFAULT_APPEARANCE.showThink
       && (ap.showAttach === true) === DEFAULT_APPEARANCE.showAttach
       && (ap.autoHideScroll === true) === DEFAULT_APPEARANCE.autoHideScroll
-      && (ap.paneBorders !== false) === DEFAULT_APPEARANCE.paneBorders;
+      && (ap.streamFade !== false) === DEFAULT_APPEARANCE.streamFade;
     const ctrlHead = document.createElement("div");
     ctrlHead.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:2px;";
     ctrlHead.innerHTML = `<div><div style="font-weight:600">Interface &amp; Layout</div><div class="muted">Fonts, logo, RailBot style, and sidebar density</div></div><button class="btn btn-sm" id="btn-reset-appearance" ${isApDef ? "disabled" : ""}>↺ Reset defaults</button>`;
     pane.appendChild(ctrlHead);
     $("btn-reset-appearance").onclick = async () => {
-      const { uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, botAnim, showDesc, showThink, showAttach, autoHideScroll, paneBorders } = DEFAULT_APPEARANCE;
-      applyAppearance({ uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, botAnim, showDesc, showThink, showAttach, autoHideScroll, paneBorders });
+      const { uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, botAnim, showDesc, showThink, showAttach, autoHideScroll, streamFade } = DEFAULT_APPEARANCE;
+      applyAppearance({ uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, botAnim, showDesc, showThink, showAttach, autoHideScroll, streamFade });
       try { await api("/api/settings/ui", { bot_mode: true }); } catch {}
       await loadState();
     };
@@ -3373,7 +3316,7 @@ function renderModalTab() {
     const uiRow = document.createElement("div");
     uiRow.className = "setting-row";
     const uiSz = ap.uiSize || 13;
-    const curFont = (ap.uiFont === "Geist") ? "Geist" : ((ap.uiFont === "Inter") ? "Inter" : "JetBrains Mono");
+    const curFont = (ap.uiFont === "Inter") ? "Inter" : ((ap.uiFont === "JetBrains Mono" || ap.uiFont === "Terminal") ? "JetBrains Mono" : "Geist");
     uiRow.innerHTML = `<div><strong>Interface Font &amp; Size</strong><div class="muted">Labels, headings, and chat prose</div></div>
       <div style="display:flex;gap:6px;align-items:center;">
         <select id="ap-ui-font" class="comp-select">
@@ -3429,7 +3372,7 @@ function renderModalTab() {
 
     const animRow = document.createElement("div");
     animRow.className = "setting-row";
-    const curAnim = ["blink","pulse","large","dash","nod","off"].includes(ap.botAnim) ? ap.botAnim : "blink";
+    const curAnim = ["blink","pulse","large","dash","nod","off"].includes(ap.botAnim) ? ap.botAnim : "large";
     const isCompact = ap.showDesc === false;
     const animOpts = [["blink","Blink"],["pulse","Pulse"],["large","Scan"],["dash","Dash"],["nod","Nod"],["off","Off"]];
     animRow.innerHTML = `<div><strong>Hover Animation</strong><div class="muted">${isCompact ? "Off in Compact mode (requires Detailed sidebar)" : "Eye blink, wake pulse, scan tilt, micro-dash, nod, or off"}</div></div>
@@ -3474,11 +3417,11 @@ function renderModalTab() {
     sbRow.querySelector("button").onclick = () => { applyAppearance({ autoHideScroll: ap.autoHideScroll !== true }); renderModalTab(); };
     pane.appendChild(sbRow);
 
-    const pbRow = document.createElement("div");
-    pbRow.className = "setting-row";
-    pbRow.innerHTML = `<div><strong>Pane Borders</strong><div class="muted">On: 1px dividers (no fade) · Off: borderless with edge fade</div></div><button class="btn btn-sm">${ap.paneBorders !== false ? "On" : "Off"}</button>`;
-    pbRow.querySelector("button").onclick = () => { applyAppearance({ paneBorders: ap.paneBorders === false }); renderModalTab(); };
-    pane.appendChild(pbRow);
+    const sfRow = document.createElement("div");
+    sfRow.className = "setting-row";
+    sfRow.innerHTML = `<div><strong>Stream Edge Fade</strong><div class="muted">Overlay fade at top and above composer (off = zero extra layers)</div></div><button class="btn btn-sm">${ap.streamFade !== false ? "On" : "Off"}</button>`;
+    sfRow.querySelector("button").onclick = () => { applyAppearance({ streamFade: ap.streamFade === false }); renderModalTab(); };
+    pane.appendChild(sfRow);
 
   }
 }
@@ -3536,6 +3479,9 @@ async function pickAcItem(idx) {
   await runLocalSlash(it.cmd);
 }
 
+$("btn-open-proj").onclick = () => $("btn-toggle-proj").click();
+$("btn-open-task").onclick = () => $("btn-toggle-task").click();
+$("tb-proj-mini").onclick = () => $("btn-brand-settings").click();
 $("btn-toggle-proj").onclick = () => {
   const hidden = $("sidebar-left").classList.toggle("hidden");
   localStorage.setItem("railbot_left_hidden", hidden ? "1" : "0");
@@ -3556,7 +3502,7 @@ window.addEventListener("resize", () => {
     $("sidebar-right").classList.add("hidden");
   } else {
     $("sidebar-left").classList.toggle("hidden", (localStorage.getItem("railbot_left_hidden") ?? localStorage.getItem("rs_rail_left_hidden")) === "1");
-    if (STATE?.ui_prefs) $("sidebar-right").classList.toggle("hidden", STATE.ui_prefs.show_right_panel === false);
+    if (STATE?.ui_prefs) $("sidebar-right").classList.toggle("hidden", STATE.ui_prefs.show_right_panel !== true);
   }
 });
 document.addEventListener("keydown", (e) => {
@@ -3572,6 +3518,18 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
+const setCompControlsOpen = (open) => {
+  const comp = document.querySelector(".composer");
+  const mb = $("btn-more");
+  if (!comp || !mb) return;
+  comp.classList.toggle("controls-open", open);
+  mb.classList.toggle("open", open);
+  mb.setAttribute("aria-expanded", open ? "true" : "false");
+  if (!open) closeReasoningPop();
+  localStorage.setItem("railbot_comp_open", open ? "1" : "0");
+};
+if (localStorage.getItem("railbot_comp_open") !== "0") setCompControlsOpen(true);
+$("btn-more").onclick = (e) => { e.stopPropagation(); setCompControlsOpen(!document.querySelector(".composer")?.classList.contains("controls-open")); };
 $("btn-attach").onclick = () => $("img-file").click();
 $("img-file").onchange = (e) => { addAttachments(e.target.files); e.target.value = ""; };
 $("msg-input").addEventListener("paste", (e) => {
@@ -3955,7 +3913,7 @@ function renderBotPicker() {
 
   $("mb-pack-name").textContent = pack ? `${pack.name} (${bots.length})` : "None installed";
   if ($("mb-pack-url") && document.activeElement !== $("mb-pack-url")) {
-    $("mb-pack-url").value = pack?.url || "";
+    $("mb-pack-url").value = pack?.url || "https://github.com/j5onrf/railbot-bots";
   }
   $("btn-pack-remove").style.display = pack ? "inline-flex" : "none";
   $("mb-pack-err").textContent = "";
@@ -4494,31 +4452,9 @@ loadState(params.get("project") || "").then(async () => {
     } catch {}
   }
   const curId = getAppearance().theme;
-  if (curId === "omarchy" || curId === "noctalia") syncThemes(true, curId);
 });
 
 let lastThemeSig = "", lastThemeSync = 0;
-async function syncThemes(force, targetId) {
-  if (document.hidden || !STATE) return false;
-  const id = targetId || getAppearance().theme;
-  if (id !== "omarchy" && id !== "noctalia") return false;
-  const now = Date.now();
-  if (!force && now - lastThemeSync < 1500) return false;
-  lastThemeSync = now;
-  try {
-    const res = await api(`/api/themes?sync=${encodeURIComponent(id)}`);
-    const sig = JSON.stringify(res.themes || []);
-    const hasLive = (res.themes || []).some((t) => t.id === id);
-    if (sig !== lastThemeSig) {
-      lastThemeSig = sig;
-      STATE.themes = res.themes || [];
-      if (hasLive && !targetId) applyAppearance();
-    }
-    return hasLive;
-  } catch { return false; }
-}
-window.addEventListener("focus", () => syncThemes(false));
-document.addEventListener("visibilitychange", () => { if (!document.hidden) syncThemes(false); });
 </script>
 <div class="proj-hover" id="proj-hover"></div>
 </body>
