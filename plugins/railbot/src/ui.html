@@ -42,7 +42,7 @@
     --syn-num: #fcd34d;
     --syn-cmt: #717885;
     --code-size: 12px;
-    --ui-size: 13px;
+    --ui-size: 14px;
   }
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans); font-size: var(--ui-size); overflow: hidden; font-synthesis: style; }
@@ -101,7 +101,7 @@
   .btn-danger { background: var(--del-bg); color: var(--err-text); border-color: rgba(239,68,68,.4); }
   .btn-sm { padding: 2px 8px; font-size: 11px; }
   .btn-icon { padding: 4px 6px; }
-  :is(.topbar, .sb-top, .rs-bar) .btn-icon { background: var(--card); border: 1px solid var(--border); border-radius: 999px; color: var(--muted); width: 26px; height: 26px; padding: 0; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  :is(.topbar, .sb-top, .rs-bar) .btn-icon { background: var(--card); border: 1px solid var(--border); border-radius: 999px; color: var(--icon-color, var(--muted)); width: 26px; height: 26px; padding: 0; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
   :is(.topbar, .sb-top, .rs-bar) .btn-icon:hover { background: var(--hover); color: var(--text); border-color: color-mix(in srgb, var(--accent) 30%, var(--border)); }
   .btn-send-circle { width: 30px; height: 30px; border-radius: 50%; border: 1.5px solid color-mix(in srgb, var(--text) 26%, var(--border)); background: color-mix(in srgb, var(--bg) 35%, var(--card)); color: color-mix(in srgb, var(--text) 78%, var(--muted)); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; flex-shrink: 0; transition: background .12s, border-color .12s, color .12s, filter .12s; }
   .btn-send-circle:hover { border-color: color-mix(in srgb, var(--text) 45%, var(--border)); background: var(--hover); color: var(--text); }
@@ -137,7 +137,7 @@
   .proj-item:hover { background: var(--hover); }
   .proj-item.active { background: var(--active-bg, var(--user-bg)); border-color: var(--active-border, var(--user-border)); }
   .proj-left { display: flex; align-items: center; gap: 9px; min-width: 0; flex: 1; min-height: 18px; }
-  .proj-badge { width: 18px; height: 18px; border-radius: 4px; background: var(--card); border: 1px solid var(--border); color: var(--muted); font-size: 9.5px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; text-transform: uppercase; }
+  .proj-badge { width: 18px; height: 18px; border-radius: 4px; background: var(--card); border: 1px solid var(--border); color: var(--icon-color, var(--muted)); font-size: 9.5px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; text-transform: uppercase; }
   .proj-badge.bot { border-radius: 999px; }
   .proj-badge.bot.lg { background: transparent; border: none; border-radius: 0; }
   .proj-badge.lg { width: 32px; height: 32px; font-size: 12px; }
@@ -187,7 +187,28 @@
   .rs-tabs { display: flex; gap: 4px; }
   .rs-tab { background: transparent; border: 1px solid transparent; border-radius: 5px; padding: 2px 7px; font-size: 11px; color: var(--dim); cursor: pointer; text-transform: none; letter-spacing: 0; font-weight: 500; white-space: nowrap; }
   .rs-tab.active { background: var(--card); border-color: var(--border); color: var(--text); }
-  .rs-bot .rs-tab.active { background: var(--hover); border-color: transparent; }
+  .rs-top .rs-tab.active, .rs-bot .rs-tab.active { background: var(--hover); border-color: transparent; }
+  .sidebar-right:has(#diff-pane-list.open) { width: 320px; }
+  .diff-pane-list { flex: 1; overflow-y: auto; padding: 4px 8px 10px; display: none; flex-direction: column; gap: 8px; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--muted) 35%, transparent) transparent; }
+  .diff-pane-list.open { display: flex; }
+  .d-file { border: 1px solid var(--border); border-radius: 7px; background: var(--card); overflow: hidden; flex-shrink: 0; }
+  .d-head { padding: 6px 9px; display: flex; justify-content: space-between; align-items: center; gap: 8px; font-family: var(--mono); font-size: 11px; cursor: pointer; }
+  .d-head:hover { background: var(--hover); }
+  .d-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+  .d-stat { display: inline-flex; gap: 6px; flex-shrink: 0; font-size: 10.5px; }
+  .d-add { color: var(--add-text); } .d-del { color: var(--del-text); }
+  .d-pop { background: transparent; border: none; color: var(--muted); padding: 2px; border-radius: 4px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; opacity: 0.7; }
+  .d-head:hover .d-pop { opacity: 1; }
+  .d-pop:hover { color: var(--text); background: var(--card); }
+  #mf-body.is-diff { padding: 0; white-space: normal; display: flex; flex-direction: column; }
+  #mf-body.is-diff .diff-box { border-top: none; flex: 1; }
+  .d-file .diff-box { display: none; max-height: 260px; overflow-y: auto; }
+  .d-file.open .diff-box { display: block; }
+  .diff-pill { background: var(--card); border: 1px solid var(--border); border-radius: 999px; padding: 2px 9px; gap: 6px; cursor: pointer; display: none; }
+  .diff-pill:hover { background: var(--hover); border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); }
+  .main:has(#sidebar-right.hidden) #tb-diffs.has-diffs, #rs-diffs-pill.has-diffs { display: inline-flex; }
+  body:not(.diff-sidebar) #rs-tab-diffs, body:not(.diff-sidebar) #tb-diffs, body:not(.diff-sidebar) #rs-diffs-pill { display: none !important; }
+  body.diff-sidebar .tool-card[data-diff-file] .tool-head { cursor: pointer; }
   .rs-pane { flex: 1; display: none; flex-direction: column; min-height: 0; }
   .rs-pane.open { display: flex; }
   .act-list { flex: 1; overflow-y: auto; padding: 6px 8px; display: flex; flex-direction: column; gap: 5px; }
@@ -246,12 +267,12 @@
   .center { position: relative; flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
   body.stream-fade .center::before { content: ""; position: absolute; top: 40px; left: 0; right: 10px; height: 22px; background: linear-gradient(to bottom, var(--bg) 0%, color-mix(in srgb, var(--bg) 65%, transparent) 45%, transparent 100%); pointer-events: none; z-index: 5; }
   body.stream-fade .composer-wrap::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 22px; background: linear-gradient(to top, var(--bg) 0%, color-mix(in srgb, var(--bg) 65%, transparent) 45%, transparent 100%); pointer-events: none; z-index: 5; }
-  .stream { flex: 1; overflow-y: auto; padding: 18px 24px 112px; scroll-padding-bottom: 112px; display: flex; flex-direction: column; gap: 14px; scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--muted) 35%, transparent) transparent; }
-  .proj-list, .file-list, .modal-pane { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--muted) 35%, transparent) transparent; }
-  .stream::-webkit-scrollbar, .proj-list::-webkit-scrollbar, .file-list::-webkit-scrollbar, .modal-pane::-webkit-scrollbar, .dir-list::-webkit-scrollbar { width: 6px; }
-  .stream::-webkit-scrollbar-track, .proj-list::-webkit-scrollbar-track, .file-list::-webkit-scrollbar-track, .modal-pane::-webkit-scrollbar-track, .dir-list::-webkit-scrollbar-track { background: transparent; }
-  .stream::-webkit-scrollbar-thumb, .proj-list::-webkit-scrollbar-thumb, .file-list::-webkit-scrollbar-thumb, .modal-pane::-webkit-scrollbar-thumb, .dir-list::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--muted) 35%, transparent); border-radius: 99px; }
-  .stream::-webkit-scrollbar-thumb:hover, .proj-list::-webkit-scrollbar-thumb:hover, .file-list::-webkit-scrollbar-thumb:hover, .modal-pane::-webkit-scrollbar-thumb:hover, .dir-list::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--muted) 65%, transparent); }
+  .stream { flex: 1; overflow-y: auto; padding: 18px 24px 124px; scroll-padding-bottom: 124px; display: flex; flex-direction: column; gap: 14px; scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--muted) 35%, transparent) transparent; }
+  .proj-list, .file-list, .modal-pane, .diff-box { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--muted) 35%, transparent) transparent; }
+  .stream::-webkit-scrollbar, .proj-list::-webkit-scrollbar, .file-list::-webkit-scrollbar, .modal-pane::-webkit-scrollbar, .dir-list::-webkit-scrollbar, .diff-box::-webkit-scrollbar { width: 6px; height: 6px; }
+  .stream::-webkit-scrollbar-track, .proj-list::-webkit-scrollbar-track, .file-list::-webkit-scrollbar-track, .modal-pane::-webkit-scrollbar-track, .dir-list::-webkit-scrollbar-track, .diff-box::-webkit-scrollbar-track { background: transparent; }
+  .stream::-webkit-scrollbar-thumb, .proj-list::-webkit-scrollbar-thumb, .file-list::-webkit-scrollbar-thumb, .modal-pane::-webkit-scrollbar-thumb, .dir-list::-webkit-scrollbar-thumb, .diff-box::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--muted) 35%, transparent); border-radius: 99px; }
+  .stream::-webkit-scrollbar-thumb:hover, .proj-list::-webkit-scrollbar-thumb:hover, .file-list::-webkit-scrollbar-thumb:hover, .modal-pane::-webkit-scrollbar-thumb:hover, .dir-list::-webkit-scrollbar-thumb:hover, .diff-box::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--muted) 65%, transparent); }
   body.sb-auto .stream:not(:hover), body.sb-auto .proj-list:not(:hover), body.sb-auto .file-list:not(:hover), body.sb-auto .modal-pane:not(:hover), body.sb-auto .dir-list:not(:hover) { scrollbar-color: transparent transparent; }
   body.sb-auto .stream:not(:hover)::-webkit-scrollbar-thumb, body.sb-auto .proj-list:not(:hover)::-webkit-scrollbar-thumb, body.sb-auto .file-list:not(:hover)::-webkit-scrollbar-thumb, body.sb-auto .modal-pane:not(:hover)::-webkit-scrollbar-thumb, body.sb-auto .dir-list:not(:hover)::-webkit-scrollbar-thumb { background: transparent; }
   body.sb-auto .stream { scrollbar-gutter: stable both-edges; padding-inline: 12px; }
@@ -269,7 +290,7 @@
   .queue-chip .q-rm { background: transparent; border: none; color: var(--dim); cursor: pointer; padding: 0; font-size: 10px; line-height: 1; }
   .queue-chip .q-rm:hover { color: var(--err-text); }
   .msg-assistant { display: flex; flex-direction: column; gap: 8px; }
-  .stream.chat-mode .msg-assistant { align-self: flex-start; max-width: 74%; min-width: 0; background: var(--panel); border: 1px solid var(--border); padding: 10px 14px; border-radius: 8px; }
+  .stream.chat-mode .msg-assistant { align-self: flex-start; max-width: 76%; min-width: 0; background: var(--chat-asst-bg, var(--panel)); border: var(--chat-asst-border, 1px solid var(--border)); padding: var(--chat-asst-pad, 10px 14px); border-radius: var(--chat-asst-radius, 8px); }
   .stream.chat-mode .msg-assistant:empty { display: none; }
   .stream.chat-mode .think-box summary { margin-left: -4px; }
   .stream.chat-mode .think-box summary:hover { background: var(--hover); }
@@ -306,6 +327,7 @@
   .ans-body blockquote { border-left: 2px solid color-mix(in srgb, var(--text) 18%, transparent); padding-left: 12px; margin: 12px 0; color: var(--muted); font-style: italic; }
   .ans-body blockquote p:last-child { margin-bottom: 0; }
   .ans-body code { font-family: var(--mono); font-size: 0.9em; background: color-mix(in srgb, var(--text) 7%, transparent); color: var(--text); padding: 2px 6px; border-radius: 5px; border: none; font-variant-ligatures: none; }
+    .tool-card, .peer-card, .code-wrap { content-visibility: auto; contain-intrinsic-size: auto 110px; }
   .code-wrap { position: relative; margin: 12px 0; border: 1px solid var(--code-border); border-radius: 10px; background: var(--code-bg); overflow: hidden; }
   .code-head { display: flex; justify-content: space-between; align-items: center; height: 36px; box-sizing: border-box; padding: 0 8px 0 12px; background: var(--code-head); border-bottom: 1px solid var(--code-border); font-size: 12px; color: var(--text); font-family: var(--sans); }
   .code-head-lang { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }
@@ -432,7 +454,8 @@
   .err-acts { display: flex; justify-content: flex-end; }
   .rescue-bar { display: flex; align-items: center; gap: 6px; margin: 6px 0 0 16px; flex-wrap: wrap; }
   .diff-box { border-top: 1px solid var(--border); background: var(--code-bg); font-family: var(--mono); font-size: var(--code-size); line-height: 1.5; overflow-x: auto; padding: 6px 0; tab-size: 4; font-variant-ligatures: none; }
-  .diff-line { padding: 0 10px 0 0; white-space: pre; display: flex; gap: 10px; min-width: max-content; border-left: 2px solid transparent; }
+  .diff-inner { width: max-content; min-width: 100%; display: flex; flex-direction: column; }
+  .diff-line { padding: 0 10px 0 0; white-space: pre; display: flex; gap: 10px; border-left: 2px solid transparent; }
   .diff-line.add { background: var(--add-bg); border-left-color: color-mix(in srgb, var(--add-text) 72%, transparent); }
   .diff-line.del { background: var(--del-bg); border-left-color: color-mix(in srgb, var(--del-text) 72%, transparent); }
   .diff-line.ctx { color: var(--muted); }
@@ -622,6 +645,7 @@
             <span id="tb-usage">0.0%</span>
             <span class="ctx-tip" id="tb-ctx-tip"></span>
           </span>
+          <button type="button" class="tele diff-pill" id="tb-diffs" title="Toggle session diffs"></button>
           <button class="btn btn-sm btn-icon" id="btn-open-task" aria-label="Show workspace panel"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="11" rx="2"/><line x1="10" y1="2.5" x2="10" y2="13.5"/></svg></button>
         </div>
       </header>
@@ -665,17 +689,22 @@
 
     <aside class="sidebar-right hidden" id="sidebar-right">
       <div class="rs-bar">
+        <button type="button" class="tele diff-pill" id="rs-diffs-pill" title="Toggle Diffs / Files"></button>
         <button class="btn btn-sm btn-icon" id="btn-toggle-task" aria-label="Toggle workspace panel"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="11" rx="2"/><line x1="10" y1="2.5" x2="10" y2="13.5"/></svg></button>
       </div>
       <div class="rs-top">
         <div class="rs-head">
-          <span id="files-count" style="white-space:nowrap;flex-shrink:0;text-transform:none;letter-spacing:0;font-size:12px;color:var(--muted);">0 files</span>
+          <div class="rs-tabs">
+            <button type="button" class="rs-tab active" id="rs-tab-files">0 files</button>
+            <button type="button" class="rs-tab" id="rs-tab-diffs">0 diffs</button>
+          </div>
           <div style="display:flex;gap:3px;align-items:center;">
             <button class="btn btn-sm btn-icon" id="btn-reset" aria-label="Reset session" style="display:none;"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9L2.5 5.7"/><path d="M2.5 2.5v3.2h3.2"/></svg></button>
             <button class="btn btn-sm btn-icon" id="btn-export-md" aria-label="Export .md"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v7.5"/><path d="M5 7l3 3 3-3"/><path d="M3 12.5h10"/></svg></button>
           </div>
         </div>
         <div class="file-list" id="file-list"></div>
+        <div class="diff-pane-list" id="diff-pane-list"></div>
       </div>
       <div class="rs-bot">
         <div class="rs-head">
@@ -923,8 +952,8 @@ const BUILTIN_THEMES = [
 
 const DEFAULT_APPEARANCE = {
   theme: "eldritch",
-  uiFont: "Geist",
-  uiSize: 13,
+  uiFont: "Inter",
+  uiSize: 14,
   codeFont: "JetBrains Mono",
   codeSize: 12,
   logoStyle: "d",
@@ -934,7 +963,9 @@ const DEFAULT_APPEARANCE = {
   showThink: false,
   showAttach: false,
   autoHideScroll: false,
-  streamFade: true
+  streamFade: true,
+  streamResponse: true,
+  diffView: "sidebar"
 };
 
 function hexLum(hex) {
@@ -1040,12 +1071,16 @@ function applyAppearance(next) {
 
   const vars = {
     "--bg": t.bg, "--panel": t.panel, "--card": t.card, "--border": t.border,
-    "--text": t.text, "--muted": t.muted,
+    "--text": t.text, "--muted": t.muted, "--icon-color": t.icon_color || t.icon || "var(--muted)",
     "--dim": `color-mix(in srgb, ${t.muted} 82%, ${t.bg})`,
     "--hover": `color-mix(in srgb, ${t.text} 6%, ${t.card})`,
     "--nav-bg": `color-mix(in srgb, ${t.bg} 55%, ${t.panel})`,
     "--code-bg": t.code_bg || `color-mix(in srgb, ${t.bg} ${isLight ? "35%" : "75%"}, ${t.panel})`,
     "--code-border": t.border,
+    "--chat-asst-bg": t.chat_bubble === false ? "transparent" : (t.chat_assistant_bg || "var(--panel)"),
+    "--chat-asst-border": t.chat_bubble === false ? "none" : (t.chat_assistant_border || "1px solid var(--border)"),
+    "--chat-asst-pad": t.chat_bubble === false ? "2px 0" : (t.chat_assistant_pad || "10px 14px"),
+    "--chat-asst-radius": t.chat_bubble === false ? "0" : (t.chat_assistant_radius || "8px"),
     "--code-head": t.panel,
     "--accent": t.accent, "--accent-fg": accentFg,
     "--accent-bg": `color-mix(in srgb, ${t.accent} 14%, transparent)`,
@@ -1095,6 +1130,7 @@ function applyAppearance(next) {
   document.body.classList.toggle("font-inter", cfg.uiFont === "Inter");
   document.body.classList.toggle("sb-auto", cfg.autoHideScroll === true);
   document.body.classList.toggle("stream-fade", cfg.streamFade !== false);
+  document.body.classList.toggle("diff-sidebar", cfg.diffView === "sidebar");
   const att = $("btn-attach");
   if (att) att.style.display = cfg.showAttach === true ? "inline-flex" : "none";
   renderBrandLogo(cfg);
@@ -1718,7 +1754,7 @@ function renderAll() {
 
   // Right sidebar: Top Files + Bottom [Actions | Memory]
   const files = ap.files || [];
-  $("files-count").textContent = `${files.length} ${files.length === 1 ? "file" : "files"}`;
+  $("rs-tab-files").textContent = `${files.length} ${files.length === 1 ? "file" : "files"}`;
   const flist = $("file-list");
   flist.innerHTML = "";
   if (!files.length) {
@@ -1731,7 +1767,7 @@ function renderAll() {
       row.onclick = async () => {
         try {
           const res = await api(`/api/file?path=${encodeURIComponent(f)}`);
-          $("mf-title").textContent = res.path;
+          resetFileModal(); $("mf-title").textContent = res.path;
           $("mf-body").innerHTML = highlightCode(res.content);
           $("modal-file").classList.add("open");
         } catch (err) { alert(err.message); }
@@ -1752,6 +1788,8 @@ function renderAll() {
     }
   }
 
+  renderDiffsPane();
+  switchRsTopTab((getAppearance().diffView || DEFAULT_APPEARANCE.diffView) === "sidebar" && $("rs-tab-diffs")?.classList.contains("active") ? "diffs" : "files");
   const activeTab = $("rs-tab-mem")?.classList.contains("active") ? "mem" : "acts";
   switchRsTab(activeTab);
   renderActionsPane();
@@ -1782,7 +1820,7 @@ function flushTurnFiles(wrap, turnFiles) {
     btn.className = "turn-file-pill";
     btn.textContent = fpath.split("/").pop() || fpath;
     btn.title = `${fpath} — jump to diff`;
-    btn.onclick = () => cardEl.scrollIntoView({ behavior: "smooth", block: "center" });
+    btn.onclick = () => { if ((getAppearance().diffView || DEFAULT_APPEARANCE.diffView) === "sidebar") openDiffInSidebar(fpath); else cardEl.scrollIntoView({ behavior: "smooth", block: "center" }); };
     bar.appendChild(btn);
   }
   wrap.appendChild(bar);
@@ -2106,6 +2144,120 @@ function appendToolCardSmart(wrap, item, card) {
   return card;
 }
 
+function buildDiffBoxEl(lines) {
+  const db = document.createElement("div");
+  db.className = "diff-box";
+  const inner = document.createElement("div");
+  inner.className = "diff-inner";
+  for (const ln of lines) {
+    const sign = ln.kind === "add" ? "+" : ln.kind === "del" ? "-" : " ";
+    const r = document.createElement("div");
+    r.className = `diff-line ${ln.kind}`;
+    r.innerHTML = `<span class="diff-num">${ln.num || ""} ${sign}</span><span>${highlightCode(ln.text)}</span>`;
+    inner.appendChild(r);
+  }
+  db.appendChild(inner);
+  return db;
+}
+
+function collectSessionDiffs() {
+  const ap = STATE?.active_project;
+  if (!ap) return [];
+  const byFile = new Map();
+  const live = LIVE_STREAMS.get(ap.name)?.blocks || [];
+  for (const item of [...(ap.history || []), ...live]) {
+    if (item?.role === "tool_card" && item.diff?.lines?.length && item.brief) {
+      let adds = 0, dels = 0;
+      for (const ln of item.diff.lines) {
+        if (ln.kind === "add") adds++;
+        else if (ln.kind === "del") dels++;
+      }
+      byFile.delete(item.brief);
+      byFile.set(item.brief, { path: item.brief, lines: item.diff.lines, adds, dels });
+    }
+  }
+  return Array.from(byFile.values()).reverse();
+}
+
+function switchRsTopTab(tab) {
+  const isDiffs = tab === "diffs";
+  $("rs-tab-files")?.classList.toggle("active", !isDiffs);
+  $("rs-tab-diffs")?.classList.toggle("active", isDiffs);
+  const fl = $("file-list"), dl = $("diff-pane-list");
+  if (fl) fl.style.display = isDiffs ? "none" : "flex";
+  if (dl) dl.classList.toggle("open", isDiffs);
+}
+
+function renderDiffsPane(focusPath = "") {
+  const isSidebar = (getAppearance().diffView || DEFAULT_APPEARANCE.diffView) === "sidebar";
+  const tabBtn = $("rs-tab-diffs");
+  if (!isSidebar) {
+    if ($("diff-pane-list")) $("diff-pane-list").innerHTML = "";
+    for (const el of [$("tb-diffs"), $("rs-diffs-pill")]) {
+      if (el) { el.innerHTML = ""; el.classList.remove("has-diffs"); }
+    }
+    switchRsTopTab("files");
+    return;
+  }
+  const diffs = collectSessionDiffs();
+  if (tabBtn) tabBtn.textContent = `${diffs.length} ${diffs.length === 1 ? "diff" : "diffs"}`;
+  const totA = diffs.reduce((s, d) => s + d.adds, 0);
+  const totD = diffs.reduce((s, d) => s + d.dels, 0);
+  const pillHtml = diffs.length ? `<span class="d-add">+${totA}</span><span class="d-del">-${totD}</span>` : "";
+  for (const el of [$("tb-diffs"), $("rs-diffs-pill")]) {
+    if (!el) continue;
+    el.innerHTML = pillHtml;
+    el.classList.toggle("has-diffs", diffs.length > 0);
+  }
+  const list = $("diff-pane-list");
+  if (!list) return;
+  list.innerHTML = "";
+  if (!diffs.length) {
+    list.innerHTML = `<div class="muted" style="padding:4px 8px;">No session diffs yet</div>`;
+    return;
+  }
+  let targetEl = null;
+  for (const d of diffs) {
+    const card = document.createElement("div");
+    const isFocus = focusPath && d.path === focusPath;
+    card.className = "d-file" + ((isFocus || diffs.length === 1) ? " open" : "");
+    const shortName = d.path.split("/").pop() || d.path;
+    card.innerHTML = `<div class="d-head" title="${esc(d.path)}"><span class="d-name">${esc(shortName)}</span><span class="d-stat"><span class="d-add">+${d.adds}</span><span class="d-del">-${d.dels}</span><button type="button" class="d-pop" title="Open diff in center view" aria-label="Open diff in center view"><svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 2.5h4v4"/><path d="M13.5 2.5L8.5 7.5"/><path d="M6.5 13.5h-4v-4"/><path d="M2.5 13.5l5-5"/></svg></button></span></div>`;
+    card.querySelector(".d-head").onclick = () => card.classList.toggle("open");
+    card.querySelector(".d-pop").onclick = (e) => { e.stopPropagation(); openDiffModal(d); };
+    card.appendChild(buildDiffBoxEl(d.lines));
+    list.appendChild(card);
+    if (isFocus) targetEl = card;
+  }
+  if (targetEl) targetEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+async function openDiffInSidebar(fpath = "") {
+  const sr = $("sidebar-right");
+  if (sr?.classList.contains("hidden")) {
+    sr.classList.remove("hidden");
+    if (window.innerWidth <= 860) $("sidebar-left")?.classList.add("hidden");
+    else api("/api/settings/ui", { show_right_panel: true }).catch(() => {});
+  }
+  switchRsTopTab("diffs");
+  renderDiffsPane(fpath);
+}
+
+function resetFileModal() {
+  const b = $("mf-body");
+  if (b) { b.classList.remove("is-diff"); delete b.dataset.copyText; }
+}
+
+function openDiffModal(d) {
+  $("mf-title").textContent = `${d.path} (+${d.adds} -${d.dels})`;
+  const b = $("mf-body");
+  b.classList.add("is-diff");
+  b.dataset.copyText = d.lines.map((ln) => `${ln.kind === "add" ? "+" : ln.kind === "del" ? "-" : " "} ${ln.text}`).join("\n");
+  b.innerHTML = "";
+  b.appendChild(buildDiffBoxEl(d.lines));
+  $("modal-file").classList.add("open");
+}
+
 function buildToolCard(t) {
   const card = document.createElement("div");
   card.className = "tool-card";
@@ -2118,16 +2270,14 @@ function buildToolCard(t) {
     <div class="tool-summary ${t.ok ? "" : "tool-err"}">⎿ ${esc(t.summary || "")}</div>
   `;
   if (t.diff && t.diff.lines && t.diff.lines.length) {
-    const db = document.createElement("div");
-    db.className = "diff-box";
-    for (const ln of t.diff.lines) {
-      const sign = ln.kind === "add" ? "+" : ln.kind === "del" ? "-" : " ";
-      const r = document.createElement("div");
-      r.className = `diff-line ${ln.kind}`;
-      r.innerHTML = `<span class="diff-num">${ln.num || ""} ${sign}</span><span>${highlightCode(ln.text)}</span>`;
-      db.appendChild(r);
+    if ((getAppearance().diffView || DEFAULT_APPEARANCE.diffView) === "sidebar") {
+      if (t.brief) {
+        card.dataset.diffFile = t.brief;
+        card.querySelector(".tool-head").onclick = () => openDiffInSidebar(t.brief);
+      }
+    } else {
+      card.appendChild(buildDiffBoxEl(t.diff.lines));
     }
-    card.appendChild(db);
   } else if (t.raw) {
     const pre = document.createElement("pre");
     pre.className = "tool-raw";
@@ -2205,7 +2355,7 @@ async function runLocalSlash(text) {
   }
   if (low === "/export") {
     const res = await api("/api/export", {});
-    $("mf-title").textContent = res.path;
+    resetFileModal(); $("mf-title").textContent = res.path;
     $("mf-body").textContent = res.content || "";
     $("modal-file").classList.add("open");
     return true;
@@ -2501,7 +2651,7 @@ async function sendMessage(overrideText, overrideImgs, rescueTarget, targetProj)
     if (live.dirtyThink) { live.dirtyThink = false; updateLiveDom(live, true); }
     if (live.dirtyAns) { live.dirtyAns = false; updateLiveDom(live, false); }
   };
-  const schedLive = () => { if (STATE?.active_project?.name === pName && !live.rafId) live.rafId = requestAnimationFrame(flushLive); };
+  const schedLive = () => { if (getAppearance().streamResponse === false) return; if (STATE?.active_project?.name === pName && !live.rafId) live.rafId = requestAnimationFrame(flushLive); };
   const resetLiveAsst = () => {
     if (live.curAsst.thinkT0 && live.curAsst.elapsed_s === undefined) {
       live.curAsst.elapsed_s = (performance.now() - live.curAsst.thinkT0) / 1000;
@@ -2563,6 +2713,7 @@ async function sendMessage(overrideText, overrideImgs, rescueTarget, targetProj)
           if (STATE?.active_project?.name === pName && live.dom?.wrap?.isConnected) {
             if (live.dom.liveAsst && !live.dom.liveAsst.hasChildNodes()) live.dom.liveAsst.remove();
             appendToolCardSmart(live.dom.wrap, cardData, buildToolCard(cardData));
+            if (cardData.diff?.lines?.length) renderDiffsPane();
             scrollNearBottom();
           }
           resetLiveAsst();
@@ -2598,6 +2749,7 @@ async function sendMessage(overrideText, overrideImgs, rescueTarget, targetProj)
         }
       }
     }
+    flushLive();
   } catch (err) {
     chatErr = err.message;
     flushLive();
@@ -3118,10 +3270,10 @@ function renderModalTab() {
         e.target.textContent = "Probing...";
         try {
           const res = await api("/api/settings/mcp", { inspect: m.name });
-          $("mf-title").textContent = `MCP: ${m.name} (${res.tools.length} tools)`;
+          resetFileModal(); $("mf-title").textContent = `MCP: ${m.name} (${res.tools.length} tools)`;
           $("mf-body").textContent = res.tools.map(t => `• ${t.function.name} — ${t.function.description || ""}`).join("\n");
           $("modal-file").classList.add("open");
-        } catch (err) { $("mf-title").textContent = "MCP Error"; $("mf-body").textContent = err.message; $("modal-file").classList.add("open"); }
+        } catch (err) { resetFileModal(); $("mf-title").textContent = "MCP Error"; $("mf-body").textContent = err.message; $("modal-file").classList.add("open"); }
         e.target.textContent = "Inspect Tools";
       };
       pane.appendChild(row);
@@ -3309,7 +3461,7 @@ function renderModalTab() {
     pane.appendChild(grid);
 
     const isApDef = (ap.uiFont || DEFAULT_APPEARANCE.uiFont) === DEFAULT_APPEARANCE.uiFont
-      && (ap.uiSize || 13) === DEFAULT_APPEARANCE.uiSize
+      && (ap.uiSize || DEFAULT_APPEARANCE.uiSize) === DEFAULT_APPEARANCE.uiSize
       && (ap.codeFont || "JetBrains Mono") === DEFAULT_APPEARANCE.codeFont
       && (ap.codeSize || 12) === DEFAULT_APPEARANCE.codeSize
       && (ap.logoStyle || "d") === DEFAULT_APPEARANCE.logoStyle
@@ -3319,21 +3471,23 @@ function renderModalTab() {
       && (ap.showThink === true) === DEFAULT_APPEARANCE.showThink
       && (ap.showAttach === true) === DEFAULT_APPEARANCE.showAttach
       && (ap.autoHideScroll === true) === DEFAULT_APPEARANCE.autoHideScroll
-      && (ap.streamFade !== false) === DEFAULT_APPEARANCE.streamFade;
+      && (ap.streamFade !== false) === DEFAULT_APPEARANCE.streamFade
+      && (ap.streamResponse !== false) === DEFAULT_APPEARANCE.streamResponse
+      && (ap.diffView || DEFAULT_APPEARANCE.diffView) === DEFAULT_APPEARANCE.diffView;
     const ctrlHead = document.createElement("div");
     ctrlHead.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:2px;";
     ctrlHead.innerHTML = `<div><div style="font-weight:600">Interface &amp; Layout</div><div class="muted">Fonts, logo, RailBot style, and sidebar density</div></div><button class="btn btn-sm" id="btn-reset-appearance" ${isApDef ? "disabled" : ""}>↺ Reset defaults</button>`;
     pane.appendChild(ctrlHead);
     $("btn-reset-appearance").onclick = async () => {
-      const { uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, botAnim, showDesc, showThink, showAttach, autoHideScroll, streamFade } = DEFAULT_APPEARANCE;
-      applyAppearance({ uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, botAnim, showDesc, showThink, showAttach, autoHideScroll, streamFade });
+      const { uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, botAnim, showDesc, showThink, showAttach, autoHideScroll, streamFade, streamResponse, diffView } = DEFAULT_APPEARANCE;
+      applyAppearance({ uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, botAnim, showDesc, showThink, showAttach, autoHideScroll, streamFade, streamResponse, diffView });
       try { await api("/api/settings/ui", { bot_mode: true }); } catch {}
       await loadState();
     };
 
     const uiRow = document.createElement("div");
     uiRow.className = "setting-row";
-    const uiSz = ap.uiSize || 13;
+    const uiSz = ap.uiSize || DEFAULT_APPEARANCE.uiSize;
     const curFont = (ap.uiFont === "Inter") ? "Inter" : ((ap.uiFont === "JetBrains Mono" || ap.uiFont === "Terminal") ? "JetBrains Mono" : "Geist");
     uiRow.innerHTML = `<div><strong>Interface Font &amp; Size</strong><div class="muted">Labels, headings, and chat prose</div></div>
       <div style="display:flex;gap:6px;align-items:center;">
@@ -3347,7 +3501,16 @@ function renderModalTab() {
         </select>
       </div>`;
     pane.appendChild(uiRow);
-    $("ap-ui-font").onchange = (e) => applyAppearance({ uiFont: e.target.value });
+    const FONT_DEF_SZ = { "Inter": 14, "Geist": 13, "JetBrains Mono": 13 };
+    $("ap-ui-font").onchange = (e) => {
+      const nextFont = e.target.value;
+      const cur = getAppearance();
+      const prevDef = FONT_DEF_SZ[cur.uiFont] || 13;
+      const patch = { uiFont: nextFont };
+      if ((cur.uiSize || prevDef) === prevDef && FONT_DEF_SZ[nextFont]) patch.uiSize = FONT_DEF_SZ[nextFont];
+      applyAppearance(patch);
+      renderModalTab();
+    };
     $("ap-ui-size").onchange = (e) => applyAppearance({ uiSize: +e.target.value });
 
     const codeRow = document.createElement("div");
@@ -3442,6 +3605,24 @@ function renderModalTab() {
     sfRow.innerHTML = `<div><strong>Edge Fade</strong><div class="muted">Soft fade at scroll edges and above composer (off = zero extra layers)</div></div><button class="btn btn-sm">${ap.streamFade !== false ? "On" : "Off"}</button>`;
     sfRow.querySelector("button").onclick = () => { applyAppearance({ streamFade: ap.streamFade === false }); renderModalTab(); };
     pane.appendChild(sfRow);
+
+    const srRow = document.createElement("div");
+    srRow.className = "setting-row";
+    srRow.innerHTML = `<div><strong>Stream Response</strong><div class="muted">Live 60fps token stream (Off paints once per step for max speed)</div></div><button class="btn btn-sm">${ap.streamResponse !== false ? "On" : "Off"}</button>`;
+    srRow.querySelector("button").onclick = () => { applyAppearance({ streamResponse: ap.streamResponse === false }); renderModalTab(); };
+    pane.appendChild(srRow);
+
+    const dvRow = document.createElement("div");
+    dvRow.className = "setting-row";
+    const curDv = (ap.diffView || DEFAULT_APPEARANCE.diffView) === "inline" ? "inline" : "sidebar";
+    dvRow.innerHTML = `<div><strong>Diff View</strong><div class="muted">Show file diffs inline in chat or compactly in the Diffs sidebar</div></div>
+      <div style="display:flex;gap:4px;" class="rs-tabs">
+        <button class="rs-tab ${curDv === "inline" ? "active" : ""}" id="btn-diff-inline">Inline</button>
+        <button class="rs-tab ${curDv === "sidebar" ? "active" : ""}" id="btn-diff-sidebar">Sidebar</button>
+      </div>`;
+    pane.appendChild(dvRow);
+    $("btn-diff-inline").onclick = () => { applyAppearance({ diffView: "inline" }); renderAll(); renderModalTab(); };
+    $("btn-diff-sidebar").onclick = () => { applyAppearance({ diffView: "sidebar" }); renderAll(); renderModalTab(); };
 
   }
 }
@@ -3594,6 +3775,13 @@ $("btn-reset").onclick = async () => {
   if (apName) { FINISHED_NOTIFY.delete(apName); BG_ERRORS.delete(apName); QUEUED_PROMPTS.delete(apName); }
   await api("/api/reset", apName ? { project: apName } : {});
   await loadState(apName || undefined);
+};
+if ($("rs-tab-files")) $("rs-tab-files").onclick = () => switchRsTopTab("files");
+if ($("rs-tab-diffs")) $("rs-tab-diffs").onclick = () => { switchRsTopTab("diffs"); renderDiffsPane(); };
+if ($("tb-diffs")) $("tb-diffs").onclick = () => openDiffInSidebar();
+if ($("rs-diffs-pill")) $("rs-diffs-pill").onclick = () => {
+  if ($("rs-tab-diffs")?.classList.contains("active")) switchRsTopTab("files");
+  else { switchRsTopTab("diffs"); renderDiffsPane(); }
 };
 $("btn-toggle-task").onclick = async () => {
   const hidden = $("sidebar-right").classList.toggle("hidden");
@@ -3904,7 +4092,7 @@ $("btn-save-mem").onclick = async () => {
 $("btn-export-md").onclick = async () => {
   try {
     const res = await api("/api/export", {});
-    $("mf-title").textContent = res.path;
+    resetFileModal(); $("mf-title").textContent = res.path;
     $("mf-body").textContent = res.content || "";
     $("modal-file").classList.add("open");
   } catch (err) { alert(err.message); }
@@ -4080,7 +4268,7 @@ $("btn-model-pill").onclick = () => openSettings("providers");
 $("btn-close-settings").onclick = () => $("modal-settings").classList.remove("open");
 $("btn-close-file").onclick = () => $("modal-file").classList.remove("open");
 $("btn-copy-file").onclick = async () => {
-  const text = $("mf-body").textContent || "";
+  const text = $("mf-body").dataset.copyText ?? ($("mf-body").textContent || "");
   await navigator.clipboard.writeText(text);
   const b = $("btn-copy-file");
   b.textContent = "Copied!";

@@ -35,6 +35,22 @@ const SIGTERM: i32 = 15;
 const SIGKILL: i32 = 9;
 
 static SUBAGENT_DEPTH: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+static READ_SEMAPHORE: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(8);
+
+async fn run_bounded_read<F>(timeout_secs: u64, op_name: &str, f: F) -> Result<String, String>
+where
+    F: FnOnce() -> Result<String, String> + Send + 'static,
+{
+    let _permit = READ_SEMAPHORE
+        .acquire()
+        .await
+        .map_err(|_| format!("{op_name} concurrency guard closed"))?;
+    match timeout(Duration::from_secs(timeout_secs), tokio::task::spawn_blocking(f)).await {
+        Ok(Ok(res)) => res,
+        Ok(Err(e)) => Err(format!("{op_name} task failed: {e}")),
+        Err(_) => Err(format!("{op_name} timed out after {timeout_secs}s.")),
+    }
+}
 
 fn is_env_path(p: &Path) -> bool {
     p.file_name()
@@ -633,107 +649,133 @@ pub async fn execute_tool_with_auth(
         }
 
         "read_file" => {
-            let path_str = args["path"].as_str().ok_or("Missing 'path' parameter")?;
-            let safe_path = boundary.resolve_path(path_str);
+            let path_str = args["path"].as_str().ok_or("Missing 'path' parameter")?.to_string();
+            let safe_path = boundary.resolve_path(&path_str);
             if boundary.is_outside(&safe_path) && !boundary.authorize(&format!("OUT-OF-BOUNDS READ: '{}'", path_str)) {
                 return Err("[denied] Out-of-bounds read cancelled by user.".into());
             }
-
-            if !safe_path.is_file() {
-                return Err(format!("File not found: '{}'", path_str));
-            }
-
-            const MAX_READ_BYTES: u64 = 2 * 1024 * 1024;
-            let meta = fs::metadata(&safe_path).map_err(|e| e.to_string())?;
-            if meta.len() > MAX_READ_BYTES {
-                return Err(format!(
-                    "File '{}' is too large to read directly ({} bytes, max 2 MB); use search_code or head/tail.",
-                    path_str,
-                    meta.len()
-                ));
-            }
-            if meta.len() > 0 {
-                let mut f = fs::File::open(&safe_path).map_err(|e| e.to_string())?;
-                let mut head = [0u8; 512];
-                let n = f.read(&mut head).map_err(|e| e.to_string())?;
-                if head[..n].contains(&0) {
-                    return Err(format!("Binary file '{}' ({} bytes); cannot read as text.", path_str, meta.len()));
-                }
-            }
-
-            let content = fs::read_to_string(&safe_path).map_err(|e| {
-                if e.kind() == std::io::ErrorKind::InvalidData {
-                    format!("Binary or non-UTF-8 file '{}' ({} bytes); cannot read as text.", path_str, meta.len())
-                } else {
-                    e.to_string()
-                }
-            })?;
-            let lines: Vec<&str> = content.lines().collect();
-            let total = lines.len();
-
             let l_start_i = args.get("line_start").and_then(|v| v.as_i64());
             let tail_arg = args.get("tail").and_then(|v| v.as_u64()).filter(|&n| n > 0);
             let l_end = args.get("line_end").and_then(|v| v.as_u64()).map(|v| v as usize);
+            let ws = workspace.to_path_buf();
+            let line_ceiling = ceilings.line_ceiling;
+            let preview_lines = ceilings.preview_lines;
+            let char_cap = ceilings.char_cap;
 
-            if let Some(raw_tail_u64) = tail_arg.or_else(|| l_start_i.filter(|&n| n < 0).map(|n| n.unsigned_abs())) {
-                if total == 0 {
-                    return Ok(format!("### File: {} (0 lines)\n", path_str));
+            run_bounded_read(15, "read_file", move || {
+                if !safe_path.is_file() {
+                    return Err(format!("File not found: '{}'", path_str));
                 }
-                let raw_tail = raw_tail_u64.min(usize::MAX as u64) as usize;
-                let count = raw_tail.min(ceilings.line_ceiling).min(total);
-                let start_idx = total - count;
-                let slice = lines[start_idx..total].join("\n");
-                let note = if raw_tail > ceilings.line_ceiling && total > ceilings.line_ceiling {
-                    format!("\n... [Clamped to {}-line ceiling]", ceilings.line_ceiling)
-                } else {
-                    String::new()
+                const MAX_READ_BYTES: u64 = 2 * 1024 * 1024;
+                let meta = fs::metadata(&safe_path).map_err(|e| e.to_string())?;
+                if meta.len() > MAX_READ_BYTES {
+                    return Err(format!(
+                        "File '{}' is too large to read directly ({} bytes, max 2 MB); use search_code or head/tail.",
+                        path_str,
+                        meta.len()
+                    ));
+                }
+
+                let mut f = fs::File::open(&safe_path).map_err(|e| e.to_string())?;
+                let mut buf = Vec::with_capacity((meta.len() as usize).min(MAX_READ_BYTES as usize));
+                f.by_ref().take(MAX_READ_BYTES + 1).read_to_end(&mut buf).map_err(|e| e.to_string())?;
+                if buf.len() as u64 > MAX_READ_BYTES {
+                    return Err(format!(
+                        "File '{}' is too large to read directly (> 2 MB); use search_code or head/tail.",
+                        path_str
+                    ));
+                }
+                if buf[..buf.len().min(8192)].contains(&0) {
+                    return Err(format!("Binary file '{}' ({} bytes); cannot read as text.", path_str, buf.len()));
+                }
+                let content = String::from_utf8(buf).map_err(|e| {
+                    format!(
+                        "Binary or non-UTF-8 file '{}' ({} bytes); cannot read as text.",
+                        path_str,
+                        e.as_bytes().len()
+                    )
+                })?;
+
+                let lines: Vec<&str> = content.lines().collect();
+                let total = lines.len();
+                let read_char_cap = char_cap.max(line_ceiling.saturating_mul(160));
+                let clamp_or_save = |formatted: String| -> String {
+                    if formatted.chars().count() > read_char_cap {
+                        let scratchpad_dir = ws.join(".rs");
+                        let _ = fs::create_dir_all(&scratchpad_dir);
+                        let _ = fs::write(scratchpad_dir.join("scratchpad.log"), &content);
+                        format!(
+                            "{}\n\n... [Output clamped to {} chars; full content saved to .rs/scratchpad.log]",
+                            char_slice_head(&formatted, read_char_cap),
+                            read_char_cap
+                        )
+                    } else {
+                        formatted
+                    }
                 };
-                return Ok(format!(
-                    "### File: {} (Lines {}-{} of {})\n{}{}",
-                    path_str,
-                    start_idx + 1,
-                    total,
-                    total,
-                    slice,
-                    note
-                ));
-            }
 
-            let l_start = l_start_i.filter(|&n| n >= 0).map(|n| n as usize);
-            if l_start.is_some() || l_end.is_some() {
-                let s = l_start.unwrap_or(1).max(1);
-                let start_idx = s.saturating_sub(1);
-                if total == 0 || start_idx >= total {
-                    return Err(format!("Invalid line range starting at {} for file with {} lines", s, total));
+                if let Some(raw_tail_u64) = tail_arg.or_else(|| l_start_i.filter(|&n| n < 0).map(|n| n.unsigned_abs())) {
+                    if total == 0 {
+                        return Ok(format!("### File: {} (0 lines)\n", path_str));
+                    }
+                    let raw_tail = raw_tail_u64.min(usize::MAX as u64) as usize;
+                    let count = raw_tail.min(line_ceiling).min(total);
+                    let start_idx = total - count;
+                    let slice = lines[start_idx..total].join("\n");
+                    let note = if raw_tail > line_ceiling && total > line_ceiling {
+                        format!("\n... [Clamped to {}-line ceiling]", line_ceiling)
+                    } else {
+                        String::new()
+                    };
+                    return Ok(clamp_or_save(format!(
+                        "### File: {} (Lines {}-{} of {})\n{}{}",
+                        path_str,
+                        start_idx + 1,
+                        total,
+                        total,
+                        slice,
+                        note
+                    )));
                 }
-                let end_idx = l_end
-                    .map(|e| e.min(total))
-                    .unwrap_or_else(|| (start_idx + ceilings.line_ceiling).min(total));
-                if start_idx >= end_idx {
-                    return Err(format!("Invalid line range {}-{} for file with {} lines", s, end_idx, total));
-                }
-                let slice = lines[start_idx..end_idx].join("\n");
-                let note = if l_end.is_none() && end_idx < total {
-                    format!("\n... [Clamped to {}-line ceiling; pass line_end to read further]", ceilings.line_ceiling)
+
+                let l_start = l_start_i.filter(|&n| n >= 0).map(|n| n as usize);
+                if l_start.is_some() || l_end.is_some() {
+                    let s = l_start.unwrap_or(1).max(1);
+                    let start_idx = s.saturating_sub(1);
+                    if total == 0 || start_idx >= total {
+                        return Err(format!("Invalid line range starting at {} for file with {} lines", s, total));
+                    }
+                    let end_idx = l_end
+                        .map(|e| e.min(total))
+                        .unwrap_or_else(|| (start_idx + line_ceiling).min(total));
+                    if start_idx >= end_idx {
+                        return Err(format!("Invalid line range {}-{} for file with {} lines", s, end_idx, total));
+                    }
+                    let slice = lines[start_idx..end_idx].join("\n");
+                    let note = if l_end.is_none() && end_idx < total {
+                        format!("\n... [Clamped to {}-line ceiling; pass line_end to read further]", line_ceiling)
+                    } else {
+                        String::new()
+                    };
+                    Ok(clamp_or_save(format!(
+                        "### File: {} (Lines {}-{} of {})\n{}{}",
+                        path_str, s, end_idx, total, slice, note
+                    )))
+                } else if total > line_ceiling {
+                    let preview_count = preview_lines.min(total);
+                    let preview = lines[..preview_count].join("\n");
+                    let scratchpad_dir = ws.join(".rs");
+                    let _ = fs::create_dir_all(&scratchpad_dir);
+                    let _ = fs::write(scratchpad_dir.join("scratchpad.log"), &content);
+                    Ok(format!(
+                        "### File Preview: {} (Showing 1-{} of {} lines)\n{}\n\n... [File truncated: {} lines exceeds {}-line ceiling]\nFull content saved to .rs/scratchpad.log.",
+                        path_str, preview_count, total, preview, total, line_ceiling
+                    ))
                 } else {
-                    String::new()
-                };
-                Ok(format!("### File: {} (Lines {}-{} of {})\n{}{}", path_str, s, end_idx, total, slice, note))
-            } else if total > ceilings.line_ceiling {
-                let preview_count = ceilings.preview_lines.min(total);
-                let preview = lines[..preview_count].join("\n");
-
-                let scratchpad_dir = workspace.join(".rs");
-                let _ = fs::create_dir_all(&scratchpad_dir);
-                let _ = fs::write(scratchpad_dir.join("scratchpad.log"), &content);
-
-                Ok(format!(
-                    "### File Preview: {} (Showing 1-{} of {} lines)\n{}\n\n... [File truncated: {} lines exceeds {}-line ceiling]\nFull content saved to .rs/scratchpad.log.",
-                    path_str, preview_count, total, preview, total, ceilings.line_ceiling
-                ))
-            } else {
-                Ok(format!("### File: {} ({} lines)\n{}", path_str, total, content))
-            }
+                    Ok(clamp_or_save(format!("### File: {} ({} lines)\n{}", path_str, total, content)))
+                }
+            })
+            .await
         }
 
         "edit_file" => {
@@ -782,111 +824,151 @@ pub async fn execute_tool_with_auth(
         }
 
         "list_dir" => {
-            let sub = args.get("path").and_then(|v| v.as_str()).unwrap_or(".");
-            let safe_path = boundary.resolve_path(sub);
+            let sub = args.get("path").and_then(|v| v.as_str()).unwrap_or(".").to_string();
+            let safe_path = boundary.resolve_path(&sub);
             if boundary.is_outside(&safe_path) && !boundary.authorize(&format!("OUT-OF-BOUNDS LIST DIR: '{}'", sub)) {
                 return Err("[denied] Out-of-bounds list_dir cancelled by user.".into());
             }
-
-            if !safe_path.is_dir() {
-                return Err(format!("'{}' is not a directory.", sub));
-            }
-
-            let mut entries = Vec::new();
-            for entry in fs::read_dir(safe_path).map_err(|e| e.to_string())?.flatten() {
-                let name = entry.file_name().to_string_lossy().to_string();
-                if !name.starts_with('.') {
-                    if entry.path().is_dir() {
-                        entries.push(format!("{}/", name));
-                    } else {
-                        entries.push(name);
+            run_bounded_read(15, "list_dir", move || {
+                if !safe_path.is_dir() {
+                    return Err(format!("'{}' is not a directory.", sub));
+                }
+                let mut entries = Vec::new();
+                for entry in fs::read_dir(safe_path).map_err(|e| e.to_string())?.flatten() {
+                    let name = entry.file_name().to_string_lossy().to_string();
+                    if !name.starts_with('.') {
+                        if entry.path().is_dir() {
+                            entries.push(format!("{}/", name));
+                        } else {
+                            entries.push(name);
+                        }
                     }
                 }
-            }
-            entries.sort();
-            Ok(entries.join("\n"))
+                entries.sort();
+                const MAX_ENTRIES: usize = 500;
+                if entries.len() > MAX_ENTRIES {
+                    let total = entries.len();
+                    entries.truncate(MAX_ENTRIES);
+                    entries.push(format!("... [Truncated: showing {MAX_ENTRIES} of {total} entries]"));
+                }
+                Ok(entries.join("\n"))
+            })
+            .await
         }
 
         "search_code" => {
-            let pattern = args["pattern"].as_str().ok_or("Missing 'pattern' parameter")?;
+            let pattern = args["pattern"].as_str().ok_or("Missing 'pattern' parameter")?.to_string();
             let sub = args.get("path").and_then(|v| v.as_str()).unwrap_or(".");
             let safe_path = boundary.resolve_path(sub);
             if boundary.is_outside(&safe_path) && !boundary.authorize(&format!("OUT-OF-BOUNDS SEARCH: '{}'", sub)) {
                 return Err("[denied] Out-of-bounds search cancelled by user.".into());
             }
+            let ws = workspace.to_path_buf();
+            let search_cap = ceilings.search_cap;
 
-            let re = regex::RegexBuilder::new(pattern)
-                .case_insensitive(true)
-                .build()
-                .unwrap_or_else(|_| regex::Regex::new(&regex::escape(pattern)).unwrap());
+            run_bounded_read(20, "search_code", move || {
+                let re = regex::RegexBuilder::new(&pattern)
+                    .case_insensitive(true)
+                    .build()
+                    .unwrap_or_else(|_| regex::Regex::new(&regex::escape(&pattern)).unwrap());
 
-            let mut matches = Vec::new();
-            let mut truncated = false;
-            fn walk_search(
-                dir: &Path,
-                re: &regex::Regex,
-                root: &Path,
-                matches: &mut Vec<String>,
-                limit: usize,
-                truncated: &mut bool,
-            ) {
-                if *truncated {
-                    return;
-                }
-                if let Ok(entries) = fs::read_dir(dir) {
-                    for entry in entries.flatten() {
-                        if *truncated {
-                            return;
+                let mut matches = Vec::new();
+                let mut truncated = false;
+                let mut timed_out = false;
+                let deadline = std::time::Instant::now() + Duration::from_secs(20);
+
+                fn walk_search(
+                    dir: &Path,
+                    re: &regex::Regex,
+                    root: &Path,
+                    matches: &mut Vec<String>,
+                    limit: usize,
+                    truncated: &mut bool,
+                    timed_out: &mut bool,
+                    deadline: std::time::Instant,
+                ) {
+                    if *truncated || *timed_out || std::time::Instant::now() >= deadline {
+                        if std::time::Instant::now() >= deadline {
+                            *timed_out = true;
                         }
-                        let path = entry.path();
-                        let fname = entry.file_name().to_string_lossy().to_string();
-                        if fname.starts_with('.') || fname == "target" || fname == "node_modules" {
-                            continue;
-                        }
-                        let Ok(meta) = fs::symlink_metadata(&path) else {
-                            continue;
-                        };
-                        if meta.file_type().is_symlink() {
-                            continue;
-                        }
-                        if meta.is_dir() {
-                            walk_search(&path, re, root, matches, limit, truncated);
-                        } else if meta.is_file() && meta.len() <= 2 * 1024 * 1024 {
-                            if let Ok(c) = fs::read_to_string(&path) {
-                                for (idx, line) in c.lines().enumerate() {
-                                    if re.is_match(line) {
-                                        if matches.len() >= limit {
-                                            *truncated = true;
-                                            return;
+                        return;
+                    }
+                    if let Ok(entries) = fs::read_dir(dir) {
+                        for entry in entries.flatten() {
+                            if *truncated || *timed_out || std::time::Instant::now() >= deadline {
+                                if std::time::Instant::now() >= deadline {
+                                    *timed_out = true;
+                                }
+                                return;
+                            }
+                            let path = entry.path();
+                            let fname = entry.file_name().to_string_lossy().to_string();
+                            if fname.starts_with('.') || fname == "target" || fname == "node_modules" {
+                                continue;
+                            }
+                            let Ok(meta) = fs::symlink_metadata(&path) else {
+                                continue;
+                            };
+                            if meta.file_type().is_symlink() {
+                                continue;
+                            }
+                            if meta.is_dir() {
+                                walk_search(&path, re, root, matches, limit, truncated, timed_out, deadline);
+                            } else if meta.is_file() && meta.len() <= 2 * 1024 * 1024 {
+                                if meta.len() > 0 {
+                                    let Ok(mut f) = fs::File::open(&path) else { continue };
+                                    let mut head = [0u8; 512];
+                                    if let Ok(n) = f.read(&mut head) {
+                                        if head[..n].contains(&0) {
+                                            continue;
                                         }
-                                        let rel = path.strip_prefix(root).unwrap_or(&path).display();
-                                        matches.push(format!("{}:{}: {}", rel, idx + 1, line.trim()));
+                                    }
+                                }
+                                if let Ok(c) = fs::read_to_string(&path) {
+                                    for (idx, line) in c.lines().enumerate() {
+                                        if re.is_match(line) {
+                                            if matches.len() >= limit {
+                                                *truncated = true;
+                                                return;
+                                            }
+                                            let rel = path.strip_prefix(root).unwrap_or(&path).display();
+                                            let lt = line.trim();
+                                            if lt.chars().count() > 240 {
+                                                matches.push(format!("{}:{}: {}…", rel, idx + 1, char_slice_head(lt, 240)));
+                                            } else {
+                                                matches.push(format!("{}:{}: {}", rel, idx + 1, lt));
+                                            }
+                                        }
                                     }
                                 }
                             }
                         }
                     }
                 }
-            }
 
-            walk_search(&safe_path, &re, workspace, &mut matches, ceilings.search_cap, &mut truncated);
-            if matches.is_empty() {
-                Ok(format!("No matches found for '{}' (search complete)", pattern))
-            } else if truncated {
-                Ok(format!(
-                    "### Code Search for '{}' (capped at {} matches; more exist — narrow pattern or path):\n{}",
-                    pattern,
-                    matches.len(),
-                    matches.join("\n")
-                ))
-            } else {
-                Ok(format!(
-                    "### Code Search for '{}' ({} match(es) — search complete):\n{}",
-                    pattern,
-                    matches.len(),
-                    matches.join("\n")
-                ))
-            }
+                walk_search(&safe_path, &re, &ws, &mut matches, search_cap, &mut truncated, &mut timed_out, deadline);
+                if timed_out {
+                    return Err("search_code timed out after 20s.".into());
+                }
+                if matches.is_empty() {
+                    Ok(format!("No matches found for '{}' (search complete)", pattern))
+                } else if truncated {
+                    Ok(format!(
+                        "### Code Search for '{}' (capped at {} matches; more exist — narrow pattern or path):\n{}",
+                        pattern,
+                        matches.len(),
+                        matches.join("\n")
+                    ))
+                } else {
+                    Ok(format!(
+                        "### Code Search for '{}' ({} match(es) — search complete):\n{}",
+                        pattern,
+                        matches.len(),
+                        matches.join("\n")
+                    ))
+                }
+            })
+            .await
         }
 
         "run_command" => {
@@ -1109,6 +1191,46 @@ mod tests {
             .await
             .unwrap_err();
         assert!(big_err.contains("too large"));
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[tokio::test]
+    async fn test_read_file_midfile_binary_minified_clamp_and_parallel_reads() {
+        let tmp = std::env::temp_dir().join(format!("rs_tools_bounds_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(&tmp).unwrap();
+        let bnd = SecurityBoundary::new_headless(&tmp);
+
+        let mut mid_bin = vec![b'a'; 1024];
+        mid_bin.push(0);
+        mid_bin.extend_from_slice(b"tail");
+        fs::write(tmp.join("mid.bin"), mid_bin).unwrap();
+        let bin_err = execute_tool_with_auth("read_file", r#"{"path":"mid.bin"}"#, &tmp, &bnd, true)
+            .await
+            .unwrap_err();
+        assert!(bin_err.contains("Binary file"));
+
+        let minified = "x".repeat(50_000);
+        fs::write(tmp.join("min.js"), &minified).unwrap();
+        let clamped = execute_tool_with_auth("read_file", r#"{"path":"min.js"}"#, &tmp, &bnd, true)
+            .await
+            .unwrap();
+        assert!(clamped.contains(".rs/scratchpad.log"));
+        assert!(clamped.len() < minified.len());
+
+        let long_line = format!("needle {}", "y".repeat(400));
+        fs::write(tmp.join("a.txt"), &long_line).unwrap();
+        fs::write(tmp.join("b.bin"), b"needle \x00binary").unwrap();
+        let (r_read, r_list, r_search) = tokio::join!(
+            execute_tool_with_auth("read_file", r#"{"path":"a.txt"}"#, &tmp, &bnd, true),
+            execute_tool_with_auth("list_dir", r#"{}"#, &tmp, &bnd, true),
+            execute_tool_with_auth("search_code", r#"{"pattern":"needle"}"#, &tmp, &bnd, true),
+        );
+        assert!(r_read.unwrap().contains("needle"));
+        assert!(r_list.unwrap().contains("a.txt"));
+        let s_out = r_search.unwrap();
+        assert!(s_out.contains("a.txt:1:") && s_out.contains('…') && !s_out.contains("b.bin"));
+
         let _ = fs::remove_dir_all(&tmp);
     }
 }

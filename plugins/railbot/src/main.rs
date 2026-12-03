@@ -1926,10 +1926,13 @@ fn parse_theme_json_file(path: &Path) -> Option<Value> {
         "bg": bg, "panel": panel, "card": card, "border": border,
         "text": text, "muted": muted, "accent": accent, "cyan": cyan
     });
-    for extra in ["active_bg", "active_border", "user_bg", "user_border", "topbar_bg", "user_radius", "user_pad", "code_bg", "syn_kw", "syn_str", "syn_num"] {
+    for extra in ["active_bg", "active_border", "user_bg", "user_border", "topbar_bg", "user_radius", "user_pad", "code_bg", "syn_kw", "syn_str", "syn_num", "icon_color", "composer_radius"] {
         if let Some(s) = v.get(extra).and_then(|x| x.as_str()) {
             obj[extra] = Value::String(s.to_string());
         }
+    }
+    if let Some(b) = v.get("chat_bubble").and_then(|x| x.as_bool()) {
+        obj["chat_bubble"] = Value::Bool(b);
     }
     if let Some(b) = v.get("semantic_diffs").and_then(|x| x.as_bool()) {
         obj["semantic_diffs"] = Value::Bool(b);

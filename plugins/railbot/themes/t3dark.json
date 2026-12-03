@@ -14,5 +14,7 @@
   "user_radius": "12px",
   "composer_radius": "14px",
   "user_pad": "8px 14px",
-  "code_bg": "#111111"
+  "code_bg": "#111111",
+  "icon_color": "#ffffff",
+  "chat_bubble": false
 }

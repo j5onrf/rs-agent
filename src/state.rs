@@ -1,5 +1,7 @@
+use crate::adapter::heal_json_args;
 use crate::client::ChatMessage;
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -40,6 +42,42 @@ impl Default for AppState {
     }
 }
 
+fn atomic_write_0600(final_path: &Path, content: &str) -> std::io::Result<()> {
+    let Some(dir) = final_path.parent() else {
+        return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "missing parent directory"));
+    };
+    fs::create_dir_all(dir)?;
+    static TMP_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let seq = TMP_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let name = final_path.file_name().and_then(|n| n.to_str()).unwrap_or("state");
+    let tmp_path = dir.join(format!(".{name}.tmp.{}.{seq}", std::process::id()));
+
+    let write_res = (|| -> std::io::Result<()> {
+        let mut opts = OpenOptions::new();
+        opts.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            opts.mode(0o600);
+        }
+        let mut f = opts.open(&tmp_path)?;
+        f.write_all(content.as_bytes())?;
+        f.sync_all()?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&tmp_path, fs::Permissions::from_mode(0o600))?;
+        }
+        fs::rename(&tmp_path, final_path)?;
+        Ok(())
+    })();
+
+    if write_res.is_err() {
+        let _ = fs::remove_file(&tmp_path);
+    }
+    write_res
+}
+
 fn get_state_path() -> PathBuf {
     dirs::home_dir().map(|h| h.join(".config/rs-agent/state.json")).unwrap_or_else(|| PathBuf::from("state.json"))
 }
@@ -51,11 +89,8 @@ fn load_state() -> AppState {
 
 fn save_state(state: &AppState) {
     let path = get_state_path();
-    if let Some(parent) = path.parent() {
-        let _ = fs::create_dir_all(parent);
-    }
     if let Ok(content) = serde_json::to_string_pretty(state) {
-        let _ = fs::write(path, content);
+        let _ = atomic_write_0600(&path, &content);
     }
 }
 
@@ -122,24 +157,9 @@ pub fn load_workspace_session(workspace: &Path) -> WorkspaceSession {
 }
 
 pub fn save_workspace_session(workspace: &Path, session: &WorkspaceSession) {
-    let dir = workspace.join(".rs");
-    if fs::create_dir_all(&dir).is_err() {
-        return;
+    if let Ok(content) = serde_json::to_string(session) {
+        let _ = atomic_write_0600(&workspace.join(".rs/session.json"), &content);
     }
-    let Ok(content) = serde_json::to_string(session) else {
-        return;
-    };
-    let final_path = dir.join("session.json");
-    let tmp_path = dir.join(format!("session.json.tmp.{}", std::process::id()));
-    if fs::write(&tmp_path, content).is_err() {
-        return;
-    }
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let _ = fs::set_permissions(&tmp_path, fs::Permissions::from_mode(0o600));
-    }
-    let _ = fs::rename(&tmp_path, &final_path);
 }
 
 pub fn clear_workspace_session(workspace: &Path) {
@@ -190,6 +210,17 @@ fn extract_msg_text(msg: &ChatMessage) -> String {
         return parts.join("\n");
     }
     String::new()
+}
+
+fn estimate_msg_chars(msg: &ChatMessage) -> usize {
+    let mut n = extract_msg_text(msg).chars().count();
+    if let Some(ref tc) = msg.tool_calls {
+        n += tc.to_string().chars().count();
+    }
+    if let Some(ref r) = msg.reasoning_content {
+        n += r.chars().count();
+    }
+    n
 }
 
 fn strip_archive_banner(s: &str) -> &str {
@@ -282,6 +313,192 @@ fn prepend_banner_to_user(msg: &mut ChatMessage, banner: &str) {
     }
 }
 
+#[derive(Default)]
+struct ArchiveCarry {
+    prior_turns: usize,
+    goal: Option<String>,
+    files: Vec<String>,
+    failures: Vec<(String, String)>,
+}
+
+fn command_key(cmd: &str) -> String {
+    let seg = cmd.rsplit("&&").next().unwrap_or(cmd).rsplit(';').next().unwrap_or(cmd);
+    let mut parts = seg.split_whitespace();
+    let Some(first) = parts.next() else {
+        return String::new();
+    };
+    if matches!(first, "cargo" | "npm" | "npx" | "pnpm" | "yarn" | "uv" | "pip" | "git" | "python" | "python3") {
+        if let Some(second) = parts.next() {
+            return format!("{first} {second}");
+        }
+    }
+    first.to_string()
+}
+
+fn is_tool_failure(out: &str) -> bool {
+    let t = out.trim_start();
+    (t.starts_with("(exit ") && !t.starts_with("(exit 0"))
+        || t.starts_with("[error]")
+        || t.starts_with("[denied]")
+        || t.starts_with("(killed")
+        || t.starts_with("(terminated")
+        || t.starts_with("Command timed out")
+        || t.starts_with("Target 'old_str' not found")
+        || t.starts_with("File not found:")
+}
+
+fn pick_failure_line(out: &str) -> String {
+    let mut fallback: Option<&str> = None;
+    for raw in out.lines() {
+        let l = raw.trim();
+        if l.is_empty() {
+            continue;
+        }
+        if fallback.is_none() && !l.starts_with("(exit ") {
+            fallback = Some(l);
+        }
+        let low = l.to_ascii_lowercase();
+        if low.contains("failed") || low.contains("error") || low.contains("panicked") || low.contains("traceback") {
+            return squeeze_line(l, 90);
+        }
+    }
+    squeeze_line(fallback.unwrap_or(out.trim()), 90)
+}
+
+fn push_unique_capped(vec: &mut Vec<String>, item: String, cap: usize) {
+    if item.is_empty() {
+        return;
+    }
+    if let Some(pos) = vec.iter().position(|x| x == &item) {
+        vec.remove(pos);
+    }
+    vec.push(item);
+    if vec.len() > cap {
+        vec.drain(..vec.len() - cap);
+    }
+}
+
+fn parse_prior_banner(raw: &str) -> ArchiveCarry {
+    let mut carry = ArchiveCarry::default();
+    if !raw.starts_with(ARCHIVE_PREFIX) {
+        return carry;
+    }
+    let Some((header, _)) = raw.split_once("]\n\n") else {
+        return carry;
+    };
+    let mut t1_fallback: Option<String> = None;
+    let mut listed_turns = 0usize;
+    let mut older_count = 0usize;
+
+    for line in header.lines().skip(1) {
+        let l = line.trim();
+        if let Some(g) = l.strip_prefix("- Goal: ") {
+            if !g.trim().is_empty() {
+                carry.goal = Some(g.trim().to_string());
+            }
+        } else if let Some(fs) = l.strip_prefix("- Files: ") {
+            for p in fs.split(',').map(str::trim).filter(|p| !p.is_empty()) {
+                push_unique_capped(&mut carry.files, p.to_string(), 12);
+            }
+        } else if let Some(errs) = l.strip_prefix("- Open failures: ") {
+            for entry in errs.split(" | ").map(str::trim).filter(|e| !e.is_empty()) {
+                let key = entry.split(':').next().map(command_key).unwrap_or_default();
+                carry.failures.push((key, entry.to_string()));
+            }
+        } else if let Some(rest) = l.strip_prefix("- (+") {
+            if let Some(num_str) = rest.split_whitespace().next() {
+                older_count = num_str.parse::<usize>().unwrap_or(0);
+            }
+        } else if let Some(rest) = l.strip_prefix("- T") {
+            listed_turns += 1;
+            if t1_fallback.is_none() {
+                if let Some((_, body)) = rest.split_once(": ") {
+                    let u_part = body.split(" -> ").next().unwrap_or(body).trim();
+                    if !u_part.is_empty() {
+                        t1_fallback = Some(u_part.to_string());
+                    }
+                }
+            }
+        }
+    }
+    carry.prior_turns = older_count + listed_turns;
+    if carry.goal.is_none() {
+        carry.goal = t1_fallback;
+    }
+    carry
+}
+
+fn collect_turn_telemetry(turn: &[ChatMessage], carry: &mut ArchiveCarry) {
+    let mut call_meta: HashMap<String, (String, serde_json::Value)> = HashMap::new();
+    for msg in turn {
+        if msg.role == "assistant" {
+            if let Some(arr) = msg.tool_calls.as_ref().and_then(|v| v.as_array()) {
+                for tc in arr {
+                    let id = tc.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                    let name = tc
+                        .get("function")
+                        .and_then(|f| f.get("name"))
+                        .and_then(|n| n.as_str())
+                        .unwrap_or("")
+                        .to_string();
+                    let args = match tc.get("function").and_then(|f| f.get("arguments")) {
+                        Some(serde_json::Value::String(s)) => heal_json_args(s),
+                        Some(v) if v.is_object() => v.clone(),
+                        _ => serde_json::json!({}),
+                    };
+                    if !id.is_empty() && !name.is_empty() {
+                        call_meta.insert(id, (name, args));
+                    }
+                }
+            }
+        } else if msg.role == "tool" {
+            let out = extract_msg_text(msg);
+            let failed = is_tool_failure(&out);
+            let id = msg.tool_call_id.as_deref().unwrap_or("");
+            if let Some((name, args)) = call_meta.get(id) {
+                match name.as_str() {
+                    "write_file" | "edit_file" => {
+                        if !failed {
+                            if let Some(p) = args.get("path").and_then(|v| v.as_str()) {
+                                push_unique_capped(&mut carry.files, p.to_string(), 12);
+                            }
+                        }
+                    }
+                    "run_command" => {
+                        let cmd = args.get("command").and_then(|v| v.as_str()).unwrap_or("");
+                        let key = command_key(cmd);
+                        if failed {
+                            let summary = format!("{}: {}", squeeze_line(cmd, 40), pick_failure_line(&out));
+                            carry.failures.retain(|(k, _)| k != &key);
+                            carry.failures.push((key, summary));
+                            if carry.failures.len() > 3 {
+                                carry.failures.drain(..carry.failures.len() - 3);
+                            }
+                        } else if !key.is_empty() {
+                            carry.failures.retain(|(k, _)| k != &key);
+                        }
+                    }
+                    _ if failed => {
+                        let summary = format!("{name}: {}", pick_failure_line(&out));
+                        carry.failures.retain(|(k, _)| k != name);
+                        carry.failures.push((name.clone(), summary));
+                        if carry.failures.len() > 3 {
+                            carry.failures.drain(..carry.failures.len() - 3);
+                        }
+                    }
+                    _ => {}
+                }
+            } else if failed {
+                let summary = format!("tool: {}", pick_failure_line(&out));
+                carry.failures.push((String::new(), summary));
+                if carry.failures.len() > 3 {
+                    carry.failures.drain(..carry.failures.len() - 3);
+                }
+            }
+        }
+    }
+}
+
 /// Deterministically keeps `history[0]` (KV prefix) + last `keep_turns` turn groups; archives dropped turns to `.rs/history.md`.
 pub fn compact_messages(workspace: Option<&Path>, history: &mut Vec<ChatMessage>, keep_turns: usize) -> usize {
     if history.len() <= 1 {
@@ -321,11 +538,42 @@ pub fn compact_messages(workspace: Option<&Path>, history: &mut Vec<ChatMessage>
     rebuilt.push(sys);
 
     if keep_turns > 0 {
+        let first_dropped_user = dropped
+            .first()
+            .and_then(|t| t.iter().find(|m| m.role == "user"))
+            .map(extract_msg_text)
+            .unwrap_or_default();
+        let mut carry = parse_prior_banner(&first_dropped_user);
+
+        for turn in dropped {
+            if carry.goal.is_none() {
+                let u_raw = turn.iter().find(|m| m.role == "user").map(extract_msg_text).unwrap_or_default();
+                let u_sq = squeeze_line(strip_archive_banner(&u_raw), 120);
+                if !u_sq.is_empty() {
+                    carry.goal = Some(u_sq);
+                }
+            }
+            collect_turn_telemetry(turn, &mut carry);
+        }
+
         // shortcut: cap digest to 8 recent dropped turns; full log lives in .rs/history.md
         let digest_start = dropped.len().saturating_sub(8);
+        let older_total = carry.prior_turns + digest_start;
         let mut lines = Vec::new();
-        if digest_start > 0 {
-            lines.push(format!("- (+{} older turns in .rs/history.md)", digest_start));
+        if older_total > 0 {
+            if let Some(ref goal) = carry.goal {
+                lines.push(format!("- Goal: {}", squeeze_line(goal, 120)));
+            }
+        }
+        if !carry.files.is_empty() {
+            lines.push(format!("- Files: {}", carry.files.join(", ")));
+        }
+        if !carry.failures.is_empty() {
+            let errs: Vec<&str> = carry.failures.iter().map(|(_, msg)| msg.as_str()).collect();
+            lines.push(format!("- Open failures: {}", errs.join(" | ")));
+        }
+        if older_total > 0 {
+            lines.push(format!("- (+{} older turns in .rs/history.md)", older_total));
         }
         for (idx, turn) in dropped[digest_start..].iter().enumerate() {
             let u_raw = turn
@@ -342,7 +590,7 @@ pub fn compact_messages(workspace: Option<&Path>, history: &mut Vec<ChatMessage>
                 .unwrap_or_default();
             let u = squeeze_line(u_clean, 80);
             let a = squeeze_line(&a_raw, 80);
-            let num = digest_start + idx + 1;
+            let num = carry.prior_turns + digest_start + idx + 1;
             if a.is_empty() {
                 lines.push(format!("- T{}: {}", num, u));
             } else {
@@ -366,27 +614,27 @@ pub fn compact_messages(workspace: Option<&Path>, history: &mut Vec<ChatMessage>
     drop_count
 }
 
+fn should_auto_compact(history: &[ChatMessage], used_tokens: usize, max_ctx: usize) -> bool {
+    let max_c = max_ctx.max(1);
+    let est_tokens = if used_tokens > 0 {
+        used_tokens
+    } else {
+        let chars: usize = history.iter().map(estimate_msg_chars).sum();
+        (chars * 10) / 36
+    };
+    est_tokens * 4 >= max_c * 3
+}
+
 pub fn auto_compact_if_needed(
     workspace: &Path,
     history: &mut Vec<ChatMessage>,
     used_tokens: usize,
     max_ctx: usize,
 ) -> usize {
-    if !get_auto_compact() {
+    if !get_auto_compact() || !should_auto_compact(history, used_tokens, max_ctx) {
         return 0;
     }
-    let max_c = max_ctx.max(1);
-    let est_tokens = if used_tokens > 0 {
-        used_tokens
-    } else {
-        let chars: usize = history.iter().map(|m| extract_msg_text(m).chars().count()).sum();
-        (chars * 10) / 36
-    };
-    if est_tokens * 4 >= max_c * 3 {
-        compact_messages(Some(workspace), history, 2)
-    } else {
-        0
-    }
+    compact_messages(Some(workspace), history, 2)
 }
 
 #[cfg(test)]
@@ -440,6 +688,29 @@ mod tests {
     }
 
     #[test]
+    fn test_atomic_write_0600_sets_permissions_and_cleans_tmp() {
+        let tmp = std::env::temp_dir().join(format!("rs_agent_atomic_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        let target = tmp.join("state.json");
+
+        atomic_write_0600(&target, "{\"auto_compact\":true}").unwrap();
+        assert_eq!(fs::read_to_string(&target).unwrap(), "{\"auto_compact\":true}");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = fs::metadata(&target).unwrap().permissions().mode() & 0o777;
+            assert_eq!(mode, 0o600);
+        }
+        let leftover_tmp = fs::read_dir(&tmp)
+            .unwrap()
+            .flatten()
+            .any(|e| e.file_name().to_string_lossy().contains(".tmp."));
+        assert!(!leftover_tmp);
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
     fn test_compact_messages_archives_on_prune_and_preserves_pairs() {
         let tmp = std::env::temp_dir().join(format!("rs_agent_compact_{}", std::process::id()));
         let _ = fs::remove_dir_all(&tmp);
@@ -476,5 +747,75 @@ mod tests {
         assert_eq!(parse_compact_cmd("/compact 3"), Some(CompactCmd::Now(3)));
         assert_eq!(parse_compact_cmd("/com off"), Some(CompactCmd::AutoOff));
         let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn test_compact_messages_retains_files_failures_and_goal_across_rounds() {
+        let tmp = std::env::temp_dir().join(format!("rs_agent_compact_meta_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(&tmp).unwrap();
+
+        let mut t1_calls = ChatMessage::assistant("");
+        t1_calls.tool_calls = Some(serde_json::json!([
+            { "id": "w1", "type": "function", "function": { "name": "write_file", "arguments": "{\"path\":\"src/auth.rs\"}" } },
+            { "id": "r1", "type": "function", "function": { "name": "run_command", "arguments": "{\"command\":\"cargo test --lib\"}" } }
+        ]));
+        let mut t2_calls = ChatMessage::assistant("");
+        t2_calls.tool_calls = Some(serde_json::json!([
+            { "id": "e1", "type": "function", "function": { "name": "edit_file", "arguments": "{\"path\":\"src/missing.rs\"}" } },
+            { "id": "r2", "type": "function", "function": { "name": "run_command", "arguments": "{\"command\":\"cargo test\"}" } },
+            { "id": "r3", "type": "function", "function": { "name": "run_command", "arguments": "{\"command\":\"cargo clippy\"}" } }
+        ]));
+
+        let mut hist = vec![
+            ChatMessage::system("sys-kv-prefix"),
+            ChatMessage::user("implement auth"),
+            t1_calls,
+            ChatMessage::tool_response("w1".into(), "✓ File written to src/auth.rs.".into()),
+            ChatMessage::tool_response("r1".into(), "(exit 101)\nthread panicked at auth_test".into()),
+            ChatMessage::assistant("wrote auth"),
+            ChatMessage::user("fix auth test"),
+            t2_calls,
+            ChatMessage::tool_response("e1".into(), "File not found: 'src/missing.rs'".into()),
+            ChatMessage::tool_response("r2".into(), "test result: ok. 2 passed".into()),
+            ChatMessage::tool_response("r3".into(), "(exit 1)\nerror: unused variable".into()),
+            ChatMessage::assistant("tests pass, clippy failed"),
+            ChatMessage::user("continue"),
+            ChatMessage::assistant("ready"),
+        ];
+
+        assert_eq!(compact_messages(Some(&tmp), &mut hist, 1), 2);
+        assert_eq!(hist[0].content_as_str(), "sys-kv-prefix");
+        let banner1 = hist[1].content_as_str();
+        assert!(banner1.contains("- Files: src/auth.rs"));
+        assert!(!banner1.contains("src/missing.rs"));
+        assert!(banner1.contains("cargo clippy: error: unused variable"));
+        assert!(!banner1.contains("auth_test"));
+
+        // Second compaction round must preserve Goal, Files, Open failures, and turn numbering
+        hist.push(ChatMessage::user("wrap up"));
+        hist.push(ChatMessage::assistant("done"));
+        assert_eq!(compact_messages(Some(&tmp), &mut hist, 1), 1);
+        assert_eq!(hist[0].content_as_str(), "sys-kv-prefix");
+        let banner2 = hist[1].content_as_str();
+        assert!(banner2.contains("- Goal: implement auth"));
+        assert!(banner2.contains("- Files: src/auth.rs"));
+        assert!(banner2.contains("cargo clippy: error: unused variable"));
+        assert!(banner2.contains("- (+2 older turns in .rs/history.md)"));
+        assert!(banner2.contains("- T3: continue -> ready"));
+        assert!(banner2.ends_with("wrap up"));
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn test_should_auto_compact_counts_tool_calls_when_used_tokens_zero() {
+        let mut msg = ChatMessage::assistant("");
+        msg.tool_calls = Some(serde_json::json!([
+            { "id": "w1", "type": "function", "function": { "name": "write_file", "arguments": "x".repeat(6000) } }
+        ]));
+        let hist = vec![ChatMessage::system("sys"), ChatMessage::user("write big file"), msg];
+        assert!(should_auto_compact(&hist, 0, 2000));
+        assert!(!should_auto_compact(&hist, 0, 10_000));
     }
 }

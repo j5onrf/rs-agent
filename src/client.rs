@@ -267,6 +267,9 @@ fn strip_html_error(raw: &str) -> String {
     let mut out = String::with_capacity(t.len().min(400));
     let mut in_tag = false;
     for ch in t.chars() {
+        if out.len() >= 1600 {
+            break;
+        }
         match ch {
             '<' => in_tag = true,
             '>' => {
@@ -354,7 +357,7 @@ fn format_http_error(status: reqwest::StatusCode, body_text: &str, model: &str, 
     }
 }
 
-/// Enforces tool pairing: prunes unmatched/orphaned tool responses and synthesizes cancelled responses for missing calls.
+/// Enforces tool pairing: normalizes IDs/arguments, prunes empty stubs or orphaned tools, and synthesizes cancelled results.
 fn sanitize_tool_pairing(messages: &mut Vec<Value>) {
     let mut i = 0;
     while i < messages.len() {
@@ -362,27 +365,66 @@ fn sanitize_tool_pairing(messages: &mut Vec<Value>) {
 
         if role == "assistant" {
             let has_tool_calls = messages[i]
-                .get_mut("tool_calls")
-                .and_then(|tc| tc.as_array_mut())
+                .get("tool_calls")
+                .and_then(|tc| tc.as_array())
                 .map(|arr| !arr.is_empty())
                 .unwrap_or(false);
 
-            if !has_tool_calls {
-                if let Some(obj) = messages[i].as_object_mut() {
-                    obj.remove("tool_calls");
-                    if obj.get("content").map(|c| c.is_null()).unwrap_or(true) {
-                        obj.insert("content".to_string(), Value::String(String::new()));
-                    }
+            if let Some(obj) = messages[i].as_object_mut() {
+                if obj.get("content").map(|c| c.is_null()).unwrap_or(true) {
+                    obj.insert("content".to_string(), Value::String(String::new()));
                 }
-                i += 1;
+                if !has_tool_calls {
+                    obj.remove("tool_calls");
+                }
+            }
+
+            if !has_tool_calls {
+                let is_empty = messages[i].get("content").and_then(|c| c.as_str()).is_some_and(|t| t.is_empty());
+                if is_empty && messages.len() > 1 {
+                    messages.remove(i);
+                } else {
+                    i += 1;
+                }
                 continue;
             }
 
-            let tool_calls = messages[i]["tool_calls"].as_array().cloned().unwrap_or_default();
-            let mut expected_ids: Vec<String> = tool_calls
-                .iter()
-                .filter_map(|tc| tc.get("id").and_then(|id| id.as_str()).map(ToString::to_string))
-                .collect();
+            let mut expected_ids: Vec<String> = Vec::new();
+            let mut seen_ids = std::collections::HashSet::new();
+            if let Some(arr) = messages[i].get_mut("tool_calls").and_then(|tc| tc.as_array_mut()) {
+                for (k, tc) in arr.iter_mut().enumerate() {
+                    let Some(tc_obj) = tc.as_object_mut() else { continue };
+                    if tc_obj.get("type").and_then(|v| v.as_str()).map_or(true, str::is_empty) {
+                        tc_obj.insert("type".to_string(), Value::String("function".to_string()));
+                    }
+                    let raw_id = tc_obj.get("id").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+                    let final_id = if raw_id.is_empty() || !seen_ids.insert(raw_id.clone()) {
+                        let mut cand = format!("call_{i}_{k}");
+                        while !seen_ids.insert(cand.clone()) {
+                            cand.push('_');
+                        }
+                        tc_obj.insert("id".to_string(), Value::String(cand.clone()));
+                        cand
+                    } else {
+                        raw_id
+                    };
+                    expected_ids.push(final_id);
+
+                    if let Some(fn_obj) = tc_obj.get_mut("function").and_then(|f| f.as_object_mut()) {
+                        let valid_args = fn_obj
+                            .get("arguments")
+                            .and_then(|a| a.as_str())
+                            .is_some_and(|s| !s.trim().is_empty() && serde_json::from_str::<Value>(s).is_ok());
+                        if !valid_args {
+                            let fixed = match fn_obj.get("arguments") {
+                                Some(v) if v.is_object() => v.to_string(),
+                                _ => "{}".to_string(),
+                            };
+                            fn_obj.insert("arguments".to_string(), Value::String(fixed));
+                        }
+                    }
+                }
+            }
 
             let mut j = i + 1;
             while j < messages.len() {
@@ -397,7 +439,7 @@ fn sanitize_tool_pairing(messages: &mut Vec<Value>) {
                         }
                         j += 1;
                     } else {
-                        // Prune unmatched tool responses to prevent OpenAI/Gemini 400 rejection
+                        // Prune unmatched or duplicate tool responses to prevent OpenAI/Gemini/Anthropic 400 rejection
                         messages.remove(j);
                     }
                 } else {
@@ -428,6 +470,36 @@ fn sanitize_tool_pairing(messages: &mut Vec<Value>) {
             }
             i += 1;
         }
+    }
+}
+
+#[inline]
+fn extract_response_model_version(json: &Value, is_google: bool) -> Option<String> {
+    let explicit = json
+        .get("modelVersion")
+        .or_else(|| json.get("model_version"))
+        .and_then(|v| v.as_str());
+    let candidate = explicit.or_else(|| {
+        if is_google {
+            json.get("model").and_then(|v| v.as_str())
+        } else {
+            None
+        }
+    })?;
+    let clean = candidate.trim().strip_prefix("models/").unwrap_or(candidate.trim());
+    if clean.is_empty() { None } else { Some(clean.to_string()) }
+}
+
+fn format_telemetry_model(requested: &str, observed: Option<&str>) -> String {
+    let Some(mv) = observed.map(str::trim).filter(|s| !s.is_empty()) else {
+        return requested.to_string();
+    };
+    if mv.eq_ignore_ascii_case(requested) {
+        requested.to_string()
+    } else if mv.contains(requested) {
+        mv.to_string()
+    } else {
+        format!("{requested} ({mv})")
     }
 }
 
@@ -681,12 +753,20 @@ impl LlmClient {
 
         if let Some(arr) = sanitized_messages.as_array_mut() {
             sanitize_tool_pairing(arr);
-            // Strip prior-turn reasoning_content; keep intra-turn reasoning for DeepSeek/Qwen tool loops.
-            if let Some(last_user) = arr.iter().rposition(|m| m.get("role").and_then(|r| r.as_str()) == Some("user")) {
-                for msg in &mut arr[..last_user] {
-                    if let Some(obj) = msg.as_object_mut() {
-                        obj.remove("reasoning_content");
-                    }
+            // Strip prior-turn and non-tool-loop reasoning_content; keep active intra-turn tool reasoning for DeepSeek/Qwen.
+            let active_start = arr
+                .iter()
+                .rposition(|m| m.get("role").and_then(|r| r.as_str()) == Some("user"))
+                .unwrap_or(arr.len());
+            for (idx, msg) in arr.iter_mut().enumerate() {
+                let Some(obj) = msg.as_object_mut() else { continue };
+                let has_calls = obj.get("tool_calls").and_then(|v| v.as_array()).is_some_and(|a| !a.is_empty());
+                let empty_reasoning = obj
+                    .get("reasoning_content")
+                    .and_then(|v| v.as_str())
+                    .is_some_and(|s| s.trim().is_empty());
+                if idx < active_start || !has_calls || empty_reasoning {
+                    obj.remove("reasoning_content");
                 }
             }
         }
@@ -902,6 +982,8 @@ impl LlmClient {
         let mut has_emitted = false;
         let mut first_token_at: Option<std::time::Instant> = None;
         let mut last_token_at: Option<std::time::Instant> = None;
+        let is_google_model = self.config.base_url.contains("googleapis.com") || model.to_lowercase().contains("gemini");
+        let mut observed_model_version: Option<String> = None;
         let mut stats = UsageStats::default();
         let mut tool_calls_map: BTreeMap<usize, (String, String, String, Option<Value>)> = BTreeMap::new();
         let mut stream_err: Option<(anyhow::Error, bool, bool, Option<u64>)> = None;
@@ -968,6 +1050,9 @@ impl LlmClient {
                 }
 
                 parse_usage_and_timings(&json, &mut stats);
+                if let Some(mv) = extract_response_model_version(&json, is_google_model) {
+                    observed_model_version = Some(mv);
+                }
 
                 if let Some(choice) = json["choices"].get(0) {
                     if let Some(fr) = choice.get("finish_reason").and_then(|f| f.as_str()) {
@@ -1087,6 +1172,9 @@ impl LlmClient {
             _ => first_token_at.map(|f| f.elapsed().as_secs_f64()),
         };
         let opt_reasoning = if !full_reasoning.is_empty() { Some(full_reasoning) } else { None };
+        if let Ok(mut g) = self.last_model.lock() {
+            *g = format_telemetry_model(model, observed_model_version.as_deref());
+        }
         Ok((full_response, opt_reasoning, tool_calls, stats))
     }
 
@@ -1130,12 +1218,7 @@ impl LlmClient {
                     )
                     .await
                 {
-                    Ok(res) => {
-                        if let Ok(mut g) = self.last_model.lock() {
-                            *g = (*model).to_string();
-                        }
-                        return Ok(res);
-                    }
+                    Ok(res) => return Ok(res),
                     Err((err, retryable, can_retry_same, retry_after)) => {
                         last_err = err;
                         if !has_fallback && can_retry_same && attempt + 1 < max_attempts {
@@ -1715,5 +1798,100 @@ mod tests {
         c404.ensure_local_effort_levels("ollama-model").await;
         let cached = c404.props_cache.lock().unwrap().clone().unwrap();
         assert!(cached.2.is_empty());
+    }
+
+    #[test]
+    fn test_rolling_alias_model_version_formatting() {
+        let j1 = serde_json::json!({"modelVersion": "models/gemini-3.8-flash-001"});
+        assert_eq!(extract_response_model_version(&j1, true).as_deref(), Some("gemini-3.8-flash-001"));
+        assert_eq!(
+            format_telemetry_model("gemini-3.8-flash", Some("gemini-3.8-flash-001")),
+            "gemini-3.8-flash-001"
+        );
+        assert_eq!(
+            format_telemetry_model("gemini-4-carbon", Some("gemini-4-flash-lite")),
+            "gemini-4-carbon (gemini-4-flash-lite)"
+        );
+        let j2 = serde_json::json!({"model": "gemini-3.8-flash-preview"});
+        assert_eq!(extract_response_model_version(&j2, true).as_deref(), Some("gemini-3.8-flash-preview"));
+        assert_eq!(extract_response_model_version(&serde_json::json!({"model": "gpt-3.5-turbo"}), false), None);
+    }
+
+    #[test]
+    fn test_sanitize_tool_pairing_strict_schemas_and_wire_reasoning() {
+        let mut msgs = vec![
+            serde_json::json!({"role": "system", "content": null}),
+            serde_json::json!({"role": "assistant", "content": ""}),
+            serde_json::json!({
+                "role": "assistant",
+                "content": null,
+                "tool_calls": [
+                    {"id": "", "function": {"name": "read_file", "arguments": ""}},
+                    {"id": "call_0_0", "function": {"name": "list_dir", "arguments": "{\"path\":\".\"}"}}
+                ]
+            }),
+            serde_json::json!({"role": "tool", "tool_call_id": "call_0_0", "content": "ok"}),
+            serde_json::json!({"role": "tool", "tool_call_id": "call_0_0", "content": "dup"}),
+        ];
+        sanitize_tool_pairing(&mut msgs);
+        assert_eq!(msgs[0]["content"], "");
+        assert_eq!(msgs[1]["role"], "assistant");
+        let tcs = msgs[1]["tool_calls"].as_array().unwrap();
+        assert_ne!(tcs[0]["id"], tcs[1]["id"]);
+        assert_eq!(tcs[0]["type"], "function");
+        assert_eq!(tcs[0]["function"]["arguments"], "{}");
+        assert_eq!(msgs.iter().filter(|m| m["role"] == "tool").count(), 2);
+
+        let cfg = ProviderConfig {
+            base_url: "http://127.0.0.1:8080/v1/chat/completions".into(),
+            api_key: "not-needed".into(),
+            model: "Qwen3.8".into(),
+            fallback_models: Vec::new(),
+            max_tokens: 8192,
+        };
+        let client = LlmClient::new(cfg);
+        let chat = vec![
+            ChatMessage::user("hi"),
+            ChatMessage::assistant_with_reasoning("done", Some("completed thought".into())),
+        ];
+        let body = client.build_request_body(&chat, None);
+        assert!(body["messages"][1].get("reasoning_content").is_none());
+    }
+
+    #[tokio::test]
+    async fn test_stream_records_gemini_model_version_in_last_model() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            if let Ok((mut sock, _)) = listener.accept().await {
+                let mut buf = [0u8; 2048];
+                let _ = sock.read(&mut buf).await;
+                let sse = concat!(
+                    "data: {\"choices\":[{\"delta\":{\"content\":\"hi\"}}],\"modelVersion\":\"gemini-3.8-flash-202612\"}\n\n",
+                    "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n",
+                    "data: [DONE]\n\n"
+                );
+                let hdr = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                    sse.len(),
+                    sse
+                );
+                let _ = sock.write_all(hdr.as_bytes()).await;
+                let _ = sock.shutdown().await;
+            }
+        });
+
+        let client = LlmClient::new(ProviderConfig {
+            base_url: format!("http://{addr}/v1beta/openai/chat/completions"),
+            api_key: "test".into(),
+            model: "gemini-3.8-flash".into(),
+            fallback_models: Vec::new(),
+            max_tokens: 8192,
+        });
+        let (ans, _, _, _) = client.stream_chat_raw(&[ChatMessage::user("ping")], None, None, |_, _| {}).await.unwrap();
+        assert_eq!(ans, "hi");
+        assert_eq!(client.last_model(), "gemini-3.8-flash-202612");
     }
 }

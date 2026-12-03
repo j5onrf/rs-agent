@@ -21,6 +21,7 @@
 #   ├── plugins/mcp/servers.json         - "servers": {
 #   ├── plugins/railbot/Cargo.toml       - name = "railbot"
 #   ├── plugins/railbot/Readme.md        - Native Rust local HTTP+SSE web surface for `rs-agent` — zero changes to `rs-agen
+#   ├── plugins/railbot/botpack.json     - "crest": "",
 #   ├── plugins/railbot/launch.sh        - #!/usr/bin/env bash
 #   ├── plugins/railbot/railbot.desktop  - [Desktop Entry]
 #   ├── plugins/railbot/src/main.rs      - CLI Entrypoint & Runtime Loop
@@ -28,6 +29,8 @@
 #   ├── plugins/railbot/themes/claude.json - "name": "Claude",
 #   ├── plugins/railbot/themes/dark-default.json - "name": "Dark Default",
 #   ├── plugins/railbot/themes/darkbot.json - "name": "DarkBot",
+#   ├── plugins/railbot/themes/hydro.json - "name": "Hydro",
+#   ├── plugins/railbot/themes/noctalia.json - "name": "Noctalia",
 #   ├── plugins/railbot/themes/t3dark.json - "name": "T3 Dark",
 #   ├── plugins/t3code/Cargo.toml        - name = "t3code-bridge"
 #   ├── plugins/t3code/Readme.md         - A native Rust Agent Client Protocol (ACP) stdio bridge connecting the `rs-agent`
@@ -57,7 +60,6 @@
 #   ├── projects/groot/.gitkeep
 #   ├── projects/inkling2/.gitkeep
 #   ├── projects/lfm3/.gitkeep
-#   ├── projects/ling-tiny/.gitkeep
 #   ├── projects/nemo/.gitkeep
 #   ├── projects/qwen38/.gitkeep
 #   ├── projects/sage/.gitkeep
@@ -68,7 +70,7 @@
 #   ├── skills/humanizer.md              - Anti-AI Slop Humanizer Directive
 #   ├── skills/impeccable-ui.md          - Distilled Impeccable Operate/Polish rules for lightweight HTML/CSS product UI
 #   ├── skills/minimalist-ui.md          - Classic style skill, opt-in: it runs only when called by name. Editorial product UI with a warm monochrome palette, typographic contrast and flat bento grids.
-#   ├── skills/ponytail.md               - Ponytail Architecture Directive for Rs-Agent & RailBot
+#   ├── skills/ponytail.md               - Ponytail Architecture Directive for Rust
 #   ├── skills/ub-mode.md                - Uncle Bob Clean Code & Craftsmanship Directive
 #   ├── src/adapter.rs                   - fn: strip_line_gutters, normalize_params, heal_json_args
 #   ├── src/bridge.rs                    - fn: run_bridge
@@ -110,8 +112,8 @@
   L085: impl Default for RailConfig {
     L086: fn default() -> Self;
   }
-  L5511: async fn main() -> Result<()>;
-  L5532: mod tests;
+  L5514: async fn main() -> Result<()>;
+  L5535: mod tests;
 ```
 
 ### `plugins/t3code/src/main.rs`
@@ -181,11 +183,11 @@
 
 ### `src/adapter.rs`
 ```rust
-  L001: pub fn strip_line_gutters(text: &str) -> String; // Strips copied line gutters (e.g. "12: ", " 42 | ") while preserving timestamps (12:30:00) and code literals.
-  L049: pub fn normalize_params(map: &mut serde_json :: Map<String, serde_json :: Value>);
-  L139: pub fn heal_json_args(raw_args: &str) -> serde_json :: Value;
-  L276: pub fn repair_tool_args(_fn_name: &str, raw_args: &str) -> String;
-  L284: mod tests;
+  L039: pub fn strip_line_gutters(text: &str) -> String; // Strips copied line gutters (e.g. "12: ", " 42 | ") while preserving timestamps (12:30:00) and code literals.
+  L115: pub fn normalize_params(map: &mut serde_json :: Map<String, serde_json :: Value>);
+  L590: pub fn heal_json_args(raw_args: &str) -> serde_json :: Value;
+  L594: pub fn repair_tool_args(fn_name: &str, raw_args: &str) -> String;
+  L605: mod tests;
 ```
 
 ### `src/bridge.rs`
@@ -208,15 +210,15 @@
   }
   L203: pub struct LlmClient
   L211: pub fn is_local_endpoint(url: &str) -> bool;
-  L572: impl LlmClient {
-    L573: pub fn set_reasoning(&self, setting: Option<ReasoningSetting>);
-    L583: pub fn last_model(&self) -> String;
-    L587: pub fn new(config: ProviderConfig) -> Self;
-    L1157: pub async fn stream_chat_raw_with_reasoning<F>(&self, messages: &[ChatMessage], tools: Option<Value>, cancel_flag: Option<Arc<AtomicBool>>, reasoning_override: Option<Option<ReasoningSetting>>, mut on_chunk: F ,) -> Result<(String, Option<String>, Option<Vec<Value>>, UsageStats)>where F: FnMut(&str, bool) + Send ,;
-    L1176: pub async fn stream_chat_raw<F>(&self, messages: &[ChatMessage], tools: Option<Value>, cancel_flag: Option<Arc<AtomicBool>>, on_chunk: F ,) -> Result<(String, Option<String>, Option<Vec<Value>>, UsageStats)>where F: FnMut(&str, bool) + Send ,;
-    L1189: pub async fn stream_chat(&self, messages: &[ChatMessage], tools: Option<Value>, renderer: &mut StreamRenderer, spinner: &mut InlineSpinner ,) -> Result<(String, Option<String>, Option<Vec<Value>>, UsageStats)>;
+  L644: impl LlmClient {
+    L645: pub fn set_reasoning(&self, setting: Option<ReasoningSetting>);
+    L655: pub fn last_model(&self) -> String;
+    L659: pub fn new(config: ProviderConfig) -> Self;
+    L1240: pub async fn stream_chat_raw_with_reasoning<F>(&self, messages: &[ChatMessage], tools: Option<Value>, cancel_flag: Option<Arc<AtomicBool>>, reasoning_override: Option<Option<ReasoningSetting>>, mut on_chunk: F ,) -> Result<(String, Option<String>, Option<Vec<Value>>, UsageStats)>where F: FnMut(&str, bool) + Send ,;
+    L1259: pub async fn stream_chat_raw<F>(&self, messages: &[ChatMessage], tools: Option<Value>, cancel_flag: Option<Arc<AtomicBool>>, on_chunk: F ,) -> Result<(String, Option<String>, Option<Vec<Value>>, UsageStats)>where F: FnMut(&str, bool) + Send ,;
+    L1272: pub async fn stream_chat(&self, messages: &[ChatMessage], tools: Option<Value>, renderer: &mut StreamRenderer, spinner: &mut InlineSpinner ,) -> Result<(String, Option<String>, Option<Vec<Value>>, UsageStats)>;
   }
-  L1283: mod tests;
+  L1366: mod tests;
 ```
 
 ### `src/config.rs`
@@ -360,27 +362,27 @@
 
 ### `src/state.rs`
 ```rust
-  L007: pub enum CompactCmd { Now(usize), AutoOn, AutoOff }
-  L018: pub struct AppState { pub box_style: usize, pub pad: bool, pub show_thinking_summaries: Option<bool>, pub auto_compact: bool }
-  L032: impl Default for AppState {
-    L033: fn default() -> Self;
+  L009: pub enum CompactCmd { Now(usize), AutoOn, AutoOff }
+  L020: pub struct AppState { pub box_style: usize, pub pad: bool, pub show_thinking_summaries: Option<bool>, pub auto_compact: bool }
+  L034: impl Default for AppState {
+    L035: fn default() -> Self;
   }
-  L062: pub fn get_box_style() -> usize;
-  L077: pub fn set_box_style(style: usize);
-  L083: pub fn get_pad() -> bool;
-  L087: pub fn set_pad(pad: bool);
-  L093: pub fn get_show_thinking_summaries() -> Option<bool>;
-  L097: pub fn set_show_thinking_summaries(val: Option<bool>);
-  L103: pub struct WorkspaceSession { pub messages: Vec<ChatMessage>, pub ui_history: Option<serde_json :: Value>, pub last_stats: Option<serde_json :: Value>, ... (5 fields) }
-  L117: pub fn load_workspace_session(workspace: &Path) -> WorkspaceSession;
-  L124: pub fn save_workspace_session(workspace: &Path, session: &WorkspaceSession);
-  L145: pub fn clear_workspace_session(workspace: &Path);
-  L149: pub fn get_auto_compact() -> bool;
-  L153: pub fn set_auto_compact(enabled: bool);
-  L159: pub fn parse_compact_cmd(raw: &str) -> Option<CompactCmd>;
-  L285: pub fn compact_messages(workspace: Option<&Path>, history: &mut Vec<ChatMessage>, keep_turns: usize) -> usize; // Deterministically keeps `history[0]` (KV prefix) + last `keep_turns` turn groups; archives dropped turns to `.rs/history.md`.
-  L369: pub fn auto_compact_if_needed(workspace: &Path, history: &mut Vec<ChatMessage>, used_tokens: usize, max_ctx: usize ,) -> usize;
-  L392: mod tests;
+  L097: pub fn get_box_style() -> usize;
+  L112: pub fn set_box_style(style: usize);
+  L118: pub fn get_pad() -> bool;
+  L122: pub fn set_pad(pad: bool);
+  L128: pub fn get_show_thinking_summaries() -> Option<bool>;
+  L132: pub fn set_show_thinking_summaries(val: Option<bool>);
+  L138: pub struct WorkspaceSession { pub messages: Vec<ChatMessage>, pub ui_history: Option<serde_json :: Value>, pub last_stats: Option<serde_json :: Value>, ... (5 fields) }
+  L152: pub fn load_workspace_session(workspace: &Path) -> WorkspaceSession;
+  L159: pub fn save_workspace_session(workspace: &Path, session: &WorkspaceSession);
+  L165: pub fn clear_workspace_session(workspace: &Path);
+  L169: pub fn get_auto_compact() -> bool;
+  L173: pub fn set_auto_compact(enabled: bool);
+  L179: pub fn parse_compact_cmd(raw: &str) -> Option<CompactCmd>;
+  L502: pub fn compact_messages(workspace: Option<&Path>, history: &mut Vec<ChatMessage>, keep_turns: usize) -> usize; // Deterministically keeps `history[0]` (KV prefix) + last `keep_turns` turn groups; archives dropped turns to `.rs/history.md`.
+  L628: pub fn auto_compact_if_needed(workspace: &Path, history: &mut Vec<ChatMessage>, used_tokens: usize, max_ctx: usize ,) -> usize;
+  L640: mod tests;
 ```
 
 ### `src/stream.rs`
@@ -399,19 +401,19 @@
 
 ### `src/tools.rs`
 ```rust
-  L045: pub fn is_env_tool_blocked(fn_name: &str, args: &Value, boundary: &SecurityBoundary) -> bool;
-  L069: pub fn is_read_only_tool(name: &str) -> bool;
-  L074: pub fn get_tools_schema(tier: &ToolTier, delegate: bool) -> Value;
-  L105: pub async fn get_tools_schema_with_mcp(tier: &ToolTier, delegate: bool, mcp_servers: &[String], mcp_tools: &[String] ,) -> Value;
-  L291: impl Drop for SubagentDepthGuard {
-    L292: fn drop(&mut self);
+  L061: pub fn is_env_tool_blocked(fn_name: &str, args: &Value, boundary: &SecurityBoundary) -> bool;
+  L085: pub fn is_read_only_tool(name: &str) -> bool;
+  L090: pub fn get_tools_schema(tier: &ToolTier, delegate: bool) -> Value;
+  L121: pub async fn get_tools_schema_with_mcp(tier: &ToolTier, delegate: bool, mcp_servers: &[String], mcp_tools: &[String] ,) -> Value;
+  L307: impl Drop for SubagentDepthGuard {
+    L308: fn drop(&mut self);
   }
-  L297: pub fn read_task_spec(target_dir: &Path) -> Option<String>;
-  L312: pub fn is_task_complete(text: &str) -> bool;
-  L350: pub fn resilient_replace(original: &str, old_str: &str, new_str: &str) -> Result<String, String>; // 3-Stage Resilient Replacer (Exact -> Indent-Delta Whitespace -> Fuzzy)
-  L490: pub async fn execute_tool(name: &str, raw_args: &str, workspace: &Path, boundary: &SecurityBoundary ,) -> Result<String, String>;
-  L499: pub async fn execute_tool_with_auth(name: &str, raw_args: &str, workspace: &Path, boundary: &SecurityBoundary, preauthorized_cmd: bool ,) -> Result<String, String>;
-  L983: mod tests;
+  L313: pub fn read_task_spec(target_dir: &Path) -> Option<String>;
+  L328: pub fn is_task_complete(text: &str) -> bool;
+  L366: pub fn resilient_replace(original: &str, old_str: &str, new_str: &str) -> Result<String, String>; // 3-Stage Resilient Replacer (Exact -> Indent-Delta Whitespace -> Fuzzy)
+  L506: pub async fn execute_tool(name: &str, raw_args: &str, workspace: &Path, boundary: &SecurityBoundary ,) -> Result<String, String>;
+  L515: pub async fn execute_tool_with_auth(name: &str, raw_args: &str, workspace: &Path, boundary: &SecurityBoundary, preauthorized_cmd: bool ,) -> Result<String, String>;
+  L1065: mod tests;
 ```
 
 ### `src/ui.rs`
