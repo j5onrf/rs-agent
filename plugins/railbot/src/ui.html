@@ -267,7 +267,7 @@
   .center { position: relative; flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
   body.stream-fade .center::before { content: ""; position: absolute; top: 40px; left: 0; right: 10px; height: 22px; background: linear-gradient(to bottom, var(--bg) 0%, color-mix(in srgb, var(--bg) 65%, transparent) 45%, transparent 100%); pointer-events: none; z-index: 5; }
   body.stream-fade .composer-wrap::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 22px; background: linear-gradient(to top, var(--bg) 0%, color-mix(in srgb, var(--bg) 65%, transparent) 45%, transparent 100%); pointer-events: none; z-index: 5; }
-  .stream { flex: 1; overflow-y: auto; padding: 18px 24px 124px; scroll-padding-bottom: 124px; display: flex; flex-direction: column; gap: 14px; scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--muted) 35%, transparent) transparent; }
+  .stream { flex: 1; overflow-y: auto; padding: 18px 24px 144px; scroll-padding-bottom: 144px; display: flex; flex-direction: column; gap: 14px; scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--muted) 35%, transparent) transparent; }
   .proj-list, .file-list, .modal-pane, .diff-box { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--muted) 35%, transparent) transparent; }
   .stream::-webkit-scrollbar, .proj-list::-webkit-scrollbar, .file-list::-webkit-scrollbar, .modal-pane::-webkit-scrollbar, .dir-list::-webkit-scrollbar, .diff-box::-webkit-scrollbar { width: 6px; height: 6px; }
   .stream::-webkit-scrollbar-track, .proj-list::-webkit-scrollbar-track, .file-list::-webkit-scrollbar-track, .modal-pane::-webkit-scrollbar-track, .dir-list::-webkit-scrollbar-track, .diff-box::-webkit-scrollbar-track { background: transparent; }
@@ -1135,19 +1135,24 @@ function applyAppearance(next) {
   if (att) att.style.display = cfg.showAttach === true ? "inline-flex" : "none";
   renderBrandLogo(cfg);
   resizeInput();
+  syncStreamPad();
+}
+function syncStreamPad() {
+  const cw = document.querySelector(".composer-wrap"), st = $("stream");
+  if (!cw || !st) return;
+  const atBottom = st.scrollHeight - st.scrollTop - st.clientHeight < 32;
+  const extra = document.body.classList.contains("stream-fade") ? 36 : 20;
+  const pad = `${cw.offsetHeight + extra}px`;
+  if (st.style.paddingBottom !== pad) {
+    st.style.paddingBottom = pad;
+    st.style.scrollPaddingBottom = pad;
+    if (atBottom) st.scrollTop = st.scrollHeight;
+  }
 }
 applyAppearance();
 if (typeof ResizeObserver !== "undefined") {
-  const cw = document.querySelector(".composer-wrap"), st = $("stream");
-  if (cw && st) new ResizeObserver(() => {
-    const atBottom = st.scrollHeight - st.scrollTop - st.clientHeight < 32;
-    const pad = `${cw.offsetHeight + 8}px`;
-    if (st.style.paddingBottom !== pad) {
-      st.style.paddingBottom = pad;
-      st.style.scrollPaddingBottom = pad;
-      if (atBottom) st.scrollTop = st.scrollHeight;
-    }
-  }).observe(cw);
+  const cw = document.querySelector(".composer-wrap");
+  if (cw) new ResizeObserver(syncStreamPad).observe(cw);
 }
 
 const SLASH_CMDS = [
