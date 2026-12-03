@@ -10,6 +10,7 @@ pub struct UsageStats {
     pub total_tokens: usize,
     pub predicted_tps: Option<f64>,
     pub decode_secs: Option<f64>,
+    pub hit_length_limit: bool,
 }
 
 pub struct StreamRenderer {

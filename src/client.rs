@@ -1058,6 +1058,7 @@ impl LlmClient {
                     if let Some(fr) = choice.get("finish_reason").and_then(|f| f.as_str()) {
                         saw_finish = true;
                         if fr == "length" {
+                            stats.hit_length_limit = true;
                             eprintln!("\n[Notice: LLM generation reached token limit]");
                         }
                     }

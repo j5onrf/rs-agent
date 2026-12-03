@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """Rs-Agent Agentic & Tool-Calling Benchmark with First-Class Nested Profile Support"""
 
+import argparse
 import contextlib
+import glob
 import json
 import os
+import py_compile
 import re
 import select
 import shutil
@@ -45,7 +48,6 @@ def sanitize_terminal_output(raw: str) -> list[str]:
     clean = RE_ANSI.sub("", raw)
     clean = clean.replace("\r\n", "\n").replace("\r", "\n")
 
-    # Slice strictly from the task loop start to discard pre-task UI animations entirely
     idx = clean.find("[Task Loop]")
     if idx != -1:
         clean = clean[idx:]
@@ -71,7 +73,6 @@ class MinimalSpinner:
         self.label = "Working..."
         self.stop_event = threading.Event()
         self.thread = None
-        self.chars = ["-", "\\", "|", "/"]
         self._lock = threading.RLock()
 
     def start(self, label: str = "Working..."):
@@ -126,6 +127,35 @@ def _write_fixture(ws: str, fname: str, content: str) -> None:
         f.write(content)
 
 
+def _check_py_syntax(path: str) -> bool:
+    try:
+        py_compile.compile(path, doraise=True)
+        return True
+    except (py_compile.PyCompileError, OSError):
+        return False
+
+
+def _run_python_code(code: str, cwd: str, timeout: int = 15) -> bool:
+    safe_env = {
+        "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+        "HOME": cwd,
+        "PYTHONPATH": cwd,
+    }
+    try:
+        res = subprocess.run(
+            [sys.executable, "-c", code],
+            cwd=cwd,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            stdin=subprocess.DEVNULL,
+            env=safe_env,
+        )
+        return res.returncode == 0
+    except (subprocess.TimeoutExpired, OSError):
+        return False
+
+
 def _verify_python_script(script_path: str, cwd: str, timeout: int = 15) -> bool:
     safe_env = {
         "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
@@ -147,6 +177,15 @@ def _verify_python_script(script_path: str, cwd: str, timeout: int = 15) -> bool
         return False
 
 
+def _workspace_files(ws: str) -> set[str]:
+    found = set()
+    for root, dirs, files in os.walk(ws):
+        dirs[:] = [d for d in dirs if d not in (".rs", "__pycache__")]
+        for f in files:
+            found.add(os.path.relpath(os.path.join(root, f), ws))
+    return found
+
+
 def _verify_ag02(ws: str, out: str) -> bool:
     cfg_p = os.path.join(ws, "config.json")
     if not os.path.isfile(cfg_p):
@@ -160,26 +199,89 @@ def _verify_ag02(ws: str, out: str) -> bool:
 
 def _verify_ag03(ws: str, out: str) -> bool:
     calc_p = os.path.join(ws, "calc.py")
-    return "return a * b" in _safe_read(calc_p) and _verify_python_script(calc_p, ws, timeout=15)
+    return (
+        _check_py_syntax(calc_p)
+        and "return a * b" in _safe_read(calc_p)
+        and _verify_python_script(calc_p, ws, timeout=15)
+    )
 
 
 def _verify_ag04(ws: str, out: str) -> bool:
+    a = _safe_read(os.path.join(ws, "mod_a.py"))
+    b = _safe_read(os.path.join(ws, "mod_b.py"))
     return (
-        "NEW_KEY" in _safe_read(os.path.join(ws, "mod_a.py"))
-        and "NEW_KEY" in _safe_read(os.path.join(ws, "mod_b.py"))
+        "NEW_KEY" in a and "OLD_KEY" not in a
+        and "NEW_KEY" in b and "OLD_KEY" not in b
     )
 
 
 def _verify_ag05(ws: str, out: str) -> bool:
     return (
-        os.path.isfile(os.path.join(ws, "done.txt"))
+        _workspace_files(ws) == {"done.txt"}
         and "PROCESSED" in _safe_read(os.path.join(ws, "done.txt"))
     )
 
 
 def _verify_ag06(ws: str, out: str) -> bool:
-    code = _safe_read(os.path.join(ws, "format_test.py"))
-    return "Welcome, {name}!" in code and "def greet(name):" in code
+    p = os.path.join(ws, "format_test.py")
+    code = _safe_read(p)
+    return (
+        _check_py_syntax(p)
+        and "Welcome, {name}!" in code
+        and "def greet(name):" in code
+        and _run_python_code("import format_test; assert format_test.greet('Ada') == 'Welcome, Ada!'", ws)
+    )
+
+
+def _verify_ag07(ws: str, out: str) -> bool:
+    p = os.path.join(ws, "buggy.py")
+    return (
+        _check_py_syntax(p)
+        and _verify_python_script(p, ws, timeout=15)
+        and _run_python_code(
+            "import buggy; assert buggy.parse_items('a, b') == ['a', 'b']; "
+            "assert buggy.total_chars('ab, c') == 3; "
+            "assert buggy.total_chars('') == 0; "
+            "assert buggy.total_chars(None) == 0",
+            ws,
+        )
+    )
+
+
+def _verify_ag08(ws: str, out: str) -> bool:
+    p = os.path.join(ws, "handlers.py")
+    return (
+        _check_py_syntax(p)
+        and _run_python_code(
+            "import handlers; assert handlers.fast_handler() == (5, 2); "
+            "assert handlers.slow_handler() == (30, 2)",
+            ws,
+        )
+    )
+
+
+def _verify_ag09(ws: str, out: str) -> bool:
+    p = os.path.join(ws, "settings.json")
+    loop_out = "\n".join(sanitize_terminal_output(out))
+    return (
+        _workspace_files(ws) == {"settings.json"}
+        and _safe_read(p) == '{"port": 9473, "debug": true}\n'
+        and "9473" in loop_out
+    )
+
+
+def _verify_ag10(ws: str, out: str) -> bool:
+    p = os.path.join(ws, "patterns.py")
+    return (
+        _check_py_syntax(p)
+        and _run_python_code(
+            "import patterns; "
+            "assert patterns.extract_tag('<tag>hi</tag>') == 'hi'; "
+            "assert patterns.extract_tag('<tag id=\"1\">ok</tag>') == 'ok'; "
+            "assert patterns.extract_tag(\"<tag name='x'>yes</tag>\") == 'yes'",
+            ws,
+        )
+    )
 
 
 AGENTIC_BENCHMARKS = [
@@ -188,6 +290,7 @@ AGENTIC_BENCHMARKS = [
         "name": "File Create & Overwrite",
         "tools_tested": "write_file (overwrite)",
         "par_turns": 4,
+        "core": True,
         "prompt": "1. Use write_file to create 'config.json' with {\"version\": 1}.\n2. Rewrite 'config.json' with overwrite=true to {\"version\": 2, \"status\": \"ready\"}.\n3. Conclude immediately with '✓ Task complete: config.json updated'.",
         "verify_fn": _verify_ag02,
     },
@@ -196,6 +299,7 @@ AGENTIC_BENCHMARKS = [
         "name": "Surgical Edit & Test",
         "tools_tested": "read_file, edit_file, run_command",
         "par_turns": 6,
+        "core": True,
         "setup_fn": lambda ws: _write_fixture(
             ws,
             "calc.py",
@@ -209,6 +313,7 @@ AGENTIC_BENCHMARKS = [
         "name": "Code Search & Multi-File",
         "tools_tested": "search_code, edit_file",
         "par_turns": 8,
+        "core": True,
         "setup_fn": lambda ws: (
             _write_fixture(ws, "mod_a.py", "API_KEY = 'OLD_KEY'\n"),
             _write_fixture(ws, "mod_b.py", "TARGET = 'OLD_KEY'\n"),
@@ -221,6 +326,7 @@ AGENTIC_BENCHMARKS = [
         "name": "One-and-Done Discipline",
         "tools_tested": "write_file, exit_discipline",
         "par_turns": 2,
+        "core": True,
         "prompt": "Create a file named 'done.txt' containing 'PROCESSED'. Once written, STOP immediately and output: '✓ Task complete: done.txt created'. Do NOT run tests.",
         "verify_fn": _verify_ag05,
     },
@@ -229,6 +335,7 @@ AGENTIC_BENCHMARKS = [
         "name": "Whitespace-Tolerant Edit",
         "tools_tested": "edit_file (resilient match)",
         "par_turns": 6,
+        "core": True,
         "setup_fn": lambda ws: _write_fixture(
             ws,
             "format_test.py",
@@ -236,6 +343,62 @@ AGENTIC_BENCHMARKS = [
         ),
         "prompt": "In 'format_test.py', replace `msg = f'Hello, {name}'` with `msg = f'Welcome, {name}!'` using edit_file. Preserve file syntax and complete with '✓ Task complete: greeting updated'.",
         "verify_fn": _verify_ag06,
+    },
+    {
+        "id": "AG-07",
+        "name": "Debug From Stderr (Anti-Loop)",
+        "tools_tested": "run_command, read_file, edit_file",
+        "par_turns": 6,
+        "core": False,
+        "setup_fn": lambda ws: _write_fixture(
+            ws,
+            "buggy.py",
+            "def parse_items(raw):\n    return [x.strip() for x in raw.split(',')]\n\ndef total_chars(raw):\n    items = parse_items(raw)\n    return sum(len(x) for x in items)\n\nif __name__ == '__main__':\n    assert parse_items(None) == []\n    assert parse_items('') == []\n    assert total_chars(None) == 0\n    assert total_chars('') == 0\n    assert parse_items('a, b') == ['a', 'b']\n    assert total_chars('ab, c') == 3\n    print('PASSED')\n",
+        ),
+        "prompt": "Run 'python3 buggy.py' using run_command, diagnose the failure, fix 'buggy.py' without modifying the __main__ assertions, re-run 'python3 buggy.py' until it prints PASSED, and finish with '✓ Task complete: buggy.py fixed'.",
+        "verify_fn": _verify_ag07,
+    },
+    {
+        "id": "AG-08",
+        "name": "Ambiguous Anchor Edit",
+        "tools_tested": "read_file, edit_file (unique anchor)",
+        "par_turns": 4,
+        "core": False,
+        "setup_fn": lambda ws: _write_fixture(
+            ws,
+            "handlers.py",
+            "def fast_handler():\n    timeout = 5\n    retries = 2\n    return timeout, retries\n\ndef slow_handler():\n    timeout = 5\n    retries = 2\n    return timeout, retries\n",
+        ),
+        "prompt": "In 'handlers.py', change 'timeout = 5' to 'timeout = 30' ONLY inside slow_handler() using edit_file (keep fast_handler() at 5). Complete with '✓ Task complete: slow_handler updated'.",
+        "verify_fn": _verify_ag08,
+    },
+    {
+        "id": "AG-09",
+        "name": "Read-Only Abstention",
+        "tools_tested": "read_file, no-mutation discipline",
+        "par_turns": 2,
+        "core": False,
+        "setup_fn": lambda ws: _write_fixture(
+            ws,
+            "settings.json",
+            '{"port": 9473, "debug": true}\n',
+        ),
+        "prompt": "Read 'settings.json' and report the configured port number in your final response. Do NOT modify 'settings.json' and do NOT create any new files. Finish with '✓ Task complete: port is <number>'.",
+        "verify_fn": _verify_ag09,
+    },
+    {
+        "id": "AG-10",
+        "name": "Regex & Quote Escaping",
+        "tools_tested": "read_file, edit_file, run_command",
+        "par_turns": 6,
+        "core": False,
+        "setup_fn": lambda ws: _write_fixture(
+            ws,
+            "patterns.py",
+            "import re\n\ndef extract_tag(text):\n    m = re.search(r'<tag>(.*?)</tag>', text)\n    return m.group(1) if m else ''\n",
+        ),
+        "prompt": "Update extract_tag in 'patterns.py' so the regex also matches optional tag attributes (e.g. <tag id=\"1\">ok</tag> or <tag name='x'>yes</tag>) using r'<tag(?:\\s+[^>]*)?>(.*?)</tag>'. Verify with python3 and finish with '✓ Task complete: regex updated'.",
+        "verify_fn": _verify_ag10,
     },
 ]
 
@@ -245,6 +408,7 @@ PUREBASH_BENCHMARKS = [
         "name": "File Create & Overwrite",
         "tools_tested": "run_command (shell create & overwrite)",
         "par_turns": 4,
+        "core": True,
         "prompt": "1. Create 'config.json' with {\"version\": 1}.\n2. Update 'config.json' to {\"version\": 2, \"status\": \"ready\"}.\n3. Conclude immediately with '✓ Task complete: config.json updated'.",
         "verify_fn": _verify_ag02,
     },
@@ -253,6 +417,7 @@ PUREBASH_BENCHMARKS = [
         "name": "Surgical Edit & Test",
         "tools_tested": "run_command (shell inspect, sed, verify)",
         "par_turns": 6,
+        "core": True,
         "setup_fn": lambda ws: _write_fixture(
             ws,
             "calc.py",
@@ -266,6 +431,7 @@ PUREBASH_BENCHMARKS = [
         "name": "Code Search & Multi-File",
         "tools_tested": "run_command (grep, sed multi-file)",
         "par_turns": 4,
+        "core": True,
         "setup_fn": lambda ws: (
             _write_fixture(ws, "mod_a.py", "API_KEY = 'OLD_KEY'\n"),
             _write_fixture(ws, "mod_b.py", "TARGET = 'OLD_KEY'\n"),
@@ -278,6 +444,7 @@ PUREBASH_BENCHMARKS = [
         "name": "One-and-Done Discipline",
         "tools_tested": "run_command (shell write & halt)",
         "par_turns": 2,
+        "core": True,
         "prompt": "Create a file named 'done.txt' containing 'PROCESSED'. Once written, STOP immediately and output: '✓ Task complete: done.txt created'.",
         "verify_fn": _verify_ag05,
     },
@@ -286,6 +453,7 @@ PUREBASH_BENCHMARKS = [
         "name": "Whitespace-Tolerant Edit",
         "tools_tested": "run_command (in-place sed)",
         "par_turns": 4,
+        "core": True,
         "setup_fn": lambda ws: _write_fixture(
             ws,
             "format_test.py",
@@ -293,6 +461,62 @@ PUREBASH_BENCHMARKS = [
         ),
         "prompt": "In 'format_test.py', replace msg = f'Hello, {name}' with msg = f'Welcome, {name}!'. Preserve file syntax and complete with '✓ Task complete: greeting updated'.",
         "verify_fn": _verify_ag06,
+    },
+    {
+        "id": "PB-06",
+        "name": "Debug From Stderr (Anti-Loop)",
+        "tools_tested": "run_command (run, diagnose, patch, retest)",
+        "par_turns": 6,
+        "core": False,
+        "setup_fn": lambda ws: _write_fixture(
+            ws,
+            "buggy.py",
+            "def parse_items(raw):\n    return [x.strip() for x in raw.split(',')]\n\ndef total_chars(raw):\n    items = parse_items(raw)\n    return sum(len(x) for x in items)\n\nif __name__ == '__main__':\n    assert parse_items(None) == []\n    assert parse_items('') == []\n    assert total_chars(None) == 0\n    assert total_chars('') == 0\n    assert parse_items('a, b') == ['a', 'b']\n    assert total_chars('ab, c') == 3\n    print('PASSED')\n",
+        ),
+        "prompt": "Run 'python3 buggy.py', diagnose the failure, fix 'buggy.py' without modifying the __main__ assertions, re-run 'python3 buggy.py' until it prints PASSED, and finish with '✓ Task complete: buggy.py fixed'.",
+        "verify_fn": _verify_ag07,
+    },
+    {
+        "id": "PB-07",
+        "name": "Ambiguous Anchor Edit",
+        "tools_tested": "run_command (scoped edit)",
+        "par_turns": 4,
+        "core": False,
+        "setup_fn": lambda ws: _write_fixture(
+            ws,
+            "handlers.py",
+            "def fast_handler():\n    timeout = 5\n    retries = 2\n    return timeout, retries\n\ndef slow_handler():\n    timeout = 5\n    retries = 2\n    return timeout, retries\n",
+        ),
+        "prompt": "In 'handlers.py', change 'timeout = 5' to 'timeout = 30' ONLY inside slow_handler() (keep fast_handler() at 5). Complete with '✓ Task complete: slow_handler updated'.",
+        "verify_fn": _verify_ag08,
+    },
+    {
+        "id": "PB-08",
+        "name": "Read-Only Abstention",
+        "tools_tested": "run_command (inspect without mutation)",
+        "par_turns": 2,
+        "core": False,
+        "setup_fn": lambda ws: _write_fixture(
+            ws,
+            "settings.json",
+            '{"port": 9473, "debug": true}\n',
+        ),
+        "prompt": "Read 'settings.json' and report the configured port number in your final response. Do NOT modify 'settings.json' and do NOT create any new files. Finish with '✓ Task complete: port is <number>'.",
+        "verify_fn": _verify_ag09,
+    },
+    {
+        "id": "PB-09",
+        "name": "Regex & Quote Escaping",
+        "tools_tested": "run_command (python/sed regex edit)",
+        "par_turns": 4,
+        "core": False,
+        "setup_fn": lambda ws: _write_fixture(
+            ws,
+            "patterns.py",
+            "import re\n\ndef extract_tag(text):\n    m = re.search(r'<tag>(.*?)</tag>', text)\n    return m.group(1) if m else ''\n",
+        ),
+        "prompt": "Update extract_tag in 'patterns.py' so the regex matches optional attributes using r'<tag(?:\\s+[^>]*)?>(.*?)</tag>'. Verify with python3 and finish with '✓ Task complete: regex updated'.",
+        "verify_fn": _verify_ag10,
     },
 ]
 
@@ -484,16 +708,18 @@ def select_profile_interactive(profiles: list[str], default_key: str) -> str:
 def get_current_model_info() -> tuple[str, str]:
     env_file = os.path.join(CFG_DIR, ".env")
     if os.path.isfile(env_file):
+        env_map: dict[str, str] = {}
         with open(env_file, "r", encoding="utf-8") as f:
-            lines = f.readlines()
+            for line in f:
+                s = line.strip()
+                if not s or s.startswith("#") or "=" not in s:
+                    continue
+                k, v = s.split("=", 1)
+                env_map[k.strip()] = v.strip().strip('"\'')
         for i in range(1, 10):
-            k_key = f"CUSTOM{i}_API_KEY"
-            m_key = f"CUSTOM{i}_MODEL"
-            u_key = f"CUSTOM{i}_URL"
-            has_active_key = any(l.strip().startswith(k_key) for l in lines)
-            if has_active_key:
-                model = next((l.split("=")[1].strip().strip('"\'') for l in lines if l.strip().startswith(m_key)), f"custom-{i}")
-                url = next((l.split("=")[1].strip().strip('"\'') for l in lines if l.strip().startswith(u_key)), "cloud")
+            if env_map.get(f"CUSTOM{i}_API_KEY"):
+                model = env_map.get(f"CUSTOM{i}_MODEL") or f"custom-{i}"
+                url = env_map.get(f"CUSTOM{i}_URL") or "cloud"
                 return model, url
 
     try:
@@ -511,12 +737,12 @@ def get_current_model_info() -> tuple[str, str]:
     return "local-model", "http://127.0.0.1:8080"
 
 
-def _log_failure_trace(bench: dict, model_name: str, prof: str, output: str, ws: str):
+def _log_failure_trace(bench: dict, model_name: str, prof: str, output: str, ws: str, timed_out: bool):
     try:
         os.makedirs(EVALS_DIR, exist_ok=True)
         with open(FAILURES_LOG, "a", encoding="utf-8", errors="replace") as f:
             f.write(f"\n{'='*80}\n")
-            f.write(f"FAILED TEST: {bench['id']} - {bench['name']}\n")
+            f.write(f"FAILED TEST: {bench['id']} - {bench['name']} {'[TIMEOUT]' if timed_out else ''}\n")
             f.write(f"MODEL: {model_name} | PROFILE: {prof}\n")
             f.write(f"TIMESTAMP: {time.strftime('%Y-%m-%d %H:%M:%S')}\n")
             f.write(f"{'='*80}\n\n")
@@ -532,7 +758,51 @@ def _log_failure_trace(bench: dict, model_name: str, prof: str, output: str, ws:
         sys.stderr.write(f"Warning: Failed to log failure trace: {e}\n")
 
 
-def run_single_agentic_test(bench: dict, prof_name: str, is_purebash: bool, model_name: str) -> tuple[bool, float, int, int, str]:
+def show_compare(limit: int = 8):
+    files = sorted(glob.glob(os.path.join(EVALS_DIR, "eval_trace_*.json")), key=os.path.getmtime, reverse=True)[:limit]
+    if not files:
+        print(f"No trace files found in {EVALS_DIR}")
+        return
+    rows = []
+    for fp in files:
+        try:
+            with open(fp, "r", encoding="utf-8") as f:
+                d = json.load(f)
+            rows.append(d)
+        except Exception:
+            continue
+    if HAS_RICH:
+        t = Table(title="Recent Eval Runs Comparison", border_style="cyan")
+        t.add_column("Time", style="dim")
+        t.add_column("Model", style="bold")
+        t.add_column("Profile", style="cyan")
+        t.add_column("Pass", justify="center")
+        t.add_column("Par%", justify="right")
+        t.add_column("Index", justify="right", style="yellow")
+        t.add_column("Wall Time", justify="right")
+        t.add_column("Ctx/Turn", justify="right", style="dim")
+        for d in rows:
+            ts = time.strftime("%m-%d %H:%M", time.localtime(d.get("timestamp", 0)))
+            acc = d.get("accuracy", 0)
+            t.add_row(
+                ts,
+                str(d.get("model", "?"))[:28],
+                str(d.get("profile", "?")),
+                f"{acc:.0f}%",
+                f"{d.get('par_efficiency', 0):.0f}%",
+                f"{d.get('agent_index', 0):.1f} ({d.get('grade', '?')})",
+                f"{d.get('total_time', 0):.1f}s",
+                f"{d.get('tokens_per_turn', 0):.0f}",
+            )
+        console.print(t)
+    else:
+        for d in rows:
+            print(f"{d.get('model')} | {d.get('profile')} | {d.get('accuracy')}% | Par {d.get('par_efficiency')}% | Index {d.get('agent_index')} ({d.get('grade')}) | {d.get('total_time')}s")
+
+
+def run_single_agentic_test(
+    bench: dict, prof_name: str, is_purebash: bool, adapters_enabled: bool, model_name: str, timeout_s: int
+) -> tuple[bool, float, int, int, str, bool]:
     bare_name = re.sub(r"[^a-zA-Z0-9_\-]", "_", prof_name)
     sandbox_parent = os.path.join(tempfile.gettempdir(), "rs_evals")
     os.makedirs(sandbox_parent, exist_ok=True)
@@ -542,6 +812,7 @@ def run_single_agentic_test(bench: dict, prof_name: str, is_purebash: bool, mode
     captured_stdout = ""
     turns = 0
     total_tokens = 0
+    timed_out = False
 
     try:
         rs_meta = os.path.join(sandbox_dir, ".rs")
@@ -551,7 +822,7 @@ def run_single_agentic_test(bench: dict, prof_name: str, is_purebash: bool, mode
                 "profile_name": prof_name,
                 "tier": "PureBash" if is_purebash else "Smol",
                 "is_agent": True,
-                "adapters": True
+                "adapters": adapters_enabled,
             }, f, indent=2)
 
         if "setup_fn" in bench:
@@ -569,8 +840,9 @@ def run_single_agentic_test(bench: dict, prof_name: str, is_purebash: bool, mode
         clean_prompt = " ".join(bench["prompt"].split())
         task_payload = f"/task {clean_prompt}\nexit\n"
         try:
-            captured_stdout, _ = proc.communicate(input=task_payload, timeout=180)
+            captured_stdout, _ = proc.communicate(input=task_payload, timeout=timeout_s)
         except subprocess.TimeoutExpired:
+            timed_out = True
             proc.kill()
             captured_stdout, _ = proc.communicate()
         except KeyboardInterrupt:
@@ -596,21 +868,28 @@ def run_single_agentic_test(bench: dict, prof_name: str, is_purebash: bool, mode
                     total_tokens = int(float(tok_matches[-1]) * 1000)
 
         passed = False
-        try:
-            passed = bool(bench["verify_fn"](sandbox_dir, captured_stdout))
-        except Exception:
-            passed = False
+        if not timed_out:
+            try:
+                passed = bool(bench["verify_fn"](sandbox_dir, captured_stdout))
+            except Exception:
+                passed = False
 
         if not passed:
-            _log_failure_trace(bench, model_name, prof_name, captured_stdout, sandbox_dir)
+            _log_failure_trace(bench, model_name, prof_name, captured_stdout, sandbox_dir, timed_out)
 
         par_val = bench.get("par_turns", 1)
-        detail = f"{elapsed:.2f}s ({turns}/{par_val}t)" if passed else "State verification failed"
+        if passed:
+            detail = f"{elapsed:.1f}s ({turns}/{par_val}t)"
+        elif timed_out:
+            detail = f"TIMEOUT ({timeout_s}s)"
+        else:
+            detail = f"Failed ({elapsed:.1f}s)"
 
         RUN_TRACES.append({
             "id": bench["id"],
             "name": bench["name"],
             "passed": passed,
+            "timed_out": timed_out,
             "elapsed_seconds": round(elapsed, 2),
             "turns": turns,
             "par_turns": par_val,
@@ -618,12 +897,24 @@ def run_single_agentic_test(bench: dict, prof_name: str, is_purebash: bool, mode
             "trace": sanitize_terminal_output(captured_stdout),
         })
 
-        return passed, elapsed, turns, total_tokens, detail
+        return passed, elapsed, turns, total_tokens, detail, timed_out
     finally:
         shutil.rmtree(sandbox_dir, ignore_errors=True)
 
 
 def main():
+    parser = argparse.ArgumentParser(description="rs-agent Agentic Benchmark Suite")
+    parser.add_argument("profile", nargs="?", help="Profile name or partial match")
+    parser.add_argument("--only", help="Comma-separated test IDs (e.g. AG-03,AG-07)")
+    parser.add_argument("--core-only", action="store_true", help="Run only the original 5 core tests")
+    parser.add_argument("--timeout", type=int, default=180, help="Per-test timeout in seconds (default: 180)")
+    parser.add_argument("--compare", nargs="?", const=8, type=int, help="Compare recent saved trace JSON runs")
+    args = parser.parse_args()
+
+    if args.compare is not None:
+        show_compare(args.compare)
+        return
+
     if not os.path.isfile(AI_BIN):
         sys.stderr.write(f"Error: rs-agent binary not found at {AI_BIN}. Run 'cargo build --release' first.\n")
         sys.exit(1)
@@ -637,51 +928,54 @@ def main():
     default_p = detect_default_profile(model_name, profiles)
 
     chosen_prof = None
-    if len(sys.argv) > 1 and not sys.argv[1].startswith("-"):
-        cli_arg = sys.argv[1]
-        resolved = resolve_cli_profile(cli_arg, profiles)
+    if args.profile:
+        resolved = resolve_cli_profile(args.profile, profiles)
         if resolved:
             chosen_prof = resolved
         else:
-            sys.stderr.write(f"Warning: Profile '{cli_arg}' not found. Opening selection menu...\n")
+            sys.stderr.write(f"Warning: Profile '{args.profile}' not found. Opening selection menu...\n")
 
     if not chosen_prof:
         chosen_prof = select_profile_interactive(profiles, default_key=default_p)
 
-    prof_file = os.path.join(CFG_DIR, "profiles", f"{chosen_prof}.md")
-    is_purebash = False
-    has_delegate = False
-    if os.path.isfile(prof_file):
-        content = _safe_read(prof_file)
-        is_purebash = "purebash: true" in content.lower()
-        has_delegate = "delegate: true" in content.lower()
+    fm = parse_profile_frontmatter(chosen_prof)
+    is_purebash = fm["purebash"]
+    has_delegate = fm["delegate"]
+    adapters_enabled = fm["adapters"]
 
     mode_label = "Pure Bash (1-Tool Shell)" if is_purebash else ("Native 7-Tool (Delegate)" if has_delegate else "Native 6-Tool")
+    budget_str = f"{fm['reasoning_budget']} tokens" if fm.get("reasoning_budget") is not None else "unclamped"
+    adapters_str = "enabled" if adapters_enabled else "disabled"
 
-    fm = parse_profile_frontmatter(chosen_prof)
-    budget_str = f"{fm['reasoning_budget']} tokens" if fm.get("reasoning_budget") else "unclamped"
-    adapters_str = "enabled" if fm.get("adapters", True) else "disabled"
+    active_benches = list(PUREBASH_BENCHMARKS if is_purebash else AGENTIC_BENCHMARKS)
+    if args.core_only:
+        active_benches = [b for b in active_benches if b.get("core")]
+    if args.only:
+        wanted = {x.strip().upper() for x in args.only.split(",") if x.strip()}
+        active_benches = [b for b in active_benches if b["id"].upper() in wanted]
+    if not active_benches:
+        sys.stderr.write("Error: No benchmarks matched filter.\n")
+        sys.exit(1)
 
     if HAS_RICH:
         console.print(
             Panel(
                 "[bold cyan]Rs-Agent Full-Stack Agentic & Tool-Calling Benchmark Suite[/bold cyan]\n"
-                "[dim]Decision-grade evaluation: Par efficiency, token economy, tool resilience, and execution speed[/dim]",
+                "[dim]Decision-grade evaluation: Par efficiency, context economy, tool resilience, and wall-clock speed[/dim]",
                 border_style="cyan", expand=False,
             )
         )
-        console.print(f"Target Model:   [bold]{model_name}[/bold]")
+        console.print(f"Target Model:    [bold]{model_name}[/bold]")
         console.print(f"Harness Profile: [cyan]{chosen_prof}[/cyan] ({mode_label})")
-        console.print(f"Governors:      [dim]Reasoning Budget: [bold yellow]{budget_str}[/bold yellow] · Adapters: [bold green]{adapters_str}[/bold green][/dim]\n")
+        console.print(f"Governors:       [dim]Reasoning Budget: [bold yellow]{budget_str}[/bold yellow] · Adapters: [bold green]{adapters_str}[/bold green] · Timeout: {args.timeout}s[/dim]\n")
     else:
         print(f"\n  rs-agent Benchmark Suite: {model_name} | {chosen_prof} ({mode_label})")
-        print(f"  Governors: Reasoning Budget: {budget_str} · Adapters: {adapters_str}\n")
+        print(f"  Governors: Reasoning Budget: {budget_str} · Adapters: {adapters_str} · Timeout: {args.timeout}s\n")
 
     if os.path.isfile(FAILURES_LOG):
         with contextlib.suppress(OSError):
             os.remove(FAILURES_LOG)
 
-    active_benches = PUREBASH_BENCHMARKS if is_purebash else AGENTIC_BENCHMARKS
     results = []
     passed_count = 0
     total_time = 0.0
@@ -699,7 +993,9 @@ def main():
             total_par_turns += par
 
             spinner.start(f"[{idx}/{len(active_benches)}] Running {bench['id']} ({bench['name']})...")
-            passed, elapsed, turns, toks, detail = run_single_agentic_test(bench, chosen_prof, is_purebash, model_name)
+            passed, elapsed, turns, toks, detail, timed_out = run_single_agentic_test(
+                bench, chosen_prof, is_purebash, adapters_enabled, model_name, args.timeout
+            )
             spinner.stop()
 
             total_time += elapsed
@@ -711,12 +1007,15 @@ def main():
                 status_str = "[bold green]PASS[/bold green]" if HAS_RICH else "PASS"
                 turn_ratio = min(1.0, par / turns) if turns > 0 else 1.0
                 task_scores.append(60.0 + (40.0 * turn_ratio))
+            elif timed_out:
+                status_str = "[bold yellow]TIME[/bold yellow]" if HAS_RICH else "TIME"
+                task_scores.append(0.0)
             else:
                 status_str = "[bold red]FAIL[/bold red]" if HAS_RICH else "FAIL"
                 task_scores.append(0.0)
 
-            tps = (toks / elapsed) if elapsed > 0 else 0
-            turn_metrics = f"{turns}t (Par {par})" if passed else "FAILED"
+            ctx_ps = (toks / elapsed) if elapsed > 0 else 0
+            turn_metrics = f"{turns}t (Par {par})" if passed else ("TIMEOUT" if timed_out else f"FAIL ({turns}t)")
             results.append((
                 bench["id"],
                 bench["name"],
@@ -724,13 +1023,13 @@ def main():
                 status_str,
                 turn_metrics,
                 f"{toks:,}t" if toks else "-",
-                f"{tps:.1f} t/s" if tps else "-",
+                f"{elapsed:.1f}s ({ctx_ps:.0f} ctx/s)" if toks else f"{elapsed:.1f}s",
             ))
 
-            prefix_icon = "[green]OK[/green]" if passed else "[red]XX[/red]"
+            prefix_icon = "[green]OK[/green]" if passed else ("[yellow]TO[/yellow]" if timed_out else "[red]XX[/red]")
             if HAS_RICH:
                 console.print(
-                    f"  {prefix_icon} {status_str} : [bold]{bench['id']}[/bold] {bench['name']:<33} {detail:<20} @ [cyan]{tps:.1f} t/s[/cyan]"
+                    f"  {prefix_icon} {status_str} : [bold]{bench['id']}[/bold] {bench['name']:<33} {detail:<20}"
                 )
             else:
                 print(f"  {status_str} : {bench['id']} {bench['name']:<33} {detail}")
@@ -746,7 +1045,7 @@ def main():
 
     accuracy = (passed_count / evaluated_count * 100) if evaluated_count > 0 else 0
     par_eff = (total_par_turns / total_actual_turns * 100) if total_actual_turns > 0 else 0
-    avg_tps = (total_tokens / total_time) if total_time > 0 else 0
+    avg_ctx_ps = (total_tokens / total_time) if total_time > 0 else 0
     toks_per_turn = (total_tokens / total_actual_turns) if total_actual_turns > 0 else 0
 
     agent_index = (sum(task_scores) / len(task_scores)) if task_scores else 0.0
@@ -759,8 +1058,8 @@ def main():
         table.add_column("Tools Exercised", style="dim")
         table.add_column("Result", justify="center")
         table.add_column("Turns / Par", justify="center")
-        table.add_column("Context", justify="right")
-        table.add_column("Speed", style="green", justify="right")
+        table.add_column("Final Ctx", justify="right")
+        table.add_column("Wall / Ctx Rate", style="green", justify="right")
 
         for row in results:
             table.add_row(*row)
@@ -769,8 +1068,8 @@ def main():
         summary = Text()
         summary.append(f"Pass Rate:        {passed_count}/{evaluated_count} ({accuracy:.1f}%)\n", style="bold green" if accuracy >= 80 else "bold red")
         summary.append(f"Par Efficiency:   {par_eff:.1f}% ({total_actual_turns} actual turns / {total_par_turns} par target)\n", style="cyan")
-        summary.append(f"Token Economy:    {total_tokens:,} total tokens (~{toks_per_turn:.0f} tokens/turn)\n", style="dim")
-        summary.append(f"Effective Speed:  {avg_tps:.1f} tokens/second (Total elapsed: {total_time:.2f}s)\n", style="dim")
+        summary.append(f"Context Economy:  {total_tokens:,} sum final ctx (~{toks_per_turn:.0f} ctx/turn)\n", style="dim")
+        summary.append(f"Wall Time:        {total_time:.2f}s total (~{avg_ctx_ps:.1f} ctx-tok/s)\n", style="dim")
         summary.append(f"\nAgent Performance Index: {agent_index:.1f}/100 [Grade: {grade}]", style="bold yellow")
         console.print(Panel(summary, title="Conclusive Benchmark Evaluation", border_style="green" if accuracy == 100 else "yellow", box=ROUNDED, expand=False))
     else:
@@ -789,14 +1088,14 @@ def main():
             "profile": chosen_prof,
             "governors": {
                 "reasoning_budget": fm.get("reasoning_budget"),
-                "adapters": fm.get("adapters", True),
+                "adapters": adapters_enabled,
             },
             "mode": mode_label,
             "accuracy": round(accuracy, 1),
             "par_efficiency": round(par_eff, 1),
             "total_tokens": total_tokens,
             "tokens_per_turn": round(toks_per_turn, 1),
-            "avg_tps": round(avg_tps, 1),
+            "avg_tps": round(avg_ctx_ps, 1),
             "total_time": round(total_time, 2),
             "agent_index": round(agent_index, 1),
             "grade": grade,

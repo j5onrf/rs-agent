@@ -210,7 +210,20 @@ mcp_tools: doc_new, doc_save  # Optional allowlist to keep local prefill low
 
 ## <img alt="rs-agent" src="assets/prompt.svg" width="26" height="26" /> Agent Evaluation (`eval-stack`)
 
-5-stage benchmark via `eva`:
+9-stage local benchmark via `eva` (`AG-02`–`AG-10`): file CRUD, test verify, multi-file edit, exit discipline, whitespace match, stderr debug, ambiguous anchors, read-only abstention, and regex escaping.
+
+| Rank | Model | Pass | Par Eff | Ctx/Turn | Wall | Agent Index |
+| :---: | :--- | :---: | :---: | :---: | :---: | :---: |
+| **1** | **Flint-v1.1-40B-A2.5B** | *scoring…* | — | — | — | — |
+| **—** | **Inkling-2-Mini** | *queued* | — | — | — | — |
+| **—** | **Surogate3.7-35B-A3B** *(MTP)* | *queued* | — | — | — | — |
+| **—** | **Qwen4.0-35B-A3B** *(unreleased)* | *queued* | — | — | — | — |
+| **—** | **Sage-A1.5-35B** | *queued* | — | — | — | — |
+| **—** | **Ling-3.0-tiny** *(SLM)* | *queued* | — | — | — | — |
+| **—** | **LFM3-1.7B** *(SLM)* | *queued* | — | — | — | — |
+
+<details>
+<summary><b>Archived 5-Stage Baseline (Saturated at 100.0)</b></summary>
 
 | Rank | Model | Par Eff | Agent Index |
 | :---: | :--- | :---: | :---: |
@@ -221,6 +234,8 @@ mcp_tools: doc_new, doc_save  # Optional allowlist to keep local prefill low
 | **5** | **Sage-A1.5-35B** | **111.1%** | **100.0 (A+)** |
 | **—** | **Ling-3.0-tiny** *(SLM)* | **162.5%** | **100.0 (A+)** |
 | **—** | **LFM3-1.7B** *(SLM)* | **173.3%** | **100.0 (A+)** |
+
+</details>
 
 ---
 

@@ -5021,7 +5021,17 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
                         break;
                     }
                     if is_task && !tools::is_task_complete(&reply) {
-                        history.push(ChatMessage::user("Continue with the next action."));
+                        stalled_rounds = stalled_rounds.saturating_add(1);
+                        if stalled_rounds >= 3 {
+                            exited_early = true;
+                            break;
+                        }
+                        let nudge = if stats.hit_length_limit {
+                            "Response hit token limit before emitting a tool call. Be concise and emit the tool call now."
+                        } else {
+                            "Continue with the next action."
+                        };
+                        history.push(ChatMessage::user(nudge));
                         let _ = state::auto_compact_if_needed(
                             &workspace,
                             &mut history,
