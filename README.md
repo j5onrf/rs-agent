@@ -214,11 +214,9 @@ mcp_tools: doc_new, doc_save  # Optional allowlist to keep local prefill low
 
 | Rank | Model | Pass | Par Eff | Ctx/Turn | Wall | Agent Index |
 | :---: | :--- | :---: | :---: | :---: | :---: | :---: |
+| **—** | **Qwen4.0-35B-A3B** *(unreleased)* | *queued* | — | — | — | — |
 | **1** | **Flint-v1.1-40B-A2.5B** | *scoring…* | — | — | — | — |
 | **—** | **Inkling-2-Mini** | *queued* | — | — | — | — |
-| **—** | **Surogate3.7-35B-A3B** *(MTP)* | *queued* | — | — | — | — |
-| **—** | **Qwen4.0-35B-A3B** *(unreleased)* | *queued* | — | — | — | — |
-| **—** | **Sage-A1.5-35B** | *queued* | — | — | — | — |
 | **—** | **Ling-3.0-tiny** *(SLM)* | *queued* | — | — | — | — |
 | **—** | **LFM3-1.7B** *(SLM)* | *queued* | — | — | — | — |
 
