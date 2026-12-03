@@ -31,7 +31,7 @@
 #   ├── plugins/railbot/themes/darkbot.json - "name": "DarkBot",
 #   ├── plugins/railbot/themes/hydro.json - "name": "Hydro",
 #   ├── plugins/railbot/themes/noctalia.json - "name": "Noctalia",
-#   ├── plugins/railbot/themes/t3dark.json - "name": "T3 Dark",
+#   ├── plugins/railbot/themes/abyss.json - "name": "Abyss",
 #   ├── plugins/t3code/Cargo.toml        - name = "t3code-bridge"
 #   ├── plugins/t3code/Readme.md         - A native Rust Agent Client Protocol (ACP) stdio bridge connecting the `rs-agent`
 #   ├── plugins/t3code/launch.sh         - #!/usr/bin/env bash
