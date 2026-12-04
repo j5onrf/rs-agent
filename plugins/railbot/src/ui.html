@@ -510,9 +510,13 @@
   .micro-pill, .comp-ghost { height: 28px; background: transparent; border: 1px solid transparent; border-radius: 8px; padding: 0 8px; font: inherit; font-size: 12px; color: var(--muted); cursor: pointer; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; user-select: none; transition: background .12s, border-color .12s, color .12s; }
   .micro-pill:hover, .micro-pill.open, .comp-ghost:hover, .comp-ghost.open { background: var(--hover); color: var(--text); }
   .micro-pill.warn .sec-dot { background: var(--warn-text); opacity: 1; }
+  .micro-pill.danger .sec-dot { background: var(--err-text); opacity: 1; }
   .comp-ghost.icon { width: 28px; padding: 0; justify-content: center; position: relative; }
   .dot-warn { position: absolute; top: 5px; right: 5px; width: 5px; height: 5px; border-radius: 50%; background: var(--warn-text); display: none; }
   .composer:not(.controls-open) .comp-bar:has(#btn-sec-pill.warn) #btn-more .dot-warn { display: block; }
+  .composer:not(.controls-open) .comp-bar:has(#btn-sec-pill.danger) #btn-more .dot-warn { display: block; background: var(--err-text); }
+  .roots-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 9px; border-radius: 7px; border: 1px solid rgba(239, 68, 68, 0.32); background: var(--del-bg); font-family: var(--mono); font-size: 11.5px; color: var(--err-text); }
+  .roots-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .comp-drawer .pop { left: auto; right: 0; }
   .pop-wrap { position: relative; display: inline-flex; }
   .pop { position: absolute; bottom: calc(100% + 6px); left: 0; min-width: 168px; max-height: min(320px, 55vh); overflow-y: auto; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 4px; display: none; flex-direction: column; gap: 1px; box-shadow: 0 12px 28px rgba(0,0,0,.32); z-index: 30; }
@@ -524,6 +528,9 @@
   .pop button.sec-opt { gap: 16px; padding: 7px 10px; }
   .pop button.sec-opt .sec-sub { font-size: 11px; color: var(--muted); font-weight: 400; }
   .pop button.sec-opt.warn { color: var(--warn-text); }
+  .pop button.sec-opt.danger { color: var(--err-text); }
+  .pop button.sec-opt.danger .sec-sub { color: var(--err-text); }
+  .pop-sep { height: 1px; background: var(--border); margin: 3px 6px; }
   .chev { width: 11px; height: 11px; opacity: .65; flex-shrink: 0; transition: transform .15s; }
   .micro-pill.open .chev { transform: rotate(180deg); }
   .skill-chip { height: 26px; font-size: 12px; padding: 0 9px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--cyan) 40%, var(--border)); color: var(--cyan); background: color-mix(in srgb, var(--cyan) 12%, transparent); cursor: pointer; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; user-select: none; transition: .12s; }
@@ -828,6 +835,44 @@
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
         <button class="btn" id="btn-cancel-np">Cancel</button>
         <button class="btn btn-primary" id="btn-create-np">Create</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Extra Folder Access Modal -->
+<div class="modal-backdrop" id="modal-roots">
+  <div class="modal" style="width:480px;height:auto;max-height:86vh;">
+    <div class="modal-head">
+      <span>Folder Access — <span id="mr-proj">—</span></span>
+      <button class="btn btn-sm" id="btn-close-mr">✕</button>
+    </div>
+    <div class="modal-pane">
+      <div class="muted" style="font-size:11.5px;">Primary workspace: <code id="mr-primary" style="font-family:var(--mono);">—</code></div>
+      <div class="field">
+        <label class="muted">Granted Extra Folders</label>
+        <div id="mr-list" style="display:flex;flex-direction:column;gap:6px;max-height:150px;overflow-y:auto;"></div>
+      </div>
+      <div class="field">
+        <label class="muted">Grant Additional Folder</label>
+        <div style="display:flex;gap:6px;">
+          <input id="mr-path" placeholder="e.g. ~/.config/railbot" style="flex:1;min-width:0;font-family:var(--mono);font-size:12px;" />
+          <button type="button" class="btn btn-sm" id="btn-mr-browse">Browse</button>
+          <button type="button" class="btn btn-sm btn-primary" id="btn-mr-add">Add</button>
+        </div>
+      </div>
+      <div class="dir-box" id="mr-browser">
+        <div class="dir-bar">
+          <button type="button" class="btn btn-sm" id="btn-mr-up" title="Parent folder">↑</button>
+          <span class="dir-cur" id="mr-dir-cur">~</span>
+          <button type="button" class="btn btn-sm btn-primary" id="btn-mr-use">Grant</button>
+        </div>
+        <div class="dir-list" id="mr-dir-list"></div>
+      </div>
+      <div class="muted" style="font-size:11px;">Tools can read, edit, search, and run safe commands inside granted folders. <code>.env</code>, system trees, <code>$HOME</code>, and <code>~/.ssh</code> stay blocked.</div>
+      <div class="tool-err" id="mr-err"></div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
+        <button class="btn" id="btn-done-mr">Done</button>
       </div>
     </div>
   </div>
@@ -1449,13 +1494,20 @@ function botSvg(name, size = 12, fill = "currentColor", defs = "") {
 
 const projDisplay = (name) => (STATE?.ui_prefs?.project_names?.[name] || name);
 
+function isCallLinked(ap, cols) {
+  if (!ap || !isBotMode()) return false;
+  if (ap.is_agent && cols.length > 0) return true;
+  if (ap.inbound_call_linked) return true;
+  const pCol = STATE?.ui_prefs?.project_collabs || {};
+  return Object.entries(pCol).some(([src, arr]) => src !== ap.name && Array.isArray(arr) && arr.includes(ap.name));
+}
+
 function renderTopbarProfile(ap) {
   if (!ap) return;
   const dispName = projDisplay(ap.name);
   const hudParts = String(ap.hud_summary || "").split(" · ").filter(Boolean);
   const cols = (ap.is_agent && isBotMode() && Array.isArray(ap.collaborators)) ? ap.collaborators : [];
-  const peerProv = isBotMode() ? (STATE?.projects?.find((p) => p.name === ap.name)?.peer_provider || "") : "";
-  if (cols.length || peerProv) hudParts.push("rb");
+  if (isCallLinked(ap, cols)) hudParts.push("rb");
   const projHtml = `<strong>${esc(dispName)}</strong>`;
   $("tb-proj").innerHTML = projHtml;
   $("tb-proj-mini").innerHTML = projHtml;
@@ -1684,11 +1736,15 @@ function renderAll() {
       { id: "global", short: "All", label: "Allow All", sub: "All projects", desc: "Autonomous across all workspaces (.env blocked).", warn: true }
     ];
     const cur = SEC_MODES.find((m) => m.id === curMode) || SEC_MODES[0];
-    $("sec-val").textContent = cur.short;
+    const roots = STATE.ui_prefs?.project_roots?.[ap.name] || [];
+    $("sec-val").textContent = roots.length ? `${cur.short} +${roots.length}` : cur.short;
     const secBtn = $("btn-sec-pill");
-    secBtn.title = `Security: ${cur.label} — ${cur.desc}`;
-    secBtn.classList.toggle("warn", cur.warn);
-    secBtn.classList.toggle("muted", !cur.warn);
+    secBtn.title = roots.length
+      ? `Security: ${cur.label} — ${cur.desc}\nExtra folders (${roots.length}):\n${roots.join("\n")}`
+      : `Security: ${cur.label} — ${cur.desc}`;
+    secBtn.classList.toggle("danger", roots.length > 0);
+    secBtn.classList.toggle("warn", roots.length === 0 && cur.warn);
+    secBtn.classList.toggle("muted", roots.length === 0 && !cur.warn);
 
     const popS = $("pop-sec");
     popS.innerHTML = "";
@@ -1738,6 +1794,23 @@ function renderAll() {
       };
       popS.appendChild(b);
     }
+
+    const sep = document.createElement("div");
+    sep.className = "pop-sep";
+    popS.appendChild(sep);
+
+    const rb = document.createElement("button");
+    rb.type = "button";
+    rb.setAttribute("role", "menuitem");
+    rb.className = "sec-opt" + (roots.length ? " danger" : "");
+    rb.title = roots.length ? roots.join("\n") : "Grant read/write/command access to additional folders";
+    rb.innerHTML = `<span>Extra Folders…</span><span class="sec-sub">${roots.length ? `+${roots.length} active` : "None"}</span>`;
+    rb.onclick = (e) => {
+      e.stopPropagation();
+      closeReasoningPop();
+      openRootsModal();
+    };
+    popS.appendChild(rb);
   }
 
   const activeSk = ap.active_skills || [];
@@ -2798,6 +2871,14 @@ function renderModalTab() {
       row.innerHTML = `<div><strong>${esc(s.name)}</strong><div class="muted">${esc(s.model)}</div></div><button class="btn btn-sm ${s.is_active ? "btn-primary" : ""}">${s.is_active ? "Active (Disable)" : "Activate"}</button>`;
       row.querySelector("button").onclick = async () => { await api("/api/settings/provider", { toggle_slot: s.id }); await loadState(); };
       pane.appendChild(row);
+    }
+    const activeProvCount = (STATE.providers || []).filter((s) => s.is_active).length;
+    if (activeProvCount > 1) {
+      const dis = document.createElement("div");
+      dis.className = "setting-row";
+      dis.innerHTML = `<div><strong>${activeProvCount} cloud providers active</strong><div class="muted">Set local workspaces to Local (:8080) in Projects, or disable all for global :8080 fallback</div></div><button class="btn btn-sm btn-danger">Disable All</button>`;
+      dis.querySelector("button").onclick = async () => { await api("/api/settings/provider", { toggle_slot: "NONE" }); await loadState(); };
+      pane.appendChild(dis);
     }
     const tokOpts = Array.from(new Set([4096,8192,16384,32768,65536,131072,1048576,STATE.provider.env_max_tokens])).filter(Boolean).sort((a,b)=>a-b);
     const rndOpts = Array.from(new Set([5,10,15,20,25,30,50,0,STATE.provider.max_rounds]))
@@ -4545,6 +4626,124 @@ $("btn-create-np").onclick = async () => {
   }
 };
 
+let mrDirCur = "", mrDirParent = null;
+async function saveProjectRootsList(projName, list) {
+  const nextRoots = structuredClone(STATE.ui_prefs?.project_roots || {});
+  if (list.length) nextRoots[projName] = list;
+  else delete nextRoots[projName];
+  const res = await api("/api/settings/ui", { project_roots: nextRoots });
+  STATE.ui_prefs.project_roots = res.project_roots || {};
+  renderRootsModal();
+  renderAll();
+}
+function renderRootsModal() {
+  const ap = STATE?.active_project;
+  if (!ap) return;
+  $("mr-proj").textContent = ap.name;
+  $("mr-primary").textContent = ap.path || "—";
+  const roots = STATE.ui_prefs?.project_roots?.[ap.name] || [];
+  const listEl = $("mr-list");
+  listEl.innerHTML = "";
+  if (!roots.length) {
+    listEl.innerHTML = `<div class="muted" style="font-size:12px;">None (sandboxed to primary workspace).</div>`;
+    return;
+  }
+  for (const r of roots) {
+    const row = document.createElement("div");
+    row.className = "roots-item";
+    const lbl = document.createElement("span");
+    lbl.textContent = r;
+    lbl.title = r;
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "btn btn-sm btn-danger";
+    del.textContent = "✕";
+    del.title = "Revoke folder access";
+    del.onclick = async () => {
+      $("mr-err").textContent = "";
+      try {
+        await saveProjectRootsList(ap.name, roots.filter((x) => x !== r));
+      } catch (err) {
+        $("mr-err").textContent = err.message;
+      }
+    };
+    row.append(lbl, del);
+    listEl.appendChild(row);
+  }
+}
+async function loadRootsBrowser(targetPath) {
+  $("mr-err").textContent = "";
+  try {
+    const q = targetPath ? `?path=${encodeURIComponent(targetPath)}&extra=1` : "?extra=1";
+    const res = await api(`/api/fs/dirs${q}`);
+    mrDirCur = res.path || "";
+    mrDirParent = res.parent || null;
+    $("mr-dir-cur").textContent = mrDirCur;
+    $("mr-dir-cur").title = mrDirCur;
+    $("btn-mr-up").disabled = !mrDirParent;
+    $("btn-mr-use").disabled = !res.extra_selectable;
+    $("btn-mr-use").title = res.extra_selectable ? "Grant access to this folder" : "Cannot grant /, $HOME, system, or credential dir";
+    const list = $("mr-dir-list");
+    list.innerHTML = "";
+    if (!res.dirs || !res.dirs.length) {
+      list.innerHTML = `<div class="muted" style="padding:4px 6px;">No subfolders</div>`;
+      return;
+    }
+    for (const d of res.dirs) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "dir-row";
+      btn.innerHTML = `<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">📁 ${esc(d.name)}</span>${d.has_git ? '<span class="muted" style="font-size:10px;">git</span>' : ""}`;
+      btn.onclick = () => loadRootsBrowser(d.path);
+      list.appendChild(btn);
+    }
+  } catch (err) {
+    $("mr-err").textContent = err.message;
+  }
+}
+async function addExtraRoot(rawPath) {
+  const ap = STATE?.active_project;
+  const p = String(rawPath || "").trim();
+  if (!ap || !p) return;
+  $("mr-err").textContent = "";
+  try {
+    const chk = await api(`/api/fs/dirs?path=${encodeURIComponent(p)}&extra=1`);
+    if (!chk.extra_selectable || !chk.path) {
+      $("mr-err").textContent = "Cannot grant /, $HOME, system, or credential directory.";
+      return;
+    }
+    const cur = STATE.ui_prefs?.project_roots?.[ap.name] || [];
+    if (cur.includes(chk.path)) {
+      $("mr-err").textContent = "Folder already granted.";
+      return;
+    }
+    await saveProjectRootsList(ap.name, [...cur, chk.path]);
+    $("mr-path").value = "";
+    $("mr-browser").classList.remove("open");
+  } catch (err) {
+    $("mr-err").textContent = err.message;
+  }
+}
+function openRootsModal() {
+  closeAc();
+  closeReasoningPop();
+  $("mr-err").textContent = "";
+  $("mr-path").value = "";
+  $("mr-browser").classList.remove("open");
+  renderRootsModal();
+  $("modal-roots").classList.add("open");
+}
+$("btn-mr-browse").onclick = () => {
+  const box = $("mr-browser");
+  if (box.classList.toggle("open")) loadRootsBrowser($("mr-path").value.trim());
+};
+$("btn-mr-up").onclick = () => { if (mrDirParent) loadRootsBrowser(mrDirParent); };
+$("btn-mr-use").onclick = () => { if (mrDirCur) addExtraRoot(mrDirCur); };
+$("btn-mr-add").onclick = () => addExtraRoot($("mr-path").value);
+$("mr-path").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); $("btn-mr-add").click(); } };
+$("btn-close-mr").onclick = $("btn-done-mr").onclick = () => $("modal-roots").classList.remove("open");
+$("modal-roots").onclick = (e) => { if (e.target === $("modal-roots")) $("modal-roots").classList.remove("open"); };
+
 let callTarget = "", callMode = "none", callPickerOpen = false;
 function renderCallModal() {
   const ap = STATE?.active_project;
@@ -4558,7 +4757,7 @@ function renderCallModal() {
     return items.length ? `<span class="call-sub">${items.map((t) => `<span>${esc(t)}</span>`).join("")}</span>` : "";
   };
   const callerProv = STATE?.projects?.find((p) => p.name === ap.name)?.peer_provider || "";
-  const callerHasMb = (ap.is_agent && (ap.collaborators || []).length > 0) || Boolean(callerProv);
+  const callerHasMb = isCallLinked(ap, Array.isArray(ap.collaborators) ? ap.collaborators : []);
   $("call-caller").innerHTML = `${botSvg(ap.name, 18)}<span class="call-meta"><span class="call-name">${esc(projDisplay(ap.name))}</span>${subRow(callerHasMb ? "rb" : "", callerProv)}</span>`;
   const tgtSub = (p) => subRow(
     p.name === "chat" ? "no tools" : "",

@@ -922,6 +922,16 @@ impl LlmClient {
             .map(|s| s.clamp(1, 8))
     }
 
+    async fn wait_for_cancel(cancel_flag: &Option<Arc<AtomicBool>>) {
+        if let Some(ref flag) = cancel_flag {
+            while !flag.load(Ordering::Relaxed) {
+                tokio::time::sleep(Duration::from_millis(30)).await;
+            }
+        } else {
+            std::future::pending::<()>().await;
+        }
+    }
+
     async fn try_stream_once<F>(
         &self,
         model: &str,
@@ -944,19 +954,24 @@ impl LlmClient {
         let req = self.prepare_request(&body);
         let wait_secs = if has_fallback { FALLBACK_HEADER_TIMEOUT_SECS } else { STREAM_IDLE_TIMEOUT_SECS };
 
-        let send_res = tokio::time::timeout(Duration::from_secs(wait_secs), req.send()).await;
-        let response = match send_res {
-            Ok(Ok(res)) => res,
-            Ok(Err(e)) => {
-                return Err((anyhow::Error::new(e).context("Failed to connect to LLM endpoint"), true, true, None));
+        let response = tokio::select! {
+            biased;
+            _ = Self::wait_for_cancel(&cancel_flag) => {
+                return Err((anyhow::anyhow!("Cancelled"), false, false, None));
             }
-            Err(_) => {
-                return Err((
-                    anyhow::anyhow!("Connection timeout waiting for response from '{}'", redact_url(&self.config.base_url)),
-                    true,
-                    false,
-                    None,
-                ));
+            send_res = tokio::time::timeout(Duration::from_secs(wait_secs), req.send()) => match send_res {
+                Ok(Ok(res)) => res,
+                Ok(Err(e)) => {
+                    return Err((anyhow::Error::new(e).context("Failed to connect to LLM endpoint"), true, true, None));
+                }
+                Err(_) => {
+                    return Err((
+                        anyhow::anyhow!("Connection timeout waiting for response from '{}'", redact_url(&self.config.base_url)),
+                        true,
+                        false,
+                        None,
+                    ));
+                }
             }
         };
 
@@ -1196,16 +1211,24 @@ impl LlmClient {
             .collect();
 
         let mut last_err = anyhow::anyhow!("No model configured");
+        let mut attempts: Vec<String> = Vec::new();
         for (idx, model) in candidates.iter().enumerate() {
+            if cancel_flag.as_ref().is_some_and(|f| f.load(Ordering::Relaxed)) {
+                return Err(format_attempts_error(&attempts, last_err));
+            }
             if idx > 0 {
                 on_event(StreamEvent::Fallback(model));
             }
             let has_fallback = idx + 1 < candidates.len();
             let max_attempts = if has_fallback { 1 } else { 3 };
+            let mut model_err: Option<String> = None;
 
             for attempt in 0..max_attempts {
                 if cancel_flag.as_ref().is_some_and(|f| f.load(Ordering::Relaxed)) {
-                    return Err(last_err);
+                    if let Some(reason) = model_err.take() {
+                        attempts.push(format!("{} ({})", model, reason));
+                    }
+                    return Err(format_attempts_error(&attempts, last_err));
                 }
                 match self
                     .try_stream_once(
@@ -1221,21 +1244,38 @@ impl LlmClient {
                 {
                     Ok(res) => return Ok(res),
                     Err((err, retryable, can_retry_same, retry_after)) => {
+                        let reason = summarize_attempt_error(&err);
                         last_err = err;
+                        model_err = Some(reason);
                         if !has_fallback && can_retry_same && attempt + 1 < max_attempts {
                             let delay = retry_after.unwrap_or(1 << attempt).min(8);
-                            tokio::time::sleep(Duration::from_secs(delay)).await;
+                            tokio::select! {
+                                biased;
+                                _ = Self::wait_for_cancel(&cancel_flag) => {
+                                    if let Some(r) = model_err.take() {
+                                        attempts.push(format!("{} ({})", model, r));
+                                    }
+                                    return Err(format_attempts_error(&attempts, last_err));
+                                }
+                                _ = tokio::time::sleep(Duration::from_secs(delay)) => {}
+                            }
                             continue;
                         }
+                        if let Some(r) = model_err.take() {
+                            attempts.push(format!("{} ({})", model, r));
+                        }
                         if !retryable || !has_fallback {
-                            return Err(last_err);
+                            return Err(format_attempts_error(&attempts, last_err));
                         }
                         break;
                     }
                 }
             }
+            if let Some(r) = model_err.take() {
+                attempts.push(format!("{} ({})", model, r));
+            }
         }
-        Err(last_err)
+        Err(format_attempts_error(&attempts, last_err))
     }
 
     pub async fn stream_chat_raw_with_reasoning<F>(
@@ -1249,10 +1289,10 @@ impl LlmClient {
     where
         F: FnMut(&str, bool) + Send,
     {
-        self.execute_stream(messages, tools, cancel_flag, reasoning_override, |ev| {
-            if let StreamEvent::Chunk(chunk, is_thinking) = ev {
-                on_chunk(chunk, is_thinking);
-            }
+        self.execute_stream(messages, tools, cancel_flag, reasoning_override, |ev| match ev {
+            StreamEvent::Chunk(chunk, is_thinking) => on_chunk(chunk, is_thinking),
+            StreamEvent::Fallback(model) => on_chunk(&format!("\n↳ {}\n", model), false),
+            StreamEvent::ToolStart => {}
         })
         .await
     }
@@ -1299,6 +1339,42 @@ impl LlmClient {
         renderer.close_thinking();
         spinner.stop();
         res
+    }
+}
+
+fn summarize_attempt_error(err: &anyhow::Error) -> String {
+    let msg = err.to_string();
+    if msg.starts_with("Connection timeout") || msg.contains("timed out") {
+        return "timeout".into();
+    }
+    if msg.starts_with("Failed to connect") {
+        return "connect error".into();
+    }
+    if msg.starts_with("Empty stream") {
+        return "empty stream".into();
+    }
+    for tok in msg.split(|c: char| !c.is_ascii_digit()) {
+        if tok.len() == 3 {
+            if let Ok(code) = tok.parse::<u16>() {
+                if (400..=599).contains(&code) {
+                    return code.to_string();
+                }
+            }
+        }
+    }
+    let first = msg.lines().next().unwrap_or("error").trim();
+    if first.chars().count() > 48 {
+        format!("{}...", first.chars().take(45).collect::<String>())
+    } else {
+        first.to_string()
+    }
+}
+
+fn format_attempts_error(attempts: &[String], last_err: anyhow::Error) -> anyhow::Error {
+    if attempts.len() > 1 {
+        anyhow::anyhow!("Failed after attempting: {}", attempts.join(", "))
+    } else {
+        last_err
     }
 }
 
@@ -1894,5 +1970,131 @@ mod tests {
         let (ans, _, _, _) = client.stream_chat_raw(&[ChatMessage::user("ping")], None, None, |_, _| {}).await.unwrap();
         assert_eq!(ans, "hi");
         assert_eq!(client.last_model(), "gemini-3.8-flash-202612");
+    }
+
+    #[tokio::test]
+    async fn test_cancel_aborts_before_headers() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        std::thread::spawn(move || {
+            if let Ok((sock, _)) = listener.accept() {
+                std::thread::sleep(Duration::from_secs(2));
+                drop(sock);
+            }
+        });
+        let client = LlmClient::new(ProviderConfig {
+            base_url: format!("http://{}/v1/chat/completions", addr),
+            api_key: String::new(),
+            model: "test-model".into(),
+            fallback_models: Vec::new(),
+            max_tokens: 4096,
+        });
+        let flag = Arc::new(AtomicBool::new(false));
+        let flag_c = Arc::clone(&flag);
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            flag_c.store(true, Ordering::SeqCst);
+        });
+        let t0 = std::time::Instant::now();
+        let res = client
+            .stream_chat_raw_with_reasoning(&[ChatMessage::user("hi")], None, Some(flag), None, |_, _| {})
+            .await;
+        assert!(res.is_err());
+        assert!(t0.elapsed() < Duration::from_secs(2));
+    }
+
+    #[tokio::test]
+    async fn test_fallback_emits_marker_and_succeeds() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            let body503 = r#"{"error":"overloaded"}"#;
+            let resp503 = format!(
+                "HTTP/1.1 503 Service Unavailable\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                body503.len(),
+                body503
+            );
+            let sse_ok = concat!(
+                "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\n",
+                "data: {\"choices\":[{\"delta\":{\"content\":\"ok\"},\"finish_reason\":\"stop\"}]}\n\n",
+                "data: [DONE]\n\n"
+            );
+            for payload in [resp503.as_bytes(), sse_ok.as_bytes()] {
+                if let Ok((mut sock, _)) = listener.accept().await {
+                    let mut buf = [0u8; 4096];
+                    let _ = sock.read(&mut buf).await;
+                    let _ = sock.write_all(payload).await;
+                    let _ = sock.shutdown().await;
+                }
+            }
+        });
+
+        let client = LlmClient::new(ProviderConfig {
+            base_url: format!("http://{}/v1/chat/completions", addr),
+            api_key: "test".into(),
+            model: "gemini-3.5-flash-lite".into(),
+            fallback_models: vec!["gemini-3.8-flash".into()],
+            max_tokens: 4096,
+        });
+        let mut streamed = String::new();
+        let (reply, _, _, _) = client
+            .stream_chat_raw_with_reasoning(&[ChatMessage::user("hi")], None, None, None, |chunk, is_t| {
+                if !is_t {
+                    streamed.push_str(chunk);
+                }
+            })
+            .await
+            .unwrap();
+        assert_eq!(reply, "ok");
+        assert_eq!(streamed, "\n↳ gemini-3.8-flash\nok");
+        assert_eq!(client.last_model(), "gemini-3.8-flash");
+    }
+
+    #[tokio::test]
+    async fn test_fallback_all_candidates_fail_reports_attempts() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            let responses = [
+                ("503 Service Unavailable", r#"{"error":"overloaded"}"#),
+                ("404 Not Found", r#"{"error":"missing"}"#),
+            ];
+            for (status, body) in responses {
+                if let Ok((mut sock, _)) = listener.accept().await {
+                    let mut buf = [0u8; 4096];
+                    let _ = sock.read(&mut buf).await;
+                    let resp = format!(
+                        "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                        body.len()
+                    );
+                    let _ = sock.write_all(resp.as_bytes()).await;
+                    let _ = sock.shutdown().await;
+                }
+            }
+        });
+
+        let client = LlmClient::new(ProviderConfig {
+            base_url: format!("http://{}/v1/chat/completions", addr),
+            api_key: "test".into(),
+            model: "gemini-3.5-flash-lite".into(),
+            fallback_models: vec!["gemini-3.8-flash".into()],
+            max_tokens: 4096,
+        });
+        let err = client
+            .stream_chat_raw_with_reasoning(&[ChatMessage::user("hi")], None, None, None, |_, _| {})
+            .await
+            .unwrap_err();
+        assert_eq!(
+            err.to_string(),
+            "Failed after attempting: gemini-3.5-flash-lite (503), gemini-3.8-flash (404)"
+        );
+        assert_eq!(
+            summarize_attempt_error(&anyhow::anyhow!("Connection timeout waiting for response")),
+            "timeout"
+        );
     }
 }

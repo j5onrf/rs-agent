@@ -161,13 +161,14 @@ fn is_destructive_rm(cmd: &str) -> bool {
 
 pub struct SecurityBoundary {
     pub root: PathBuf,
+    pub extra_roots: Vec<PathBuf>,
     pub headless: bool,
 }
 
 impl SecurityBoundary {
     pub fn new<P: AsRef<Path>>(workspace: P) -> Self {
         let root = workspace.as_ref().canonicalize().unwrap_or_else(|_| workspace.as_ref().to_path_buf());
-        Self { root, headless: false }
+        Self { root, extra_roots: Vec::new(), headless: false }
     }
 
     pub fn new_headless<P: AsRef<Path>>(workspace: P) -> Self {
@@ -178,8 +179,21 @@ impl SecurityBoundary {
 
     pub fn child<P: AsRef<Path>>(&self, workspace: P) -> Self {
         let mut b = Self::new(workspace);
+        b.extra_roots = self.extra_roots.clone();
         b.headless = self.headless;
         b
+    }
+
+    pub fn with_extra_roots(mut self, roots: Vec<PathBuf>) -> Self {
+        self.extra_roots = roots
+            .into_iter()
+            .map(|r| r.canonicalize().unwrap_or(r))
+            .collect();
+        self
+    }
+
+    fn in_allowed_roots(&self, path: &Path) -> bool {
+        path.starts_with(&self.root) || self.extra_roots.iter().any(|r| path.starts_with(r))
     }
 
     pub fn resolve_path(&self, target: &str) -> PathBuf {
@@ -234,7 +248,7 @@ impl SecurityBoundary {
         if let Ok(meta) = fs::symlink_metadata(&curr) {
             if meta.is_symlink() {
                 if let Ok(target) = curr.canonicalize() {
-                    if !target.starts_with(&self.root) {
+                    if !self.in_allowed_roots(&target) {
                         return true; // Resolved symlink target escapes boundary
                     }
                 } else if let Ok(link_target) = fs::read_link(&curr) {
@@ -255,7 +269,7 @@ impl SecurityBoundary {
                         }
                     }
                     if let Ok(canon) = target_ancestor.canonicalize() {
-                        if !canon.starts_with(&self.root) {
+                        if !self.in_allowed_roots(&canon) {
                             return true; // Target ancestor escapes boundary
                         }
                     } else {
@@ -274,7 +288,7 @@ impl SecurityBoundary {
                     return false;
                 }
             }
-            if !canon.starts_with(&self.root) {
+            if !self.in_allowed_roots(&canon) {
                 return true;
             }
             // Replay uncreated components so non-existent `..` cannot escape root before create_dir_all
@@ -282,14 +296,14 @@ impl SecurityBoundary {
             for part in tail.into_iter().rev() {
                 match part {
                     None => {
-                        if !probe.pop() || !probe.starts_with(&self.root) {
+                        if !probe.pop() || !self.in_allowed_roots(&probe) {
                             return true;
                         }
                     }
                     Some(seg) => probe.push(seg),
                 }
             }
-            !probe.starts_with(&self.root)
+            !self.in_allowed_roots(&probe)
         } else {
             true
         }
@@ -447,6 +461,28 @@ mod tests {
         assert_eq!(b.check_command("ls -la ~/.config/railbot/"), Some("outside workspace path"));
         assert_eq!(b.check_command("ls .."), Some("outside workspace path"));
         assert_eq!(b.check_command("cat /tmp/outside.txt"), Some("outside workspace path"));
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn test_extra_roots_allows_attached_dir_and_blocks_escapes() {
+        let tmp = std::env::temp_dir().join(format!("rs_sec_extra_roots_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        let ws = tmp.join("ws");
+        let allowed = tmp.join("allowed");
+        let secret = tmp.join("secret");
+        fs::create_dir_all(&ws).unwrap();
+        fs::create_dir_all(&allowed).unwrap();
+        fs::create_dir_all(&secret).unwrap();
+
+        let b = SecurityBoundary::new_headless(&ws).with_extra_roots(vec![allowed.clone()]);
+        assert!(!b.is_outside(&allowed.join("file.txt")));
+        assert!(b.is_outside(&secret.join("key.txt")));
+        assert!(b.is_outside(&allowed.join("nonexistent/../../secret/key.txt")));
+        assert_eq!(b.check_command(&format!("ls -la {}", allowed.display())), None);
+        assert_eq!(b.check_command(&format!("ls -la {}", secret.display())), Some("outside workspace path"));
+        assert_eq!(b.child(&ws).extra_roots.len(), 1);
 
         let _ = fs::remove_dir_all(&tmp);
     }

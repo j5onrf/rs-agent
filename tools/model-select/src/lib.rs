@@ -415,10 +415,6 @@ pub fn run_selector(alt_screen: bool) -> io::Result<SelectOutcome> {
                 KeyCode::Enter | KeyCode::Char(' ') => {
                     if cursor < num_slots {
                         let will_activate = !provider_slots[cursor].is_active;
-
-                        for slot in &mut provider_slots {
-                            slot.is_active = false;
-                        }
                         provider_slots[cursor].is_active = will_activate;
 
                         let save_res = save_to_env(
@@ -441,10 +437,18 @@ pub fn run_selector(alt_screen: bool) -> io::Result<SelectOutcome> {
                                         icon, provider_slots[cursor].name, provider_slots[cursor].model
                                     ));
                                 } else {
-                                    status_message = Some(format!(
-                                        "\x1b[1;33m✓\x1b[0m {} \x1b[1;37m{}\x1b[0m disabled. Local :8080 active \x1b[2m[saved]\x1b[0m",
-                                        icon, provider_slots[cursor].name
-                                    ));
+                                    let rem = provider_slots.iter().filter(|s| s.is_active).count();
+                                    status_message = Some(if rem == 0 {
+                                        format!(
+                                            "\x1b[1;33m✓\x1b[0m {} \x1b[1;37m{}\x1b[0m disabled. Local :8080 active \x1b[2m[saved]\x1b[0m",
+                                            icon, provider_slots[cursor].name
+                                        )
+                                    } else {
+                                        format!(
+                                            "\x1b[1;33m✓\x1b[0m {} \x1b[1;37m{}\x1b[0m disabled ({} active) \x1b[2m[saved]\x1b[0m",
+                                            icon, provider_slots[cursor].name, rem
+                                        )
+                                    });
                                 }
                             }
                             Err(e) => {
@@ -538,11 +542,16 @@ pub fn run_selector(alt_screen: bool) -> io::Result<SelectOutcome> {
         let _ = crossterm::execute!(stdout, Clear(ClearType::All), crossterm::cursor::MoveTo(0, 0));
     }
 
-    let summary = if let Some(active) = provider_slots.iter().find(|s| s.is_active) {
+    let active_slots: Vec<&ProviderSlot> = provider_slots.iter().filter(|s| s.is_active).collect();
+    let summary = if active_slots.is_empty() {
+        "\x1b[1;33m✓\x1b[0m All cloud providers disabled. Using local server on :8080.".to_string()
+    } else if active_slots.len() == 1 {
+        let active = active_slots[0];
         let icon = get_icon_for_slot(&active.name);
         format!("\x1b[1;32m✓\x1b[0m {}  \x1b[1;37m{}\x1b[0m active ({})", icon, active.name, active.model)
     } else {
-        "\x1b[1;33m✓\x1b[0m All cloud providers disabled. Using local server on :8080.".to_string()
+        let names: Vec<&str> = active_slots.iter().map(|s| s.name.as_str()).collect();
+        format!("\x1b[1;32m✓\x1b[0m {} providers active: {}", active_slots.len(), names.join(", "))
     };
 
     Ok(SelectOutcome { changed, summary })

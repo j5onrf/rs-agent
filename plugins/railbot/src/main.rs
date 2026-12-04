@@ -42,7 +42,7 @@ struct ActionItem {
     desc: String,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 struct RailConfig {
     #[serde(default)]
     show_right_panel: bool,
@@ -71,6 +71,8 @@ struct RailConfig {
     #[serde(default, skip_serializing_if = "HashMap::is_empty")]
     project_security: HashMap<String, String>,
     #[serde(default, skip_serializing_if = "HashMap::is_empty")]
+    project_roots: HashMap<String, Vec<String>>,
+    #[serde(default, skip_serializing_if = "HashMap::is_empty")]
     project_rescue: HashMap<String, String>,
     #[serde(default, skip_serializing_if = "is_false")]
     trust_all: bool,
@@ -98,6 +100,7 @@ impl Default for RailConfig {
             project_actions: HashMap::new(),
             project_paths: HashMap::new(),
             project_security: HashMap::new(),
+            project_roots: HashMap::new(),
             project_rescue: HashMap::new(),
             trust_all: false,
             model_projects: HashMap::new(),
@@ -201,6 +204,33 @@ fn validate_external_workspace_path(raw: &str, app_root: &Path) -> std::result::
         if canon == ar || canon == ar.join("projects") || canon.starts_with(ar.join("projects")) {
             return Err("Folder is inside rs-agent internals; create a normal workspace instead".into());
         }
+    }
+    Ok(canon)
+}
+
+fn is_sensitive_home_dir(canon: &Path) -> bool {
+    let Some(home) = dirs::home_dir().and_then(|h| h.canonicalize().ok()) else {
+        return false;
+    };
+    if canon == home {
+        return true;
+    }
+    [".ssh", ".gnupg", ".aws", ".kube", ".docker"]
+        .iter()
+        .any(|d| canon.starts_with(home.join(d)))
+}
+
+fn validate_extra_root_path(raw: &str) -> std::result::Result<PathBuf, String> {
+    let p = expand_user_path(raw);
+    if !p.is_absolute() || !p.is_dir() {
+        return Err("Folder does not exist or is not an absolute directory".into());
+    }
+    let canon = p.canonicalize().map_err(|e| e.to_string())?;
+    if canon == Path::new("/") || is_forbidden_sys_path(&canon) {
+        return Err("Cannot grant root or system directory".into());
+    }
+    if is_sensitive_home_dir(&canon) {
+        return Err("Cannot grant home root or credential directory (.ssh, .gnupg, .aws, .kube, .docker)".into());
     }
     Ok(canon)
 }
@@ -558,6 +588,40 @@ fn sanitize_project_security(obj: &serde_json::Map<String, Value>) -> HashMap<St
         }
     }
     out
+}
+
+fn sanitize_project_roots(obj: &serde_json::Map<String, Value>) -> HashMap<String, Vec<String>> {
+    let mut out = HashMap::new();
+    for (proj, val) in obj {
+        if !is_valid_slug(proj) {
+            continue;
+        }
+        let Some(arr) = val.as_array() else {
+            continue;
+        };
+        let mut list: Vec<String> = Vec::new();
+        for item in arr {
+            if let Some(raw) = item.as_str() {
+                if let Ok(canon) = validate_extra_root_path(raw) {
+                    let s = canon.display().to_string();
+                    if !list.contains(&s) && list.len() < 16 {
+                        list.push(s);
+                    }
+                }
+            }
+        }
+        if !list.is_empty() {
+            out.insert(proj.clone(), list);
+        }
+    }
+    out
+}
+
+fn resolve_project_extra_roots(cfg: &RailConfig, project: &str) -> Vec<PathBuf> {
+    cfg.project_roots
+        .get(project)
+        .map(|list| list.iter().filter_map(|raw| validate_extra_root_path(raw).ok()).collect())
+        .unwrap_or_default()
 }
 
 fn resolve_sec_flags(cfg: &RailConfig, project: &str) -> (bool, bool) {
@@ -996,19 +1060,40 @@ fn derive_auto_labels_in(root: &Path, cfg: &RailConfig, project: &str, prof_name
             ToolTier::Smol => list.push("local".into()),
         }
     }
-    let collab_src = cfg
-        .project_collabs
-        .get(project)
-        .cloned()
-        .unwrap_or_else(|| parse_profile_collab_raw(&raw, project).0);
-    let has_collab = collab_src
-        .iter()
-        .any(|s| s != project && project_dir_in(root, cfg, s).is_dir());
-    let has_prov = effective_project_provider(root, cfg, project, prof_name).is_some();
-    if (has_collab || has_prov) && !list.contains(&"railbot".to_string()) && list.len() < 8 {
+    if is_call_linked(root, cfg, project, prof_name) && !list.contains(&"railbot".to_string()) && list.len() < 8 {
         list.push("railbot".into());
     }
     list
+}
+
+fn project_collabs_with_cfg(root: &Path, cfg: &RailConfig, project: &str, prof_name: &str) -> Vec<String> {
+    let fm_collabs = find_profile_text_in(&root.join("profiles"), prof_name)
+        .as_deref()
+        .map(|r| parse_profile_collab_raw(r, project).0)
+        .unwrap_or_default();
+    cfg.project_collabs
+        .get(project)
+        .cloned()
+        .unwrap_or(fm_collabs)
+        .into_iter()
+        .filter(|s| s != project && project_dir_in(root, cfg, s).is_dir())
+        .collect()
+}
+
+fn is_inbound_call_linked(root: &Path, cfg: &RailConfig, project: &str) -> bool {
+    let profiles_dir = root.join("profiles");
+    list_all_project_dirs(root, cfg).into_iter().any(|(other, dir, _)| {
+        if other == project || other == "chat" {
+            return false;
+        }
+        let other_prof = resolve_project_cfg(&profiles_dir, &dir, &other).profile_name;
+        project_collabs_with_cfg(root, cfg, &other, &other_prof).iter().any(|c| c == project)
+    })
+}
+
+fn is_call_linked(root: &Path, cfg: &RailConfig, project: &str, prof_name: &str) -> bool {
+    !project_collabs_with_cfg(root, cfg, project, prof_name).is_empty()
+        || is_inbound_call_linked(root, cfg, project)
 }
 
 fn apply_auto_labels(root: &Path, cfg: &mut RailConfig) -> usize {
@@ -1665,7 +1750,8 @@ fn update_env_file(
             .chain((1..=9).map(|i| format!("CUSTOM{i}")))
             .collect();
 
-        let is_custom_target = activate && target.starts_with("CUSTOM");
+        let disable_all = target.eq_ignore_ascii_case("NONE");
+        let is_custom_target = !disable_all && activate && target.starts_with("CUSTOM");
         for line in &mut lines {
             let trimmed = line.trim();
             let was_commented = trimmed.starts_with('#');
@@ -1674,11 +1760,15 @@ fn update_env_file(
             for pfx in &prefixes {
                 let kv = format!("{pfx}_API_KEY");
                 if is_env_key(uncommented, &kv) {
-                    replacement = Some(if activate && pfx == target && is_valid_slot_val(extract_quoted_val(uncommented)) {
-                        uncommented.to_string()
-                    } else {
-                        format!("#{uncommented}")
-                    });
+                    if disable_all {
+                        replacement = Some(format!("#{uncommented}"));
+                    } else if pfx == target {
+                        replacement = Some(if activate && is_valid_slot_val(extract_quoted_val(uncommented)) {
+                            uncommented.to_string()
+                        } else {
+                            format!("#{uncommented}")
+                        });
+                    }
                     break;
                 }
             }
@@ -3059,6 +3149,61 @@ async fn resolve_peer_provider(
     resolve_slot_provider_from_env(&env_content, slot, eff_max)
 }
 
+fn linked_model_for_project(cfg: &RailConfig, project: &str) -> Option<String> {
+    cfg.model_projects
+        .iter()
+        .find(|(_, p)| p.as_str() == project)
+        .map(|(m, _)| m.clone())
+}
+
+fn find_cloud_slot_for_model(slots: &[EnvSlotView], model: &str) -> Option<String> {
+    let target = model.trim();
+    if target.is_empty() {
+        return None;
+    }
+    slots
+        .iter()
+        .find(|s| s.model.split(',').any(|m| m.trim().eq_ignore_ascii_case(target)))
+        .map(|s| s.id.clone())
+}
+
+async fn resolve_active_project_provider(
+    root: &Path,
+    cfg: &RailConfig,
+    project: &str,
+    prof_name: &str,
+    ctx_override: Option<usize>,
+    global_provider: ProviderConfig,
+) -> ProviderConfig {
+    let explicit_slot = effective_project_provider(root, cfg, project, prof_name);
+    let linked_model = linked_model_for_project(cfg, project);
+
+    if explicit_slot.as_deref().is_some_and(|s| s.eq_ignore_ascii_case("LOCAL")) {
+        if let Ok(p) = resolve_peer_provider(Some("LOCAL"), ctx_override).await {
+            return p;
+        }
+        return apply_ctx_override(global_provider, ctx_override);
+    }
+
+    let slot = explicit_slot.or_else(|| {
+        let lm = linked_model.as_deref()?;
+        let (slots, _, _) = read_env_slots(&get_env_path());
+        find_cloud_slot_for_model(&slots, lm)
+    });
+
+    if let Some(slot_id) = slot {
+        if let Ok(mut p) = resolve_peer_provider(Some(&slot_id), ctx_override).await {
+            if let Some(lm) = linked_model {
+                p.model = lm;
+            }
+            return p;
+        }
+    }
+
+    apply_ctx_override(global_provider, ctx_override)
+}
+
+
 fn chat_msg_text(m: &ChatMessage) -> String {
     match &m.content {
         Value::String(s) => s.clone(),
@@ -3587,6 +3732,7 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
 
     if method == "GET" && path == "/api/fs/dirs" {
         let raw_p = query.split('&').find_map(|p| p.strip_prefix("path=")).map(url_decode).unwrap_or_default();
+        let allow_dot_config = query.split('&').any(|p| p == "extra=1");
         let base = if raw_p.trim().is_empty() {
             dirs::home_dir().unwrap_or_else(|| PathBuf::from("/"))
         } else {
@@ -3604,7 +3750,7 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
             ents.sort_by_key(|e| e.file_name());
             for ent in ents {
                 let name = ent.file_name().to_string_lossy().into_owned();
-                if name.starts_with('.') {
+                if name.starts_with('.') && !(allow_dot_config && name == ".config") {
                     continue;
                 }
                 let p = ent.path();
@@ -3627,6 +3773,7 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
             .filter(|pr| !is_forbidden_sys_path(pr))
             .map(|pr| pr.display().to_string());
         let selectable = validate_external_workspace_path(&canon.display().to_string(), &app.root).is_ok();
+        let extra_selectable = validate_extra_root_path(&canon.display().to_string()).is_ok();
         return write_http_json(
             &mut stream,
             200,
@@ -3634,6 +3781,7 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
                 "path": canon.display().to_string(),
                 "parent": parent,
                 "selectable": selectable,
+                "extra_selectable": extra_selectable,
                 "dirs": dirs_out
             }),
         )
@@ -3753,7 +3901,7 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
             profile_descriptions.insert("chat".into(), chat_desc);
         }
 
-        let sess_val = {
+        let (sess_val, sess_ctx) = {
             let mut lock = app.sessions.lock().await;
             let sess = lock.entry(active_name.clone()).or_insert_with(|| app.load_or_init_session(&active_name));
             set_profile_max_tokens(sess.ctx_override);
@@ -3766,7 +3914,7 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
                 .get(&sess.project_name)
                 .cloned()
                 .or_else(|| profile_descriptions.get(&sess.profile_name).cloned());
-            json!({
+            (json!({
                 "name": sess.project_name,
                 "path": sess.workspace.display().to_string(),
                 "profile_name": sess.profile_name,
@@ -3780,10 +3928,11 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
                 "reasoning": r_str,
                 "profile_reasoning": pr_str,
                 "collaborators": if rail_cfg.bot_mode { resolve_collaborators(&app.root, &sess.project_name, &sess.profile_name).0 } else { Vec::new() },
+                "inbound_call_linked": rail_cfg.bot_mode && is_inbound_call_linked(&app.root, &rail_cfg, &sess.project_name),
                 "active_skills": sess.active_skills,
                 "history": sess.ui_history,
                 "last_stats": sess.last_stats
-            })
+            }), sess.ctx_override)
         };
 
         let multi_local = if rail_cfg.local_script.is_some() {
@@ -3800,7 +3949,8 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
                 _ => false,
             }
         };
-        let provider = state_provider;
+        let ap_prof = sess_val["profile_name"].as_str().unwrap_or("chat").to_string();
+        let provider = resolve_active_project_provider(&app.root, &rail_cfg, &active_name, &ap_prof, sess_ctx, state_provider).await;
         let (slots, env_tok, _env_rnd) = read_env_slots(&get_env_path());
         let mcp_map = mcp::load_servers_config();
         let mut mcp_list: Vec<Value> = mcp_map
@@ -3845,6 +3995,7 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
                     "project_collabs": rail_cfg.project_collabs,
                     "project_actions": rail_cfg.project_actions,
                     "project_security": rail_cfg.project_security,
+                    "project_roots": rail_cfg.project_roots,
                     "project_rescue": rail_cfg.project_rescue,
                     "trust_all": rail_cfg.trust_all,
                     "model_projects": rail_cfg.model_projects,
@@ -4518,6 +4669,10 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
                 cfg.project_security = sanitize_project_security(obj);
                 dirty_cfg = true;
             }
+            if let Some(obj) = payload.get("project_roots").and_then(|v| v.as_object()) {
+                cfg.project_roots = sanitize_project_roots(obj);
+                dirty_cfg = true;
+            }
             if let Some(obj) = payload.get("project_rescue").and_then(|v| v.as_object()) {
                 cfg.project_rescue = sanitize_project_rescue(obj, &app.root, &cfg);
                 dirty_cfg = true;
@@ -4562,6 +4717,7 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
                 "project_collabs": cfg.project_collabs,
                 "project_actions": cfg.project_actions,
                 "project_security": cfg.project_security,
+                "project_roots": cfg.project_roots,
                 "project_rescue": cfg.project_rescue,
                 "trust_all": cfg.trust_all,
                 "model_projects": cfg.model_projects,
@@ -4755,6 +4911,7 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
         };
 
         let app_clone = Arc::clone(&app);
+        let rcfg_chat = rcfg_req.clone();
         tokio::spawn(async move {
             let (
                 workspace,
@@ -4812,7 +4969,8 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
                 raw_msg.clone()
             };
 
-            let provider = apply_ctx_override(ProviderConfig::load().await, ctx_override);
+            let global_prov = ProviderConfig::load().await;
+            let provider = resolve_active_project_provider(&app_clone.root, &rcfg_chat, &active, &profile_name, ctx_override, global_prov).await;
             if !images.is_empty() && is_local_endpoint(&provider.base_url) {
                 let _ = tx.send(emit("error", json!({ "message": "Switch to a cloud model to send images." })));
                 let _ = tx.send(emit("done", json!({})));
@@ -4889,8 +5047,9 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
                 history.push(build_user_chat_message(&effective_prompt, &images));
             }
             let client = LlmClient::new(provider);
-            let boundary = SecurityBoundary::new_headless(&workspace);
             let rail_cfg_chat = RailConfig::load(&app_clone.root.join("plugins/railbot/config.json"));
+            let extra_roots = resolve_project_extra_roots(&rail_cfg_chat, &active);
+            let boundary = SecurityBoundary::new_headless(&workspace).with_extra_roots(extra_roots);
             let bot_mode = rail_cfg_chat.bot_mode;
             let auto_rescue_target = rail_cfg_chat
                 .project_rescue
@@ -5083,7 +5242,7 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
                                 .map(ToString::to_string)
                                 .unwrap_or_default();
                             let ws = workspace.clone();
-                            let bnd = SecurityBoundary::new_headless(&ws);
+                            let bnd = boundary.child(&ws);
                             let env_blocked = tools::is_env_tool_blocked(&c_name, &parsed_ro, &bnd);
                             let is_dup = !seen_calls.insert((c_name.clone(), args.trim().to_string()));
                             futs.push(async move {
@@ -5599,12 +5758,20 @@ mod tests {
 
         update_env_file(&tmp, Some("GEMINI"), Some(65536), Some(20)).unwrap();
         let (slots, tok, rnd) = read_env_slots(&tmp);
-        let _ = fs::remove_file(&tmp);
-
         assert!(slots.iter().find(|s| s.id == "GEMINI").unwrap().is_active);
-        assert!(!slots.iter().find(|s| s.id == "OPENROUTER").unwrap().is_active);
+        assert!(slots.iter().find(|s| s.id == "OPENROUTER").unwrap().is_active);
         assert_eq!(tok, 65536);
         assert_eq!(rnd, 20);
+
+        update_env_file(&tmp, Some("OPENROUTER"), None, None).unwrap();
+        let (slots2, _, _) = read_env_slots(&tmp);
+        assert!(slots2.iter().find(|s| s.id == "GEMINI").unwrap().is_active);
+        assert!(!slots2.iter().find(|s| s.id == "OPENROUTER").unwrap().is_active);
+
+        update_env_file(&tmp, Some("NONE"), None, None).unwrap();
+        let (slots3, _, _) = read_env_slots(&tmp);
+        let _ = fs::remove_file(&tmp);
+        assert!(slots3.iter().all(|s| !s.is_active));
     }
 
     #[test]
@@ -6273,16 +6440,26 @@ collaborators: [gem35]
 ---
 hi").unwrap();
 
+        fs::create_dir_all(tmp.join("projects/gem4")).unwrap();
+        fs::write(tmp.join("profiles/gem4.md"), "---
+core4: true
+provider: GEMINI
+---
+hi").unwrap();
         WorkspaceConfig { profile_name: "gem35".into(), is_agent: true, tier: ToolTier::Core4, adapters: false, delegate: false }
             .save(tmp.join("projects/gem35")).unwrap();
         WorkspaceConfig { profile_name: "surogate37".into(), is_agent: true, tier: ToolTier::Smol, adapters: false, delegate: false }
             .save(tmp.join("projects/surogate37")).unwrap();
+        WorkspaceConfig { profile_name: "gem4".into(), is_agent: true, tier: ToolTier::Core4, adapters: false, delegate: false }
+            .save(tmp.join("projects/gem4")).unwrap();
 
         let mut cfg = RailConfig::default();
+        cfg.project_providers.insert("gem4".into(), "CUSTOM3".into());
         apply_auto_labels(&tmp, &mut cfg);
 
         assert_eq!(cfg.project_labels.get("gem35").unwrap(), &vec!["cloud".to_string(), "railbot".to_string()]);
         assert_eq!(cfg.project_labels.get("surogate37").unwrap(), &vec!["local".to_string(), "railbot".to_string()]);
+        assert_eq!(cfg.project_labels.get("gem4").unwrap(), &vec!["cloud".to_string()]);
         let _ = fs::remove_dir_all(&tmp);
     }
 
@@ -6389,6 +6566,39 @@ hi").unwrap();
         assert_eq!(resolve_sec_flags(&cfg, "other"), (true, true));
         cfg.trust_all = false;
         assert_eq!(resolve_sec_flags(&cfg, "other"), (false, false));
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn test_validate_extra_root_and_sanitize_project_roots() {
+        let tmp = std::env::temp_dir().join(format!("rs_rail_extra_roots_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        let ws = tmp.join("ws");
+        let dir_a = tmp.join("dir_a");
+        fs::create_dir_all(&ws).unwrap();
+        fs::create_dir_all(&dir_a).unwrap();
+
+        assert!(validate_extra_root_path("/").is_err());
+        assert!(validate_extra_root_path("/etc").is_err());
+        assert!(validate_extra_root_path("~").is_err());
+        assert!(validate_extra_root_path(&tmp.join("missing").display().to_string()).is_err());
+        let canon_a = validate_extra_root_path(&dir_a.display().to_string()).unwrap();
+
+        let mut map = serde_json::Map::new();
+        map.insert(
+            "gem4".into(),
+            json!([dir_a.display().to_string(), dir_a.display().to_string(), "/etc", "~"]),
+        );
+        map.insert("../bad".into(), json!([dir_a.display().to_string()]));
+        let clean = sanitize_project_roots(&map);
+        assert_eq!(clean.get("gem4"), Some(&vec![canon_a.display().to_string()]));
+        assert!(!clean.contains_key("../bad"));
+
+        let cfg = RailConfig { project_roots: clean, ..Default::default() };
+        let bnd = SecurityBoundary::new_headless(&ws)
+            .with_extra_roots(resolve_project_extra_roots(&cfg, "gem4"));
+        assert!(!bnd.is_outside(&canon_a.join("src/main.rs")));
+
         let _ = fs::remove_dir_all(&tmp);
     }
 

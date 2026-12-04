@@ -1215,7 +1215,7 @@ mod tests {
             .unwrap_err();
         assert!(bin_err.contains("Binary file"));
 
-        let minified = "x".repeat(50_000);
+        let minified = "x".repeat(700_000);
         fs::write(tmp.join("min.js"), &minified).unwrap();
         let clamped = execute_tool_with_auth("read_file", r#"{"path":"min.js"}"#, &tmp, &bnd, true)
             .await
