@@ -280,9 +280,17 @@ source ~/.config/rs-agent/rs-hook.sh
 <details>
 <summary><b>Provider Cascade &amp; Governors (<code>~/.config/rs-agent/.env</code>)</b></summary>
 
-Priority goes to the first uncommented active key globally (multiple slots can stay active for RailBot per-project routing); when all cloud keys are commented out, `rs-agent` falls back to local `llama-server` on `:8080`. Model select with: `/ms` or `ms`.
+- **Add keys:** Uncomment one or more `*_API_KEY` lines in `~/.config/rs-agent/.env` (use `CUSTOM1`..`CUSTOM9` for extra OpenAI-compatible endpoints).
+- **CLI (`ai`):** Toggle active keys anytime with `ms` or `/ms` (uses the first uncommented key; all commented = local `:8080`).
+- **RailBot UI (`rr` / `rail`):** Keep multiple keys active at once in **Settings → Providers**, and pick which provider each project uses in **Settings → Projects**.
 
 ```env
+# Rs-Agent Providers (.env)
+# Add your API key(s) below and uncomment the *_API_KEY lines you want active.
+# - CLI (ai): toggle keys with `ms` or `/ms` (uses the first active key).
+# - RailBot UI (rr / rail): toggle multiple keys in Settings → Providers, and pick per-project providers in Settings → Projects.
+# Leave all *_API_KEY lines commented with '#' to use local llama-server (:8080).
+
 # ── 1. Google Gemini ──────────────────────────────────────────────────────────
 #GEMINI_API_KEY="AQ.your-key-here"
 GEMINI_MODEL="gemini-3.5-flash-lite, gemini-4-hydrogen, gemini-3.8-flash, gemini-decision-1"
@@ -291,7 +299,7 @@ GEMINI_MODEL="gemini-3.5-flash-lite, gemini-4-hydrogen, gemini-3.8-flash, gemini
 #OPENROUTER_API_KEY="sk-or-v1-your-key-here"
 OPENROUTER_MODEL="nvidia/nemotron-3.5-lightning:free, nvidia/nemotron-3.5-super-vl:free, nvidia/nemotron-3-ultra-550b-a55b:free, baidu/ernie-5.5-flash-preview:free, openrouter/free"
 
-# ── 3. Custom Direct (CUSTOM1..CUSTOM9) ───────────────────────────────────────
+# ── 3. Custom Direct (CUSTOM1..CUSTOM9 — copy block to add more endpoints) ───
 #CUSTOM1_API_KEY="thk_live_your-key-here"
 CUSTOM1_NAME="TokenHarbor"
 CUSTOM1_URL="https://tokenharbor.ai/v1/chat/completions"
