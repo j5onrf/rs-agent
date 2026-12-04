@@ -10,6 +10,7 @@ import py_compile
 import re
 import select
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -706,36 +707,106 @@ def select_profile_interactive(profiles: list[str], default_key: str) -> str:
 
 
 def get_current_model_info() -> tuple[str, str]:
+    port = 8080
+    local_model = ""
     env_file = os.path.join(CFG_DIR, ".env")
     if os.path.isfile(env_file):
-        env_map: dict[str, str] = {}
         with open(env_file, "r", encoding="utf-8") as f:
             for line in f:
                 s = line.strip()
                 if not s or s.startswith("#") or "=" not in s:
                     continue
                 k, v = s.split("=", 1)
-                env_map[k.strip()] = v.strip().strip('"\'')
-        for i in range(1, 10):
-            if env_map.get(f"CUSTOM{i}_API_KEY"):
-                model = env_map.get(f"CUSTOM{i}_MODEL") or f"custom-{i}"
-                url = env_map.get(f"CUSTOM{i}_URL") or "cloud"
-                return model, url
+                k = k.strip()
+                val = v.split("#", 1)[0].strip().strip("\"'").strip()
+                if k == "LOCAL_PORT" and val.isdigit() and int(val) > 0:
+                    port = int(val)
+                elif k == "LOCAL_MODEL" and val:
+                    local_model = val
+
+    local_base = f"http://127.0.0.1:{port}"
+    if local_model:
+        return local_model, local_base
 
     try:
         import urllib.request
-        req = urllib.request.Request("http://127.0.0.1:8080/v1/models", headers={"User-Agent": "rs-agent-eval"})
+        req = urllib.request.Request(f"{local_base}/v1/models", headers={"User-Agent": "rs-agent-eval"})
         with urllib.request.urlopen(req, timeout=1.5) as resp:
             data = json.loads(resp.read().decode())
-            if "data" in data and len(data["data"]) > 0:
-                mid = data["data"][0].get("id", "").strip()
+            arr = data.get("data") or []
+            if arr:
+                loaded = next((m for m in arr if (m.get("status") or {}).get("value") == "loaded"), arr[0])
+                mid = (loaded.get("id") or "").strip()
                 if mid:
-                    return mid, "http://127.0.0.1:8080"
+                    return mid, local_base
     except Exception:
         pass
 
-    return "local-model", "http://127.0.0.1:8080"
+    return "", local_base
 
+
+@contextlib.contextmanager
+def local_only_env_guard():
+    """Temporarily masks active *_API_KEY lines in .env during local eval and restores exact bytes on exit."""
+    env_file = os.path.join(CFG_DIR, ".env")
+    bak_file = env_file + ".eval_bak"
+
+    def _write_atomic_0600(target: str, data: bytes):
+        tmp = f"{target}.tmp.{os.getpid()}"
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "wb") as wf:
+            wf.write(data)
+        os.replace(tmp, target)
+
+    def _restore():
+        if os.path.isfile(bak_file):
+            with contextlib.suppress(OSError):
+                os.replace(bak_file, env_file)
+
+    _restore()
+
+    if not os.path.isfile(env_file):
+        yield
+        return
+
+    with open(env_file, "rb") as rf:
+        orig_bytes = rf.read()
+    orig_text = orig_bytes.decode("utf-8", errors="surrogateescape")
+
+    key_re = re.compile(r'^([ \t]*)([A-Za-z0-9_]+_API_KEY[ \t]*=.*)$')
+    changed = False
+    new_lines = []
+    for ln in orig_text.splitlines(True):
+        m = key_re.match(ln)
+        if m:
+            new_lines.append(f"{m.group(1)}#{m.group(2)}" + ("\n" if ln.endswith("\n") else ""))
+            changed = True
+        else:
+            new_lines.append(ln)
+
+    if not changed:
+        yield
+        return
+
+    _write_atomic_0600(bak_file, orig_bytes)
+    _write_atomic_0600(env_file, "".join(new_lines).encode("utf-8", errors="surrogateescape"))
+
+    import atexit
+    atexit.register(_restore)
+    prev_term = signal.getsignal(signal.SIGTERM)
+
+    def _on_term(signum, frame):
+        _restore()
+        sys.exit(128 + signum)
+
+    signal.signal(signal.SIGTERM, _on_term)
+
+    try:
+        yield
+    finally:
+        _restore()
+        with contextlib.suppress(Exception):
+            signal.signal(signal.SIGTERM, prev_term)
 
 def _log_failure_trace(bench: dict, model_name: str, prof: str, output: str, ws: str, timed_out: bool):
     try:
@@ -925,6 +996,9 @@ def main():
         sys.exit(1)
 
     model_name, endpoint = get_current_model_info()
+    if not model_name:
+        sys.stderr.write(f"Error: No local model server responding on {endpoint}. Start llama-server first.\n")
+        sys.exit(1)
     default_p = detect_default_profile(model_name, profiles)
 
     chosen_prof = None
@@ -986,63 +1060,63 @@ def main():
     task_scores = []
     spinner = MinimalSpinner()
 
-    try:
-        for idx, bench in enumerate(active_benches, start=1):
-            evaluated_count += 1
-            par = bench.get("par_turns", 1)
-            total_par_turns += par
+    with local_only_env_guard():
+      try:
+          for idx, bench in enumerate(active_benches, start=1):
+              evaluated_count += 1
+              par = bench.get("par_turns", 1)
+              total_par_turns += par
 
-            spinner.start(f"[{idx}/{len(active_benches)}] Running {bench['id']} ({bench['name']})...")
-            passed, elapsed, turns, toks, detail, timed_out = run_single_agentic_test(
-                bench, chosen_prof, is_purebash, adapters_enabled, model_name, args.timeout
-            )
-            spinner.stop()
+              spinner.start(f"[{idx}/{len(active_benches)}] Running {bench['id']} ({bench['name']})...")
+              passed, elapsed, turns, toks, detail, timed_out = run_single_agentic_test(
+                  bench, chosen_prof, is_purebash, adapters_enabled, model_name, args.timeout
+              )
+              spinner.stop()
 
-            total_time += elapsed
-            total_tokens += toks
-            total_actual_turns += turns
+              total_time += elapsed
+              total_tokens += toks
+              total_actual_turns += turns
 
-            if passed:
-                passed_count += 1
-                status_str = "[bold green]PASS[/bold green]" if HAS_RICH else "PASS"
-                turn_ratio = min(1.0, par / turns) if turns > 0 else 1.0
-                task_scores.append(60.0 + (40.0 * turn_ratio))
-            elif timed_out:
-                status_str = "[bold yellow]TIME[/bold yellow]" if HAS_RICH else "TIME"
-                task_scores.append(0.0)
-            else:
-                status_str = "[bold red]FAIL[/bold red]" if HAS_RICH else "FAIL"
-                task_scores.append(0.0)
+              if passed:
+                  passed_count += 1
+                  status_str = "[bold green]PASS[/bold green]" if HAS_RICH else "PASS"
+                  turn_ratio = min(1.0, par / turns) if turns > 0 else 1.0
+                  task_scores.append(60.0 + (40.0 * turn_ratio))
+              elif timed_out:
+                  status_str = "[bold yellow]TIME[/bold yellow]" if HAS_RICH else "TIME"
+                  task_scores.append(0.0)
+              else:
+                  status_str = "[bold red]FAIL[/bold red]" if HAS_RICH else "FAIL"
+                  task_scores.append(0.0)
 
-            ctx_ps = (toks / elapsed) if elapsed > 0 else 0
-            turn_metrics = f"{turns}t (Par {par})" if passed else ("TIMEOUT" if timed_out else f"FAIL ({turns}t)")
-            results.append((
-                bench["id"],
-                bench["name"],
-                bench["tools_tested"],
-                status_str,
-                turn_metrics,
-                f"{toks:,}t" if toks else "-",
-                f"{elapsed:.1f}s ({ctx_ps:.0f} ctx/s)" if toks else f"{elapsed:.1f}s",
-            ))
+              ctx_ps = (toks / elapsed) if elapsed > 0 else 0
+              turn_metrics = f"{turns}t (Par {par})" if passed else ("TIMEOUT" if timed_out else f"FAIL ({turns}t)")
+              results.append((
+                  bench["id"],
+                  bench["name"],
+                  bench["tools_tested"],
+                  status_str,
+                  turn_metrics,
+                  f"{toks:,}t" if toks else "-",
+                  f"{elapsed:.1f}s ({ctx_ps:.0f} ctx/s)" if toks else f"{elapsed:.1f}s",
+              ))
 
-            prefix_icon = "[green]OK[/green]" if passed else ("[yellow]TO[/yellow]" if timed_out else "[red]XX[/red]")
-            if HAS_RICH:
-                console.print(
-                    f"  {prefix_icon} {status_str} : [bold]{bench['id']}[/bold] {bench['name']:<33} {detail:<20}"
-                )
-            else:
-                print(f"  {status_str} : {bench['id']} {bench['name']:<33} {detail}")
-    except KeyboardInterrupt:
-        spinner.stop()
-        if HAS_RICH:
-            console.print("\n[bold yellow]Benchmark aborted by user (Ctrl+C).[/bold yellow]\n")
-        else:
-            print("\nBenchmark aborted by user (Ctrl+C).\n")
-        sys.exit(130)
-    finally:
-        spinner.stop()
-
+              prefix_icon = "[green]OK[/green]" if passed else ("[yellow]TO[/yellow]" if timed_out else "[red]XX[/red]")
+              if HAS_RICH:
+                  console.print(
+                      f"  {prefix_icon} {status_str} : [bold]{bench['id']}[/bold] {bench['name']:<33} {detail:<20}"
+                  )
+              else:
+                  print(f"  {status_str} : {bench['id']} {bench['name']:<33} {detail}")
+      except KeyboardInterrupt:
+          spinner.stop()
+          if HAS_RICH:
+              console.print("\n[bold yellow]Benchmark aborted by user (Ctrl+C).[/bold yellow]\n")
+          else:
+              print("\nBenchmark aborted by user (Ctrl+C).\n")
+          sys.exit(130)
+      finally:
+          spinner.stop()
     accuracy = (passed_count / evaluated_count * 100) if evaluated_count > 0 else 0
     par_eff = (total_par_turns / total_actual_turns * 100) if total_actual_turns > 0 else 0
     avg_ctx_ps = (total_tokens / total_time) if total_time > 0 else 0

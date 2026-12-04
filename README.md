@@ -212,13 +212,13 @@ mcp_tools: doc_new, doc_save  # Optional allowlist to keep local prefill low
 
 9-stage local benchmark via `eva` (`AG-02`–`AG-10`): file CRUD, test verify, multi-file edit, exit discipline, whitespace match, stderr debug, ambiguous anchors, read-only abstention, and regex escaping.
 
-| Rank | Model | Pass | Par Eff | Ctx/Turn | Wall | Agent Index |
-| :---: | :--- | :---: | :---: | :---: | :---: | :---: |
-| **—** | **Qwen4.0-35B-A3B** *(unreleased)* | *queued* | — | — | — | — |
-| **1** | **Flint-v1.1-40B-A2.5B** | *scoring…* | — | — | — | — |
-| **—** | **Inkling-2-Mini** | *queued* | — | — | — | — |
-| **—** | **Ling-3.0-tiny** *(SLM)* | *queued* | — | — | — | — |
-| **—** | **LFM3-1.7B** *(SLM)* | *queued* | — | — | — | — |
+| Rank | Model | Pass Rate | Par Efficiency | Agent Index |
+| :---: | :--- | :---: | :---: | :---: |
+| **1** | **Qwen4-35B-A3B** *(MTP)* | **100.0%** | **151.7%** | **100.0 (A+)** |
+| **2** | **Flint-v1.1-40B-A2.5B** | **100.0%** | **112.8%** | **98.5 (A+)** |
+| **—** | **Inkling-2-Mini** | *queued* | — | — |
+| **—** | **Ling-3.0-tiny** *(SLM)* | *queued* | — | — |
+| **—** | **LFM3-1.7B** *(SLM)* | *queued* | — | — |
 
 <details>
 <summary><b>Archived 5-Stage Baseline (Saturated at 100.0)</b></summary>
