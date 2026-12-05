@@ -512,6 +512,7 @@
   .micro-pill.warn .sec-dot { background: var(--warn-text); opacity: 1; }
   .micro-pill.danger .sec-dot { background: var(--err-text); opacity: 1; }
   .comp-ghost.icon { width: 28px; padding: 0; justify-content: center; position: relative; }
+  #btn-mic.rec { color: var(--err-text); background: var(--del-bg); border-color: rgba(239,68,68,.45); }
   .dot-warn { position: absolute; top: 5px; right: 5px; width: 5px; height: 5px; border-radius: 50%; background: var(--warn-text); display: none; }
   .composer:not(.controls-open) .comp-bar:has(#btn-sec-pill.warn) #btn-more .dot-warn { display: block; }
   .composer:not(.controls-open) .comp-bar:has(#btn-sec-pill.danger) #btn-more .dot-warn { display: block; background: var(--err-text); }
@@ -683,6 +684,7 @@
                 <div class="pop" id="pop-sec" role="menu"></div>
               </div>
               <button type="button" class="comp-ghost icon" id="btn-attach" aria-label="Attach file or image"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></button>
+              <button type="button" class="comp-ghost icon" id="btn-mic" aria-label="Voice input" title="Voice input" style="display:none;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg></button>
             </div>
             <div class="comp-right">
               <button type="button" class="comp-ghost icon" id="btn-more" aria-label="Toggle composer controls" aria-expanded="false">⋯<span class="dot-warn"></span></button>
@@ -1007,6 +1009,8 @@ const DEFAULT_APPEARANCE = {
   showDesc: true,
   showThink: false,
   showAttach: false,
+  showMic: false,
+  voiceAutoSend: false,
   autoHideScroll: false,
   streamFade: true,
   streamResponse: true,
@@ -1059,6 +1063,10 @@ function showBotIcons(cfg) {
 
 function isBotMode() {
   return STATE?.ui_prefs?.bot_mode !== false;
+}
+
+function isVoiceEnabled() {
+  return STATE?.ui_prefs?.voice_enabled === true;
 }
 
 function renderBrandLogo(cfg) {
@@ -1178,6 +1186,8 @@ function applyAppearance(next) {
   document.body.classList.toggle("diff-sidebar", cfg.diffView === "sidebar");
   const att = $("btn-attach");
   if (att) att.style.display = cfg.showAttach === true ? "inline-flex" : "none";
+  const mic = $("btn-mic");
+  if (mic) mic.style.display = (isVoiceEnabled() && cfg.showMic === true) ? "inline-flex" : "none";
   renderBrandLogo(cfg);
   resizeInput();
   syncStreamPad();
@@ -3556,6 +3566,8 @@ function renderModalTab() {
       && (ap.showDesc !== false) === DEFAULT_APPEARANCE.showDesc
       && (ap.showThink === true) === DEFAULT_APPEARANCE.showThink
       && (ap.showAttach === true) === DEFAULT_APPEARANCE.showAttach
+      && (ap.showMic === true) === DEFAULT_APPEARANCE.showMic
+      && (ap.voiceAutoSend === true) === DEFAULT_APPEARANCE.voiceAutoSend
       && (ap.autoHideScroll === true) === DEFAULT_APPEARANCE.autoHideScroll
       && (ap.streamFade !== false) === DEFAULT_APPEARANCE.streamFade
       && (ap.streamResponse !== false) === DEFAULT_APPEARANCE.streamResponse
@@ -3565,8 +3577,8 @@ function renderModalTab() {
     ctrlHead.innerHTML = `<div><div style="font-weight:600">Interface &amp; Layout</div><div class="muted">Fonts, logo, RailBot style, and sidebar density</div></div><button class="btn btn-sm" id="btn-reset-appearance" ${isApDef ? "disabled" : ""}>↺ Reset defaults</button>`;
     pane.appendChild(ctrlHead);
     $("btn-reset-appearance").onclick = async () => {
-      const { uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, botAnim, showDesc, showThink, showAttach, autoHideScroll, streamFade, streamResponse, diffView } = DEFAULT_APPEARANCE;
-      applyAppearance({ uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, botAnim, showDesc, showThink, showAttach, autoHideScroll, streamFade, streamResponse, diffView });
+      const { uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, botAnim, showDesc, showThink, showAttach, showMic, voiceAutoSend, autoHideScroll, streamFade, streamResponse, diffView } = DEFAULT_APPEARANCE;
+      applyAppearance({ uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, botAnim, showDesc, showThink, showAttach, showMic, voiceAutoSend, autoHideScroll, streamFade, streamResponse, diffView });
       try { await api("/api/settings/ui", { bot_mode: true }); } catch {}
       await loadState();
     };
@@ -3679,6 +3691,40 @@ function renderModalTab() {
     attRow.innerHTML = `<div><strong>Attach Button (+)</strong><div class="muted">Show composer + button for files and images (paste still works)</div></div><button class="btn btn-sm">${ap.showAttach === true ? "Shown" : "Hidden"}</button>`;
     attRow.querySelector("button").onclick = () => { applyAppearance({ showAttach: ap.showAttach !== true }); renderModalTab(); };
     pane.appendChild(attRow);
+
+    const voiceOn = isVoiceEnabled();
+    const voiceRow = document.createElement("div");
+    voiceRow.className = "setting-row";
+    voiceRow.innerHTML = `<div><strong>Voice Input</strong><div class="muted">Lazy on-demand transcription for phone (/voice) &amp; optional composer mic</div></div><button class="btn btn-sm" id="btn-voice-toggle">${voiceOn ? "Enabled" : "Disabled"}</button>`;
+    pane.appendChild(voiceRow);
+    $("btn-voice-toggle").onclick = async () => {
+      const next = !isVoiceEnabled();
+      try {
+        const res = await api("/api/settings/ui", { voice_enabled: next });
+        if (!STATE.ui_prefs) STATE.ui_prefs = {};
+        STATE.ui_prefs.voice_enabled = res.voice_enabled ?? next;
+        applyAppearance();
+        renderModalTab();
+      } catch (e) { alert(e.message); }
+    };
+    if (voiceOn) {
+      const voiceOpts = document.createElement("div");
+      voiceOpts.className = "setting-row";
+      voiceOpts.innerHTML = `<div><strong>Voice Controls</strong><div class="muted">Phone/tablet Tailscale URL &amp; optional local mic inside ⋯</div></div><div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;"><button class="btn btn-sm" id="btn-voice-mic">Mic: ${ap.showMic === true ? "Shown" : "Hidden"}</button><button class="btn btn-sm" id="btn-voice-auto">Auto-Send: ${ap.voiceAutoSend === true ? "On" : "Off"}</button><button class="btn btn-sm" id="btn-copy-voice">Copy URL</button></div>`;
+      pane.appendChild(voiceOpts);
+      $("btn-voice-mic").onclick = () => { applyAppearance({ showMic: ap.showMic !== true }); renderModalTab(); };
+      $("btn-voice-auto").onclick = () => { applyAppearance({ voiceAutoSend: ap.voiceAutoSend !== true }); renderModalTab(); };
+      $("btn-copy-voice").onclick = async () => {
+        const b = $("btn-copy-voice");
+        try {
+          const r = await api("/api/voice/url");
+          const u = r.tailscale_url || `${location.origin}${r.path}`;
+          await navigator.clipboard.writeText(u);
+          b.textContent = r.tailscale_url ? "Copied Tailscale!" : "Copied Path";
+        } catch { b.textContent = "Error"; }
+        setTimeout(() => { b.textContent = "Copy URL"; }, 1800);
+      };
+    }
 
     const sbRow = document.createElement("div");
     sbRow.className = "setting-row";
@@ -4893,7 +4939,67 @@ $("call-prompt").addEventListener("keydown", (e) => {
 });
 
 const params = new URLSearchParams(location.search);
+
+function insertVoiceTranscript(text) {
+  const t = String(text || "").trim();
+  if (!t) return;
+  const inp = $("msg-input");
+  if (!inp) return;
+  const cur = inp.value;
+  inp.value = cur ? (cur.endsWith(" ") || cur.endsWith("\n") ? `${cur}${t}` : `${cur} ${t}`) : t;
+  resizeInput();
+  updateSendReady();
+  if (getAppearance().voiceAutoSend === true) sendMessage();
+}
+
+let voiceMr = null, voiceStream = null, voiceChunks = [];
+if ($("btn-mic")) $("btn-mic").onclick = async () => {
+  const btn = $("btn-mic");
+  if (voiceMr && voiceMr.state === "recording") {
+    voiceMr.stop();
+    btn.classList.remove("rec");
+    return;
+  }
+  try {
+    voiceStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    let mime = "";
+    for (const m of ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/mp4"]) {
+      if (window.MediaRecorder && MediaRecorder.isTypeSupported(m)) { mime = m; break; }
+    }
+    voiceChunks = [];
+    voiceMr = mime ? new MediaRecorder(voiceStream, { mimeType: mime }) : new MediaRecorder(voiceStream);
+    mime = voiceMr.mimeType || mime || "audio/webm";
+    voiceMr.ondataavailable = (e) => { if (e.data.size > 0) voiceChunks.push(e.data); };
+    voiceMr.onstop = async () => {
+      voiceStream?.getTracks().forEach((tr) => tr.stop());
+      voiceStream = null;
+      const blob = new Blob(voiceChunks, { type: mime });
+      voiceChunks = [];
+      if (blob.size < 64) return;
+      if (blob.size > 10 * 1024 * 1024) { alert("Audio clip too large (max 10 MB)"); return; }
+      btn.disabled = true;
+      try {
+        const resp = await fetch("/api/voice/upload", { method: "POST", headers: { "Content-Type": mime }, body: blob });
+        const raw = await resp.text();
+        let j = {};
+        try { j = JSON.parse(raw); } catch {}
+        if (!resp.ok) alert(j.error || raw || "Transcription failed");
+        else if (j.text) insertVoiceTranscript(j.text);
+      } catch (e) { alert(e.message || "Voice upload failed"); }
+      finally { btn.disabled = false; }
+    };
+    voiceMr.start();
+    btn.classList.add("rec");
+  } catch (e) {
+    voiceStream?.getTracks().forEach((tr) => tr.stop());
+    voiceStream = null;
+    voiceMr = null;
+    alert(e.message || "Microphone access denied");
+  }
+};
+
 const liveEs = new EventSource("/api/live");
+liveEs.addEventListener("voice", (e) => { try { const d = JSON.parse(e.data); if (isVoiceEnabled() && d.text) insertVoiceTranscript(d.text); } catch {} });
 window.addEventListener("pagehide", () => liveEs.close());
 loadState(params.get("project") || "").then(async () => {
   if (STATE?.ui_prefs && STATE.ui_prefs.bot_mode !== isBotMode()) {

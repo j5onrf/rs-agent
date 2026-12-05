@@ -48,6 +48,8 @@ struct RailConfig {
     show_right_panel: bool,
     #[serde(default = "default_true")]
     bot_mode: bool,
+    #[serde(default)]
+    voice_enabled: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     last_project: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -89,6 +91,7 @@ impl Default for RailConfig {
         Self {
             show_right_panel: false,
             bot_mode: true,
+            voice_enabled: false,
             last_project: None,
             hidden_projects: Vec::new(),
             project_labels: HashMap::new(),
@@ -1268,6 +1271,9 @@ struct AppRuntime {
     noctalia_catalog: Mutex<Option<Vec<Value>>>,
     noctalia_registry: Mutex<HashMap<String, Value>>,
     last_model: Mutex<Option<String>>,
+    voice_tx: tokio::sync::broadcast::Sender<String>,
+    voice_enabled: std::sync::atomic::AtomicBool,
+    voice_token: std::sync::OnceLock<String>,
 }
 
 impl AppRuntime {
@@ -1280,6 +1286,7 @@ impl AppRuntime {
 
     fn new_in(root: PathBuf) -> Self {
         let rcfg = RailConfig::load(&root.join("plugins/railbot/config.json"));
+        let (voice_tx, _) = tokio::sync::broadcast::channel(16);
         let initial = rcfg
             .last_project
             .as_ref()
@@ -1303,7 +1310,14 @@ impl AppRuntime {
             noctalia_catalog: Mutex::new(None),
             noctalia_registry: Mutex::new(HashMap::new()),
             last_model: Mutex::new(None),
+            voice_tx,
+            voice_enabled: std::sync::atomic::AtomicBool::new(rcfg.voice_enabled),
+            voice_token: std::sync::OnceLock::new(),
         }
+    }
+
+    fn voice_token(&self) -> &str {
+        self.voice_token.get_or_init(|| get_or_create_voice_token(&self.root))
     }
 
     fn load_or_init_session(&self, project: &str) -> SessionState {
@@ -3222,6 +3236,10 @@ fn truncate_chars(s: &str, max_chars: usize) -> String {
     }
 }
 
+fn peer_reply_cap(ctx: usize) -> usize {
+    if ctx >= 65_536 { 16_000 } else if ctx >= 16_384 { 8_000 } else { 4_000 }
+}
+
 fn condense_for_caller(s: &str, max_chars: usize) -> String {
     let mut out = String::with_capacity(s.len().min(max_chars));
     let mut blank_run = 0u8;
@@ -3538,6 +3556,343 @@ async fn write_http_json(stream: &mut TcpStream, status: u16, body: &Value) -> R
     Ok(())
 }
 
+
+// Cap at 10 MiB raw audio so base64 stays safely under Gemini's 20 MB inline limit.
+const MAX_VOICE_AUDIO_BYTES: usize = 10 * 1024 * 1024;
+
+const VOICE_HTML: &str = r##"<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+<meta http-equiv="Cache-Control" content="no-cache,no-store,must-revalidate" />
+<title>RailBot Voice</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #0e1018; color: #ebfafa; font-family: ui-monospace, monospace; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100dvh; overflow: hidden; user-select: none; -webkit-user-select: none; touch-action: none; }
+  .wrap { position: relative; display: flex; align-items: center; justify-content: center; width: 250px; height: 250px; }
+  .ring { position: absolute; width: 214px; height: 214px; border-radius: 50%; border: 2px solid #37f499; opacity: 0; transition: transform .05s ease-out, opacity .2s ease; pointer-events: none; }
+  button { position: relative; width: 204px; height: 204px; border-radius: 50%; border: 2.5px solid #37f499; background: #161925; color: #37f499; font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; outline: none; touch-action: none; -webkit-touch-callout: none; z-index: 2; transition: background .15s, color .15s, transform .1s; }
+  button.rec { background: #37f499; color: #05140a; transform: scale(1.03); }
+  #st { margin-top: 28px; font-size: 12px; color: #8c98b5; text-transform: uppercase; letter-spacing: 2px; min-height: 18px; }
+  #res { margin-top: 14px; font-size: 15px; color: #ebfafa; text-align: center; max-width: 86%; min-height: 44px; line-height: 1.45; word-break: break-word; }
+</style>
+</head>
+<body>
+  <div class="wrap"><div id="ring" class="ring"></div><button id="btn">HOLD TO SPEAK</button></div>
+  <div id="st">Ready</div>
+  <div id="res"></div>
+<script>
+const btn = document.getElementById("btn"), ring = document.getElementById("ring"), st = document.getElementById("st"), res = document.getElementById("res");
+const q = new URLSearchParams(location.search);
+let tok = q.get("token") || localStorage.getItem("rb_voice_tok") || "";
+if (q.get("token")) localStorage.setItem("rb_voice_tok", tok);
+let mr, chunks = [], actx, analyser, darr, anim = 0, uploading = false, mime = "";
+for (const m of ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/mp4"]) {
+  if (window.MediaRecorder && MediaRecorder.isTypeSupported(m)) { mime = m; break; }
+}
+navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }).then((stream) => {
+  actx = new (window.AudioContext || window.webkitAudioContext)();
+  const src = actx.createMediaStreamSource(stream);
+  analyser = actx.createAnalyser(); analyser.fftSize = 64; src.connect(analyser);
+  darr = new Uint8Array(analyser.frequencyBinCount);
+  mr = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+  mime = mr.mimeType || mime || "audio/webm";
+  mr.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
+  mr.onstop = async () => {
+    const blob = new Blob(chunks, { type: mime }); chunks = [];
+    if (blob.size < 64) { st.textContent = "Hold longer to speak"; return; }
+    if (blob.size > 10 * 1024 * 1024) { st.textContent = "Too long (>10 MB)"; return; }
+    uploading = true;
+    st.textContent = "Transcribing...";
+    try {
+      const r = await fetch(`/api/voice/upload?remote=1&token=${encodeURIComponent(tok)}`, {
+        method: "POST", headers: { "Content-Type": mime, "X-Voice-Token": tok }, body: blob
+      });
+      const raw = await r.text();
+      let j = {};
+      try { j = JSON.parse(raw); } catch {}
+      if (r.status === 401) throw new Error("Unauthorized");
+      if (!r.ok) throw new Error(j.error || raw || "Upload failed");
+      res.textContent = j.text ? `"${j.text}"` : "Silence detected.";
+      st.textContent = j.text ? "Sent to RailBot" : "No speech";
+    } catch (e) { st.textContent = e.message || "Failed"; }
+    finally { uploading = false; }
+  };
+}).catch(() => { st.textContent = "Mic Blocked (HTTPS needed)"; btn.style.borderColor = "#f87171"; btn.style.color = "#f87171"; });
+function viz() {
+  if (mr?.state === "recording" && analyser) {
+    analyser.getByteFrequencyData(darr);
+    let s = 0; for (let i = 0; i < darr.length; i++) s += darr[i];
+    const avg = s / darr.length;
+    ring.style.transform = `scale(${1 + Math.min(avg / 128, 0.45)})`;
+    ring.style.opacity = String(Math.min(avg / 64, 0.9));
+    anim = requestAnimationFrame(viz);
+  } else { ring.style.transform = "scale(1)"; ring.style.opacity = "0"; }
+}
+const start = (e) => {
+  e?.preventDefault();
+  if (uploading) return;
+  if (!mr) { st.textContent = "Mic not ready"; return; }
+  if (navigator.vibrate) navigator.vibrate(25);
+  if (actx?.state === "suspended") actx.resume();
+  if (mr.state === "inactive") { chunks = []; mr.start(); st.textContent = "Listening..."; btn.classList.add("rec"); viz(); }
+};
+const stop = (e) => {
+  e?.preventDefault();
+  if (mr && mr.state === "recording") {
+    if (navigator.vibrate) navigator.vibrate(15);
+    mr.stop(); btn.classList.remove("rec");
+    if (anim) cancelAnimationFrame(anim);
+    ring.style.transform = "scale(1)"; ring.style.opacity = "0";
+  }
+};
+btn.addEventListener("pointerdown", start);
+window.addEventListener("pointerup", stop);
+window.addEventListener("pointercancel", stop);
+window.addEventListener("blur", stop);
+document.addEventListener("visibilitychange", () => { if (document.hidden) stop(); });
+btn.addEventListener("contextmenu", (e) => { e.preventDefault(); return false; });
+</script>
+</body>
+</html>"##;
+
+fn b64_encode_into(data: &[u8], out: &mut String) {
+    const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    out.reserve(data.len().div_ceil(3) * 4);
+    for c in data.chunks(3) {
+        let b0 = c[0] as u32;
+        let b1 = if c.len() > 1 { c[1] as u32 } else { 0 };
+        let b2 = if c.len() > 2 { c[2] as u32 } else { 0 };
+        let n = (b0 << 16) | (b1 << 8) | b2;
+        out.push(T[((n >> 18) & 63) as usize] as char);
+        out.push(T[((n >> 12) & 63) as usize] as char);
+        out.push(if c.len() > 1 { T[((n >> 6) & 63) as usize] as char } else { '=' });
+        out.push(if c.len() > 2 { T[(n & 63) as usize] as char } else { '=' });
+    }
+}
+
+fn query_param(query: &str, key: &str) -> Option<String> {
+    query.split('&').find_map(|p| p.split_once('=').filter(|(k, _)| *k == key).map(|(_, v)| url_decode(v)))
+}
+
+fn ct_eq(a: &str, b: &str) -> bool {
+    let (ab, bb) = (a.as_bytes(), b.as_bytes());
+    let mut diff = ab.len() ^ bb.len();
+    let max_len = ab.len().max(bb.len());
+    for i in 0..max_len {
+        diff |= (ab.get(i).copied().unwrap_or(0) ^ bb.get(i).copied().unwrap_or(0)) as usize;
+    }
+    diff == 0
+}
+
+fn get_or_create_voice_token(root: &Path) -> String {
+    let tok_path = root.join(".voice_token");
+    if let Ok(existing) = fs::read_to_string(&tok_path) {
+        let t = existing.trim();
+        if t.len() >= 12 {
+            return t.to_string();
+        }
+    }
+    let mut bytes = [0u8; 16];
+    let ok = fs::File::open("/dev/urandom").and_then(|mut f| std::io::Read::read_exact(&mut f, &mut bytes)).is_ok();
+    if !ok {
+        let ns = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(1);
+        let seq = TMP_SEQ.fetch_add(1, Ordering::Relaxed) as u128;
+        bytes = (ns ^ (std::process::id() as u128).wrapping_mul(0x9e3779b97f4a7c15) ^ seq).to_le_bytes();
+    }
+    let token: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
+    let _ = fs::create_dir_all(root);
+    let seq = TMP_SEQ.fetch_add(1, Ordering::Relaxed);
+    let tmp = root.join(format!(".voice_token.tmp.{}.{seq}", std::process::id()));
+    let mut opts = fs::OpenOptions::new();
+    opts.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        opts.mode(0o600);
+    }
+    if let Ok(mut f) = opts.open(&tmp) {
+        if std::io::Write::write_all(&mut f, token.as_bytes()).is_ok() {
+            let _ = fs::rename(&tmp, &tok_path);
+        } else {
+            let _ = fs::remove_file(&tmp);
+        }
+    }
+    token
+}
+
+fn detect_tailscale_https_origin() -> Option<String> {
+    let out = std::process::Command::new("tailscale").args(["status", "--json"]).output().ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    let v: Value = serde_json::from_slice(&out.stdout).ok()?;
+    let dns = v.get("Self")?.get("DNSName")?.as_str()?.trim_end_matches('.');
+    if dns.is_empty() { None } else { Some(format!("https://{dns}")) }
+}
+
+fn clean_transcript(raw: &str) -> String {
+    let clean: String = raw.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
+    let t = clean.split_whitespace().collect::<Vec<_>>().join(" ");
+    let low = t.trim_matches(|c: char| !c.is_alphanumeric()).to_ascii_lowercase();
+    if t.len() < 2 || matches!(low.as_str(), "silence" | "uh" | "um" | "mm" | "thank you") {
+        return String::new();
+    }
+    if t.len() <= 4 && t.bytes().all(|b| b.is_ascii_digit()) {
+        return String::new();
+    }
+    t
+}
+
+fn clean_audio_mime(raw_ct: &str) -> String {
+    let m = raw_ct.split(';').next().unwrap_or("").trim();
+    if m.starts_with("audio/")
+        && m.len() <= 64
+        && m.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'/' | b'-' | b'+' | b'.'))
+    {
+        m.to_string()
+    } else {
+        "audio/webm".to_string()
+    }
+}
+
+fn find_active_env_val(lines: &[&str], key: &str, require_valid_key: bool, check_proc_env: bool) -> Option<String> {
+    for &l in lines {
+        let t = l.trim();
+        if t.starts_with('#') {
+            continue;
+        }
+        if is_env_key(t, key) {
+            let val = extract_quoted_val(t).trim();
+            if !val.is_empty() && (!require_valid_key || is_valid_slot_val(val)) {
+                return Some(val.to_string());
+            }
+        }
+    }
+    if check_proc_env {
+        if let Ok(v) = std::env::var(key) {
+            let t = v.trim();
+            if !t.is_empty() && (!require_valid_key || is_valid_slot_val(t)) {
+                return Some(t.to_string());
+            }
+        }
+    }
+    None
+}
+
+fn parse_upstream_json(status: reqwest::StatusCode, raw: &str, fallback_err: &str) -> std::result::Result<Value, String> {
+    let parsed = serde_json::from_str::<Value>(raw);
+    if !status.is_success() {
+        if let Ok(v) = parsed {
+            if let Some(msg) = v.pointer("/error/message").and_then(|v| v.as_str()) {
+                return Err(msg.to_string());
+            }
+        }
+        let mut plain = String::with_capacity(raw.len().min(200));
+        let mut in_tag = false;
+        for c in raw.chars() {
+            match c {
+                '<' => in_tag = true,
+                '>' => { in_tag = false; plain.push(' '); }
+                _ if !in_tag => plain.push(if c.is_control() { ' ' } else { c }),
+                _ => {}
+            }
+        }
+        let snippet = plain.split_whitespace().collect::<Vec<_>>().join(" ");
+        let short = truncate_chars(&snippet, 180);
+        return Err(if short.is_empty() { format!("HTTP {status}: {fallback_err}") } else { format!("HTTP {status}: {short}") });
+    }
+    parsed.map_err(|_| format!("Invalid transcription JSON ({status})"))
+}
+
+async fn transcribe_voice_with_lines(
+    http: &reqwest::Client,
+    audio: Vec<u8>,
+    raw_ct: &str,
+    lines: &[&str],
+    gemini_origin: &str,
+    check_proc_env: bool,
+) -> std::result::Result<String, String> {
+    if audio.is_empty() {
+        return Ok(String::new());
+    }
+    if audio.len() > MAX_VOICE_AUDIO_BYTES {
+        return Err("Audio payload too large (max 10 MiB)".into());
+    }
+    let mime = clean_audio_mime(raw_ct);
+
+    if let Some(vurl) = find_active_env_val(lines, "VOICE_URL", false, check_proc_env) {
+        let ext = if mime.contains("mp4") { "m4a" } else if mime.contains("ogg") { "ogg" } else if mime.contains("wav") { "wav" } else if mime.contains("mpeg") { "mp3" } else if mime.contains("flac") { "flac" } else { "webm" };
+        let vmodel_raw = find_active_env_val(lines, "VOICE_MODEL", false, check_proc_env).unwrap_or_else(|| "whisper-1".into());
+        let vmodel: String = vmodel_raw.chars().filter(|&c| !matches!(c, '\r' | '\n' | '"')).collect();
+        let vkey = find_active_env_val(lines, "VOICE_API_KEY", true, check_proc_env)
+            .or_else(|| find_active_env_val(lines, "OPENAI_API_KEY", true, check_proc_env));
+        let boundary = "----rbVoiceBoundary7e2a9c";
+        let mut mp = Vec::with_capacity(audio.len() + 512);
+        mp.extend_from_slice(format!("--{boundary}\r\nContent-Disposition: form-data; name=\"model\"\r\n\r\n{vmodel}\r\n").as_bytes());
+        mp.extend_from_slice(format!("--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"audio.{ext}\"\r\nContent-Type: {mime}\r\n\r\n").as_bytes());
+        mp.extend_from_slice(&audio);
+        drop(audio);
+        mp.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
+        let mut req = http
+            .post(&vurl)
+            .timeout(std::time::Duration::from_secs(60))
+            .header("Content-Type", format!("multipart/form-data; boundary={boundary}"))
+            .body(mp);
+        if let Some(k) = vkey {
+            req = req.bearer_auth(k);
+        }
+        let resp = req.send().await.map_err(|e| e.to_string())?;
+        let status = resp.status();
+        let raw_resp = resp.text().await.map_err(|e| e.to_string())?;
+        let val = parse_upstream_json(status, &raw_resp, "VOICE_URL transcription failed")?;
+        return Ok(clean_transcript(val.get("text").and_then(|v| v.as_str()).unwrap_or("")));
+    }
+
+    let gkey = find_active_env_val(lines, "GEM_VOICE", true, check_proc_env)
+        .or_else(|| find_active_env_val(lines, "GEMINI_API_KEY", true, check_proc_env))
+        .ok_or_else(|| "Set GEM_VOICE, GEMINI_API_KEY, or VOICE_URL in .env for voice transcription".to_string())?;
+    let gmodel = find_active_env_val(lines, "GEM_VOICE_MODEL", false, check_proc_env).unwrap_or_else(|| "gemini-2.5-flash".into());
+    if gmodel.is_empty() || gmodel.chars().any(|c| matches!(c, '/' | '?' | '#') || c.is_whitespace()) {
+        return Err("Invalid GEM_VOICE_MODEL".into());
+    }
+    let url = format!("{}/v1beta/models/{gmodel}:generateContent", gemini_origin.trim_end_matches('/'));
+    let mut payload = String::with_capacity(audio.len().div_ceil(3) * 4 + 256);
+    payload.push_str(r#"{"contents":[{"parts":[{"inline_data":{"mime_type":"#);
+    payload.push_str(&serde_json::to_string(&mime).unwrap_or_else(|_| "\"audio/webm\"".into()));
+    payload.push_str(r#","data":""#);
+    b64_encode_into(&audio, &mut payload);
+    drop(audio);
+    payload.push_str(r#""}},{"text":"Transcribe this audio verbatim. If silent or background noise only, output SILENCE. Output ONLY plain text."}]}]}"#);
+    let resp = http
+        .post(&url)
+        .timeout(std::time::Duration::from_secs(60))
+        .header("Content-Type", "application/json")
+        .header("x-goog-api-key", gkey)
+        .body(payload)
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+    let status = resp.status();
+    let raw_resp = resp.text().await.map_err(|e| e.to_string())?;
+    let val = parse_upstream_json(status, &raw_resp, "Gemini transcription failed")?;
+    let raw = val.pointer("/candidates/0/content/parts/0/text").and_then(|v| v.as_str()).unwrap_or("");
+    Ok(clean_transcript(raw))
+}
+
+async fn transcribe_voice_audio(http: &reqwest::Client, audio: Vec<u8>, raw_ct: &str) -> std::result::Result<String, String> {
+    if audio.is_empty() {
+        return Ok(String::new());
+    }
+    if audio.len() > MAX_VOICE_AUDIO_BYTES {
+        return Err("Audio payload too large (max 10 MiB)".into());
+    }
+    let env_content = fs::read_to_string(get_env_path()).unwrap_or_default();
+    let lines: Vec<&str> = env_content.lines().collect();
+    transcribe_voice_with_lines(http, audio, raw_ct, &lines, "https://generativelanguage.googleapis.com", true).await
+}
+
 async fn write_http_err(stream: &mut TcpStream, status: u16, msg: &str) -> Result<()> {
     let hdr = format!(
         "HTTP/1.1 {status} Error\r\nContent-Type: text/plain\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
@@ -3600,6 +3955,9 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
     let mut origin_ok = true;
     let mut fetch_site_ok = true;
     let mut is_json_ct = false;
+    let mut has_fwd = false;
+    let mut req_ct = String::new();
+    let mut x_voice_token = String::new();
     for l in lines {
         let low = l.to_ascii_lowercase();
         if let Some(v) = low.strip_prefix("content-length:") {
@@ -3612,24 +3970,50 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
             let s = v.trim();
             fetch_site_ok = s == "same-origin" || s == "none";
         } else if let Some(v) = low.strip_prefix("content-type:") {
-            is_json_ct = v.trim().starts_with("application/json");
+            req_ct = v.trim().to_string();
+            is_json_ct = req_ct.starts_with("application/json");
+        } else if low.strip_prefix("x-voice-token:").is_some() {
+            let orig_v = l.split_once(':').map(|x| x.1.trim()).unwrap_or("");
+            x_voice_token = orig_v.to_string();
+        } else if low.starts_with("x-forwarded-") || low.starts_with("forwarded:") {
+            has_fwd = true;
         }
     }
-    if !host_ok || !origin_ok || !fetch_site_ok {
-        return write_http_err(&mut stream, 403, "Forbidden origin/host").await;
+    let is_voice_route = app.voice_enabled.load(Ordering::SeqCst) && ((method == "GET" && path == "/voice") || (method == "POST" && path == "/api/voice/upload"));
+    let local_ok = host_ok && origin_ok && fetch_site_ok && !has_fwd;
+    if !local_ok {
+        if !is_voice_route {
+            return write_http_err(&mut stream, 403, "Forbidden origin/host").await;
+        }
+        let tok = query_param(query, "token").filter(|t| !t.is_empty()).unwrap_or_else(|| x_voice_token.clone());
+        if !ct_eq(&tok, app.voice_token()) {
+            return write_http_err(&mut stream, 401, "Unauthorized voice token").await;
+        }
     }
-    if content_len > 16 * 1024 * 1024 {
+    let max_body = if path == "/api/voice/upload" { MAX_VOICE_AUDIO_BYTES } else { 16 * 1024 * 1024 };
+    if content_len > max_body {
         return write_http_err(&mut stream, 413, "Payload too large").await;
     }
 
     let mut body = buf[hdr_end..].to_vec();
-    while body.len() < content_len {
-        let need = (content_len - body.len()).min(tmp.len());
-        let n = stream.read(&mut tmp[..need]).await?;
-        if n == 0 {
-            break;
+    if body.len() < content_len {
+        let read_res = tokio::time::timeout(std::time::Duration::from_secs(30), async {
+            while body.len() < content_len {
+                let need = (content_len - body.len()).min(tmp.len());
+                let n = stream.read(&mut tmp[..need]).await?;
+                if n == 0 {
+                    break;
+                }
+                body.extend_from_slice(&tmp[..n]);
+            }
+            Ok::<_, std::io::Error>(())
+        })
+        .await;
+        match read_res {
+            Ok(Ok(())) => {}
+            Ok(Err(e)) => return Err(e.into()),
+            Err(_) => return write_http_err(&mut stream, 408, "Request body timeout").await,
         }
-        body.extend_from_slice(&tmp[..n]);
     }
     body.truncate(content_len);
 
@@ -3648,6 +4032,49 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
         return write_http_json(&mut stream, 200, &json!({ "status": "ok" })).await;
     }
 
+    if method == "GET" && path == "/voice" {
+        if !app.voice_enabled.load(Ordering::SeqCst) {
+            return write_http_err(&mut stream, 404, "Voice disabled").await;
+        }
+        let hdr = format!(
+            "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+            VOICE_HTML.len()
+        );
+        stream.write_all(hdr.as_bytes()).await?;
+        stream.write_all(VOICE_HTML.as_bytes()).await?;
+        return Ok(());
+    }
+
+    if method == "GET" && path == "/api/voice/url" {
+        if !app.voice_enabled.load(Ordering::SeqCst) {
+            return write_http_err(&mut stream, 404, "Voice disabled").await;
+        }
+        let tok = app.voice_token();
+        let rel = format!("/voice?token={tok}");
+        let ts_url = tokio::task::spawn_blocking(detect_tailscale_https_origin)
+            .await
+            .ok()
+            .flatten()
+            .map(|orig| format!("{orig}{rel}"));
+        return write_http_json(&mut stream, 200, &json!({ "path": rel, "tailscale_url": ts_url })).await;
+    }
+
+    if method == "POST" && path == "/api/voice/upload" {
+        if !app.voice_enabled.load(Ordering::SeqCst) {
+            return write_http_err(&mut stream, 404, "Voice disabled").await;
+        }
+        match transcribe_voice_audio(&app.http, std::mem::take(&mut body), &req_ct).await {
+            Ok(txt) => {
+                let is_remote = query_param(query, "remote").as_deref() == Some("1");
+                if is_remote && !txt.is_empty() {
+                    let _ = app.voice_tx.send(txt.clone());
+                }
+                return write_http_json(&mut stream, 200, &json!({ "ok": true, "text": txt })).await;
+            }
+            Err(e) => return write_http_json(&mut stream, 400, &json!({ "ok": false, "error": e })).await,
+        }
+    }
+
     if method == "GET" && path == "/api/live" {
         let hdr = "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream; charset=utf-8\r\nCache-Control: no-cache\r\nConnection: close\r\n\r\n: ok\n\n";
         stream.write_all(hdr.as_bytes()).await?;
@@ -3656,6 +4083,7 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
         app.active_clients.fetch_add(1, Ordering::SeqCst);
         app.client_seq.fetch_add(1, Ordering::SeqCst);
 
+        let mut voice_rx = app.voice_tx.subscribe();
         let mut ping = tokio::time::interval(std::time::Duration::from_secs(25));
         ping.tick().await;
         loop {
@@ -3664,6 +4092,18 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
                     match res {
                         Ok(0) | Err(_) => break,
                         Ok(_) => {}
+                    }
+                }
+                res = voice_rx.recv() => {
+                    match res {
+                        Ok(vtxt) => {
+                            let ev = format!("event: voice\ndata: {}\n\n", json!({ "text": vtxt }));
+                            if stream.write_all(ev.as_bytes()).await.is_err() || stream.flush().await.is_err() {
+                                break;
+                            }
+                        }
+                        Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
+                        Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
                     }
                 }
                 _ = ping.tick() => {
@@ -3997,6 +4437,7 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
                     "pad": state::get_pad(),
                     "show_right_panel": rail_cfg.show_right_panel,
                     "bot_mode": rail_cfg.bot_mode,
+                    "voice_enabled": rail_cfg.voice_enabled,
                     "hidden_projects": rail_cfg.hidden_projects,
                     "project_labels": rail_cfg.project_labels,
                     "project_names": rail_cfg.project_names,
@@ -4643,6 +5084,11 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
                 cfg.bot_mode = bm;
                 dirty_cfg = true;
             }
+            if let Some(ve) = payload.get("voice_enabled").and_then(|v| v.as_bool()) {
+                cfg.voice_enabled = ve;
+                app.voice_enabled.store(ve, Ordering::SeqCst);
+                dirty_cfg = true;
+            }
             if let Some(arr) = payload.get("hidden_projects").and_then(|v| v.as_array()) {
                 cfg.hidden_projects = sanitize_hidden_projects(arr);
                 dirty_cfg = true;
@@ -4733,7 +5179,8 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
                 "trust_all": cfg.trust_all,
                 "model_projects": cfg.model_projects,
                 "model_unlinked": cfg.model_unlinked,
-                "bot_mode": cfg.bot_mode
+                "bot_mode": cfg.bot_mode,
+                "voice_enabled": cfg.voice_enabled
             }),
         )
         .await;
@@ -4848,7 +5295,8 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
                     if let Some(sess) = lock.get_mut(&active) {
                         if sess.generation == start_gen {
                             sess.ui_history.push(item.clone());
-                            let condensed = condense_for_caller(&out.synthesis, 2400);
+                            let cap = peer_reply_cap(sess.ctx_override.unwrap_or_else(get_max_tokens));
+                            let condensed = condense_for_caller(&out.synthesis, cap);
                             if sess.llm_history.last().is_some_and(|m| m.role == "user") {
                                 sess.llm_history.push(ChatMessage::assistant(format!(
                                     "[Peer @{target} ({mode})]:\n{condensed}"
@@ -5031,7 +5479,7 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
                         new_ui_items.push(item);
                         history.push(ChatMessage::user(format!(
                             "[Rescue from @{r_target}]:\n{}\n\nApply this exact fix now.",
-                            condense_for_caller(&out.synthesis, 2400)
+                            condense_for_caller(&out.synthesis, peer_reply_cap(ctx_override.unwrap_or_else(get_max_tokens)))
                         )));
                         rescued_once = true;
                     }
@@ -5570,7 +6018,7 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
                                     new_ui_items.push(item);
                                     history.push(ChatMessage::user(format!(
                                         "[Auto-Rescue from @{r_target}]:\n{}\n\nApply this exact fix now.",
-                                        condense_for_caller(&out.synthesis, 2400)
+                                        condense_for_caller(&out.synthesis, peer_reply_cap(ctx_override.unwrap_or_else(get_max_tokens)))
                                     )));
                                     stalled_rounds = 0;
                                     seen_calls.clear();
@@ -6809,6 +7257,165 @@ hi").unwrap();
         assert!(sess.ui_history.is_empty());
         assert_eq!(sess.llm_history.len(), 1);
         assert!(rewind_session_at(&mut sess, 0).is_err());
+        let _ = fs::remove_dir_all(&tmp);
+    }
+}
+
+
+#[cfg(test)]
+mod voice_tests {
+    use super::*;
+
+    #[test]
+    fn test_clean_transcript_normalizes_whitespace_and_filters_noise() {
+        assert_eq!(clean_transcript("fix\nthis\tbug"), "fix this bug");
+        assert_eq!(clean_transcript("SILENCE."), "");
+        assert_eq!(clean_transcript("[Silence]"), "");
+        assert_eq!(clean_transcript("Thank you."), "");
+        assert_eq!(clean_transcript("42"), "");
+        assert_eq!(clean_transcript("  check cargo test  "), "check cargo test");
+    }
+
+    #[test]
+    fn test_find_active_env_val_ignores_commented_lines() {
+        let lines = ["# VOICE_URL=http://127.0.0.1:9999", "GEM_VOICE=\"AIzaRealKey123456\""];
+        assert_eq!(find_active_env_val(&lines, "VOICE_URL", false, false), None);
+        assert_eq!(find_active_env_val(&lines, "GEM_VOICE", true, false).as_deref(), Some("AIzaRealKey123456"));
+        let active = ["VOICE_URL=http://127.0.0.1:8088/v1/audio/transcriptions"];
+        assert_eq!(
+            find_active_env_val(&active, "VOICE_URL", false, false).as_deref(),
+            Some("http://127.0.0.1:8088/v1/audio/transcriptions")
+        );
+    }
+
+    #[test]
+    fn test_clean_audio_mime_strips_params_and_blocks_header_injection() {
+        assert_eq!(clean_audio_mime("audio/webm;codecs=opus"), "audio/webm");
+        assert_eq!(clean_audio_mime("audio/mp4"), "audio/mp4");
+        assert_eq!(clean_audio_mime("audio/webm\r\nX-Evil: 1"), "audio/webm");
+        assert_eq!(clean_audio_mime("text/plain"), "audio/webm");
+    }
+
+    #[test]
+    fn test_voice_token_creation_is_0600_and_persists() {
+        let tmp = std::env::temp_dir().join(format!("rs_rail_vtok_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(&tmp).unwrap();
+
+        let t1 = get_or_create_voice_token(&tmp);
+        let t2 = get_or_create_voice_token(&tmp);
+        assert_eq!(t1.len(), 32);
+        assert_eq!(t1, t2);
+        assert!(ct_eq(&t1, &t2));
+        assert!(!ct_eq(&t1, "wrong"));
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = fs::metadata(tmp.join(".voice_token")).unwrap().permissions().mode() & 0o777;
+            assert_eq!(mode, 0o600);
+        }
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[tokio::test]
+    async fn test_transcribe_voice_enforces_cap_and_handles_http_errors_and_success() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let http = reqwest::Client::new();
+        assert_eq!(transcribe_voice_with_lines(&http, Vec::new(), "audio/webm", &[], "http://127.0.0.1:1", false).await.unwrap(), "");
+
+        let oversized = vec![0u8; MAX_VOICE_AUDIO_BYTES + 1];
+        let cap_err = transcribe_voice_with_lines(&http, oversized, "audio/webm", &[], "http://127.0.0.1:1", false)
+            .await
+            .unwrap_err();
+        assert!(cap_err.contains("10 MiB"));
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            let responses = [
+                ("502 Bad Gateway", "text/html", "<html><body>Bad Gateway</body></html>"),
+                ("200 OK", "application/json", r#"{"text":"hello\nworld"}"#),
+                ("200 OK", "application/json", r#"{"candidates":[{"content":{"parts":[{"text":"run tests"}]}}]}"#),
+            ];
+            for (status, ctype, body) in responses {
+                if let Ok((mut sock, _)) = listener.accept().await {
+                    let mut buf = [0u8; 4096];
+                    let _ = sock.read(&mut buf).await;
+                    let hdr = format!(
+                        "HTTP/1.1 {status}\r\nContent-Type: {ctype}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                        body.len()
+                    );
+                    let _ = sock.write_all(hdr.as_bytes()).await;
+                    let _ = sock.shutdown().await;
+                }
+            }
+        });
+
+        let vurl_line = format!("VOICE_URL=http://{addr}/v1/audio/transcriptions");
+        let err = transcribe_voice_with_lines(&http, b"abc".to_vec(), "audio/webm", &[&vurl_line], "http://127.0.0.1:1", false)
+            .await
+            .unwrap_err();
+        assert!(err.contains("502") && err.contains("Bad Gateway"));
+
+        let ok_whisper = transcribe_voice_with_lines(&http, b"abc".to_vec(), "audio/webm;codecs=opus", &[&vurl_line], "http://127.0.0.1:1", false)
+            .await
+            .unwrap();
+        assert_eq!(ok_whisper, "hello world");
+
+        let gem_origin = format!("http://{addr}");
+        let lines = ["# VOICE_URL=http://127.0.0.1:1/unused", "GEM_VOICE=AIzaRealTestKey12345"];
+        let ok_gem = transcribe_voice_with_lines(&http, b"abc".to_vec(), "audio/ogg;codecs=opus", &lines, &gem_origin, false)
+            .await
+            .unwrap();
+        assert_eq!(ok_gem, "run tests");
+    }
+
+    #[tokio::test]
+    async fn test_voice_auth_blocks_proxy_bypass_and_validates_token() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let tmp = std::env::temp_dir().join(format!("rs_rail_vauth_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(&tmp).unwrap();
+
+        let app = Arc::new(AppRuntime::new_in(tmp.clone()));
+        let send_req = |req: String| {
+            let app = Arc::clone(&app);
+            async move {
+                let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+                let addr = listener.local_addr().unwrap();
+                let srv = tokio::spawn(async move {
+                    let (sock, _) = listener.accept().await.unwrap();
+                    let _ = handle_client(sock, app).await;
+                });
+                let mut cli = tokio::net::TcpStream::connect(addr).await.unwrap();
+                cli.write_all(req.as_bytes()).await.unwrap();
+                let mut resp = String::new();
+                cli.read_to_string(&mut resp).await.unwrap();
+                let _ = srv.await;
+                resp
+            }
+        };
+
+        assert!(send_req("GET /voice HTTP/1.1\r\nHost: 127.0.0.1:24243\r\n\r\n".into()).await.starts_with("HTTP/1.1 404"));
+        assert!(send_req("GET /voice HTTP/1.1\r\nHost: omarchy.ts.net\r\n\r\n".into()).await.starts_with("HTTP/1.1 403"));
+        assert!(!tmp.join(".voice_token").exists());
+
+        app.voice_enabled.store(true, Ordering::SeqCst);
+        let tok = app.voice_token().to_string();
+
+        let spoof = send_req("GET /voice HTTP/1.1\r\nHost: 127.0.0.1:24243\r\nX-Forwarded-For: 100.64.0.9\r\n\r\n".into()).await;
+        assert!(spoof.starts_with("HTTP/1.1 401"));
+
+        let leak = send_req(format!("GET /api/voice/url?token={tok} HTTP/1.1\r\nHost: omarchy.ts.net\r\n\r\n")).await;
+        assert!(leak.starts_with("HTTP/1.1 403"));
+
+        assert!(send_req("GET /voice?token=bad HTTP/1.1\r\nHost: omarchy.ts.net\r\n\r\n".into()).await.starts_with("HTTP/1.1 401"));
+        assert!(send_req(format!("GET /voice?token={tok} HTTP/1.1\r\nHost: omarchy.ts.net\r\n\r\n")).await.starts_with("HTTP/1.1 200"));
+        let big = format!("POST /api/voice/upload?token={tok} HTTP/1.1\r\nHost: omarchy.ts.net\r\nContent-Length: {}\r\n\r\n", MAX_VOICE_AUDIO_BYTES + 1);
+        assert!(send_req(big).await.starts_with("HTTP/1.1 413"));
+
         let _ = fs::remove_dir_all(&tmp);
     }
 }
