@@ -1,6 +1,7 @@
 /target
 target/
 .env
+.voice_token
 *.tmp*
 .active_sessions
 *.db
