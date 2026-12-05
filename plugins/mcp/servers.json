@@ -50,6 +50,16 @@
       "env": {
         "FIRECRAWL_API_KEY": "${FIRECRAWL_API_KEY}"
       }
+    },
+    "web": {
+      "command": "${HOME}/.config/rs-agent/plugins/mcp/web/target/release/web-mcp",
+      "args": [],
+      "env": {}
+    },
+    "browser": {
+      "command": "${HOME}/.config/rs-agent/plugins/mcp/browser/target/release/browser-mcp",
+      "args": [],
+      "env": {}
     }
   }
 }

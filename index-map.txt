@@ -15,10 +15,14 @@
 #   ├── bin/rs-agent
 #   ├── bin/t3code-bridge                - #!/usr/bin/env bash
 #   ├── bin/ta
-#   ├── plugins/mcp/Readme.md            - # Model Context Protocol (MCP) Integration: `plugins/mcp/`
+#   ├── plugins/mcp/Readme.md            - # MCP plugins (`plugins/mcp/`)
+#   ├── plugins/mcp/browser/Cargo.toml   - name = "browser-mcp"
+#   ├── plugins/mcp/browser/src/main.rs  - CLI Entrypoint & Runtime Loop
 #   ├── plugins/mcp/photocraft/Readme.md - Headless and live-bridge image editing engine for `rs-agent` via the Model Conte
 #   ├── plugins/mcp/photocraft/mcp-bridge.sh - #!/usr/bin/env bash
 #   ├── plugins/mcp/servers.json         - "servers": {
+#   ├── plugins/mcp/web/Cargo.toml       - name = "web-mcp"
+#   ├── plugins/mcp/web/src/main.rs      - CLI Entrypoint & Runtime Loop
 #   ├── plugins/railbot/Cargo.toml       - name = "railbot"
 #   ├── plugins/railbot/Readme.md        - Native Rust local HTTP+SSE web surface for `rs-agent` — zero changes to `rs-agen
 #   ├── plugins/railbot/botpack.json     - "crest": "",
@@ -51,6 +55,7 @@
 #   ├── profiles/nemo.md                 - NVIDIA Nemotron Ultra & Lightning Autonomous Systems Architect
 #   ├── profiles/purebash.md             - Pure Bash LFM Minimalist Shell Agent
 #   ├── profiles/qwen38.md               - Qwen3.8-35B-Distill (Local)
+#   ├── profiles/qwen4.md                - Qwen4 35B-A3B Autonomous Systems Engineer
 #   ├── profiles/sage.md                 - InternScience Sage-A1.5 35B Autonomous Systems Architect & Verification Agent
 #   ├── profiles/surogate37.md           - Surogate 3.7 35B-A3B Autonomous Systems Agent
 #   ├── profiles/tokenlab.md             - AMD Token Lab DeepSeek-V4.1-Flash Systems & Coding Engineer
@@ -91,6 +96,7 @@
 #   ├── system_instructions.md           - Global System Instructions (identical to .cursorrules or CLAUDE.md):
 #   ├── tools/eval-stack/eval-stack      - #!/usr/bin/env python3
 #   ├── tools/eval-stack/eval-stack-5-legacy - #!/usr/bin/env python3
+#   ├── tools/eval-stack/eval_trace_Qwen4-35B-A3B_qwen4_20261204_214929.json - "timestamp": 1796442569,
 #   ├── tools/git-backup/Readme.md       - # Git Snapshot Backup (`git-backup`)
 #   ├── tools/git-backup/git-backup      - #!/usr/bin/env bash
 #   ├── tools/model-select/Cargo.toml    - name = "model-select"
@@ -107,13 +113,29 @@
 
 ## Rust API Skeleton:
 
+### `plugins/mcp/browser/src/main.rs`
+```rust
+  L197: impl Drop for BrowserSession {
+    L198: fn drop(&mut self);
+  }
+  L544: async fn main();
+  L600: mod tests;
+```
+
+### `plugins/mcp/web/src/main.rs`
+```rust
+  L301: async fn main();
+  L389: mod tests;
+```
+
 ### `plugins/railbot/src/main.rs`
 ```rust
-  L087: impl Default for RailConfig {
-    L088: fn default() -> Self;
+  L089: impl Default for RailConfig {
+    L090: fn default() -> Self;
   }
-  L5661: async fn main() -> Result<()>;
-  L5682: mod tests;
+  L6189: async fn main() -> Result<()>;
+  L6210: mod tests;
+  L7312: mod voice_tests;
 ```
 
 ### `plugins/t3code/src/main.rs`
@@ -214,11 +236,11 @@
     L645: pub fn set_reasoning(&self, setting: Option<ReasoningSetting>);
     L655: pub fn last_model(&self) -> String;
     L659: pub fn new(config: ProviderConfig) -> Self;
-    L1260: pub async fn stream_chat_raw_with_reasoning<F>(&self, messages: &[ChatMessage], tools: Option<Value>, cancel_flag: Option<Arc<AtomicBool>>, reasoning_override: Option<Option<ReasoningSetting>>, mut on_chunk: F ,) -> Result<(String, Option<String>, Option<Vec<Value>>, UsageStats)>where F: FnMut(&str, bool) + Send ,;
-    L1279: pub async fn stream_chat_raw<F>(&self, messages: &[ChatMessage], tools: Option<Value>, cancel_flag: Option<Arc<AtomicBool>>, on_chunk: F ,) -> Result<(String, Option<String>, Option<Vec<Value>>, UsageStats)>where F: FnMut(&str, bool) + Send ,;
-    L1292: pub async fn stream_chat(&self, messages: &[ChatMessage], tools: Option<Value>, renderer: &mut StreamRenderer, spinner: &mut InlineSpinner ,) -> Result<(String, Option<String>, Option<Vec<Value>>, UsageStats)>;
+    L1281: pub async fn stream_chat_raw_with_reasoning<F>(&self, messages: &[ChatMessage], tools: Option<Value>, cancel_flag: Option<Arc<AtomicBool>>, reasoning_override: Option<Option<ReasoningSetting>>, mut on_chunk: F ,) -> Result<(String, Option<String>, Option<Vec<Value>>, UsageStats)>where F: FnMut(&str, bool) + Send ,;
+    L1300: pub async fn stream_chat_raw<F>(&self, messages: &[ChatMessage], tools: Option<Value>, cancel_flag: Option<Arc<AtomicBool>>, on_chunk: F ,) -> Result<(String, Option<String>, Option<Vec<Value>>, UsageStats)>where F: FnMut(&str, bool) + Send ,;
+    L1313: pub async fn stream_chat(&self, messages: &[ChatMessage], tools: Option<Value>, renderer: &mut StreamRenderer, spinner: &mut InlineSpinner ,) -> Result<(String, Option<String>, Option<Vec<Value>>, UsageStats)>;
   }
-  L1386: mod tests;
+  L1443: mod tests;
 ```
 
 ### `src/config.rs`

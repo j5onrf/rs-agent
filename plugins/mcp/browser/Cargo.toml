@@ -1,0 +1,15 @@
+[package]
+name = "browser-mcp"
+version = "0.1.0"
+edition = "2021"
+
+[workspace]
+
+[dependencies]
+serde_json = "1.0"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "io-std", "io-util", "net", "process", "time"] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+strip = true

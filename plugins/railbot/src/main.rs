@@ -3745,6 +3745,13 @@ fn clean_transcript(raw: &str) -> String {
     t
 }
 
+fn is_blocked_rel_path(rel: &str) -> bool {
+    rel.is_empty()
+        || rel
+            .split(['/', '\\'])
+            .any(|s| s == ".git" || s == ".env" || s.starts_with(".env.") || s == ".voice_token")
+}
+
 fn clean_audio_mime(raw_ct: &str) -> String {
     let m = raw_ct.split(';').next().unwrap_or("").trim();
     if m.starts_with("audio/")
@@ -4227,6 +4234,53 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
         .await;
     }
 
+    if method == "GET" && path.starts_with("/raw/") {
+        let rel_raw = path.strip_prefix("/raw/").unwrap_or("");
+        let rel = url_decode(rel_raw);
+        let active = app.active_project.lock().await.clone();
+        let rcfg = RailConfig::load(&app.root.join("plugins/railbot/config.json"));
+        let proj_dir = project_dir_in(&app.root, &rcfg, &active);
+        let bnd = SecurityBoundary::new_headless(&proj_dir);
+        let target = bnd.resolve_path(&rel);
+        if is_blocked_rel_path(&rel) || bnd.is_outside(&target) {
+            return write_http_err(&mut stream, 403, "Path out of bounds").await;
+        }
+        let Ok(meta) = fs::symlink_metadata(&target) else {
+            return write_http_err(&mut stream, 404, "File not found").await;
+        };
+        if meta.file_type().is_symlink() || !meta.is_file() || meta.len() > 10 * 1024 * 1024 {
+            return write_http_err(&mut stream, 400, "Cannot serve file").await;
+        }
+        let bytes = fs::read(&target)?;
+        let low = rel.to_ascii_lowercase();
+        let ct = if low.ends_with(".html") || low.ends_with(".htm") {
+            "text/html; charset=utf-8"
+        } else if low.ends_with(".svg") {
+            "image/svg+xml"
+        } else if low.ends_with(".css") {
+            "text/css; charset=utf-8"
+        } else if low.ends_with(".js") || low.ends_with(".mjs") {
+            "application/javascript; charset=utf-8"
+        } else if low.ends_with(".json") {
+            "application/json"
+        } else if low.ends_with(".png") {
+            "image/png"
+        } else if low.ends_with(".jpg") || low.ends_with(".jpeg") {
+            "image/jpeg"
+        } else if low.ends_with(".webp") {
+            "image/webp"
+        } else {
+            "text/plain; charset=utf-8"
+        };
+        let hdr = format!(
+            "HTTP/1.1 200 OK\r\nContent-Type: {ct}\r\nX-Content-Type-Options: nosniff\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+            bytes.len()
+        );
+        stream.write_all(hdr.as_bytes()).await?;
+        stream.write_all(&bytes).await?;
+        return Ok(());
+    }
+
     if method == "GET" && path == "/api/file" {
         let rel = query.split('&').find_map(|p| p.strip_prefix("path=")).map(url_decode).unwrap_or_default();
         let active = app.active_project.lock().await.clone();
@@ -4234,7 +4288,7 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
         let proj_dir = project_dir_in(&app.root, &rcfg, &active);
         let bnd = SecurityBoundary::new_headless(&proj_dir);
         let target = bnd.resolve_path(&rel);
-        if rel.is_empty() || bnd.is_outside(&target) || rel.split(['/', '\\']).any(|s| s == ".git" || s == ".env") {
+        if is_blocked_rel_path(&rel) || bnd.is_outside(&target) {
             return write_http_err(&mut stream, 403, "Path out of bounds").await;
         }
         let Ok(meta) = fs::symlink_metadata(&target) else {
@@ -7258,6 +7312,17 @@ hi").unwrap();
         assert_eq!(sess.llm_history.len(), 1);
         assert!(rewind_session_at(&mut sess, 0).is_err());
         let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn test_is_blocked_rel_path_blocks_secrets() {
+        assert!(is_blocked_rel_path(""));
+        assert!(is_blocked_rel_path(".git/config"));
+        assert!(is_blocked_rel_path("sub/.env"));
+        assert!(is_blocked_rel_path(".env.local"));
+        assert!(is_blocked_rel_path(".voice_token"));
+        assert!(!is_blocked_rel_path("threejs_test.html"));
+        assert!(!is_blocked_rel_path("src/env_helper.rs"));
     }
 }
 
