@@ -2045,7 +2045,13 @@ function renderHistory(keepScroll = false) {
     }
   }
   flushTurnFiles(wrap, turnFiles);
-  if (live) attachLiveStreamDom(wrap, live);
+  const lastMsg = msgs[msgs.length - 1];
+  const userInHist = Boolean(
+    live && !live.skipUser && lastMsg?.role === "user" &&
+    (lastMsg.content || "") === (live.userText || "") &&
+    (lastMsg.images || []).length === (live.userImgs || []).length
+  );
+  if (live) attachLiveStreamDom(wrap, live, userInHist);
   if (bgErr) renderErrorCard(wrap, bgErr);
   stream.appendChild(wrap);
   stream.scrollTop = keepScroll ? Math.max(0, stream.scrollHeight - prevBottom) : stream.scrollHeight;
@@ -2643,7 +2649,7 @@ function createLiveAsstDom(wrap, live, block) {
   return dom;
 }
 
-function attachLiveStreamDom(wrap, live) {
+function attachLiveStreamDom(wrap, live, skipUser = false) {
   if (live.kind === "call") {
     const pending = document.createElement("div");
     pending.className = "peer-card";
@@ -2651,7 +2657,7 @@ function attachLiveStreamDom(wrap, live) {
     wrap.appendChild(pending);
     return;
   }
-  if (!live.skipUser) wrap.appendChild(buildUserEl(live.userText, live.userImgs));
+  if (!live.skipUser && !skipUser) wrap.appendChild(buildUserEl(live.userText, live.userImgs));
   for (const b of live.blocks) {
     if (b === live.curAsst) {
       live.dirtyThink = false;
