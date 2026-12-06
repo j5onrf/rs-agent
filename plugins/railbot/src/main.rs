@@ -3065,7 +3065,9 @@ fn resolve_collaborators(root: &Path, active_project: &str, prof_name: &str) -> 
 }
 
 fn find_env_slot_val(lines: &[&str], key: &str, require_valid_key: bool) -> Option<String> {
-    for commented in [false, true] {
+    // Only uncommented API keys count as active; commented slots stay disabled.
+    let states: &[bool] = if require_valid_key { &[false] } else { &[false, true] };
+    for &commented in states {
         for &l in lines {
             let t = l.trim();
             if t.starts_with('#') != commented {
@@ -3103,6 +3105,15 @@ fn resolve_slot_provider_from_env(
     slot: &str,
     max_tokens: usize,
 ) -> std::result::Result<ProviderConfig, String> {
+    resolve_slot_provider_from_env_ex(env_content, slot, max_tokens, true)
+}
+
+fn resolve_slot_provider_from_env_ex(
+    env_content: &str,
+    slot: &str,
+    max_tokens: usize,
+    require_active_key: bool,
+) -> std::result::Result<ProviderConfig, String> {
     let s = slot.trim().to_ascii_uppercase();
     if s == "LOCAL" {
         let lines: Vec<&str> = env_content.lines().collect();
@@ -3116,9 +3127,13 @@ fn resolve_slot_provider_from_env(
     }
 
     let lines: Vec<&str> = env_content.lines().collect();
-    if let Some(&(_, _, def_url, def_model)) = DIRECT_PROVIDERS.iter().find(|&&(pfx, _, _, _)| pfx == s) {
-        let api_key = find_env_slot_val(&lines, &format!("{s}_API_KEY"), true)
-            .ok_or_else(|| format!("No valid {s}_API_KEY found in .env"))?;
+    if let Some(&(_, slot_name, def_url, def_model)) = DIRECT_PROVIDERS.iter().find(|&&(pfx, _, _, _)| pfx == s) {
+        let api_key = if require_active_key {
+            find_env_slot_val(&lines, &format!("{s}_API_KEY"), true)
+                .ok_or_else(|| format!("{slot_name} ({s}) is not active in .env — activate it in Settings"))?
+        } else {
+            String::new()
+        };
         let raw_model = find_env_slot_val(&lines, &format!("{s}_MODEL"), false).unwrap_or_else(|| def_model.into());
         let (model, fallback_models) = parse_model_list_rail(&raw_model);
         let base_url = normalize_chat_url_rail(
@@ -3135,9 +3150,18 @@ fn resolve_slot_provider_from_env(
     if let Some(i) = custom_idx {
         let pfx = format!("CUSTOM{i}");
         let legacy = i == 1;
-        let api_key = find_env_slot_val(&lines, &format!("{pfx}_API_KEY"), true)
-            .or_else(|| legacy.then(|| find_env_slot_val(&lines, "CUSTOM_API_KEY", true)).flatten())
-            .ok_or_else(|| format!("No valid {pfx}_API_KEY found in .env"))?;
+        let api_key = if require_active_key {
+            find_env_slot_val(&lines, &format!("{pfx}_API_KEY"), true)
+                .or_else(|| legacy.then(|| find_env_slot_val(&lines, "CUSTOM_API_KEY", true)).flatten())
+                .ok_or_else(|| {
+                    let label = find_env_slot_val(&lines, &format!("{pfx}_NAME"), false)
+                        .map(|n| format!("{n} ({pfx})"))
+                        .unwrap_or_else(|| pfx.clone());
+                    format!("{label} is not active in .env — activate it in Settings")
+                })?
+        } else {
+            String::new()
+        };
         let base_url = normalize_chat_url_rail(
             &find_env_slot_val(&lines, &format!("{pfx}_URL"), false)
                 .or_else(|| legacy.then(|| find_env_slot_val(&lines, "CUSTOM_URL", false)).flatten())
@@ -3215,15 +3239,16 @@ async fn resolve_active_project_provider(
     prof_name: &str,
     ctx_override: Option<usize>,
     global_provider: ProviderConfig,
-) -> ProviderConfig {
+    require_active: bool,
+) -> std::result::Result<ProviderConfig, String> {
     let explicit_slot = effective_project_provider(root, cfg, project, prof_name);
     let linked_model = linked_model_for_project(cfg, project);
 
     if explicit_slot.as_deref().is_some_and(|s| s.eq_ignore_ascii_case("LOCAL")) {
         if let Ok(p) = resolve_peer_provider(Some("LOCAL"), ctx_override).await {
-            return p;
+            return Ok(p);
         }
-        return apply_ctx_override(global_provider, ctx_override);
+        return Ok(apply_ctx_override(global_provider, ctx_override));
     }
 
     let slot = explicit_slot.or_else(|| {
@@ -3233,15 +3258,20 @@ async fn resolve_active_project_provider(
     });
 
     if let Some(slot_id) = slot {
-        if let Ok(mut p) = resolve_peer_provider(Some(&slot_id), ctx_override).await {
-            if let Some(lm) = linked_model {
-                p.model = lm;
-            }
-            return p;
+        let mut p = if require_active {
+            resolve_peer_provider(Some(&slot_id), ctx_override).await?
+        } else {
+            let eff_max = ctx_override.unwrap_or_else(get_max_tokens);
+            let env_content = fs::read_to_string(get_env_path()).unwrap_or_default();
+            resolve_slot_provider_from_env_ex(&env_content, &slot_id, eff_max, false)?
+        };
+        if let Some(lm) = linked_model {
+            p.model = lm;
         }
+        return Ok(p);
     }
 
-    apply_ctx_override(global_provider, ctx_override)
+    Ok(apply_ctx_override(global_provider, ctx_override))
 }
 
 
@@ -4488,7 +4518,7 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
             }
         };
         let ap_prof = sess_val["profile_name"].as_str().unwrap_or("chat").to_string();
-        let provider = resolve_active_project_provider(&app.root, &rail_cfg, &active_name, &ap_prof, sess_ctx, state_provider).await;
+        let provider = resolve_active_project_provider(&app.root, &rail_cfg, &active_name, &ap_prof, sess_ctx, state_provider.clone(), false).await.unwrap_or_else(|_| apply_ctx_override(state_provider, sess_ctx));
         let (slots, env_tok, _env_rnd) = read_env_slots(&get_env_path());
         let mcp_map = mcp::load_servers_config();
         let mut mcp_list: Vec<Value> = mcp_map
@@ -5517,7 +5547,14 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
             };
 
             let global_prov = ProviderConfig::load().await;
-            let provider = resolve_active_project_provider(&app_clone.root, &rcfg_chat, &active, &profile_name, ctx_override, global_prov).await;
+            let provider = match resolve_active_project_provider(&app_clone.root, &rcfg_chat, &active, &profile_name, ctx_override, global_prov, true).await {
+                Ok(p) => p,
+                Err(msg) => {
+                    let _ = tx.send(emit("error", json!({ "message": msg })));
+                    let _ = tx.send(emit("done", json!({})));
+                    return;
+                }
+            };
             if !images.is_empty() && is_local_endpoint(&provider.base_url) {
                 let _ = tx.send(emit("error", json!({ "message": "Switch to a cloud model to send images." })));
                 let _ = tx.send(emit("done", json!({})));
@@ -6800,22 +6837,30 @@ mod tests {
             "#GEMINI_API_KEY=\"AIzaRealCloudKey\"\n",
             "#GEMINI_MODEL=\"gemini-2.5-flash\"\n",
             "OPENROUTER_API_KEY=\"sk-or-active\"\n",
+            "# CUSTOM2_NAME=\"AMD Token Lab\"\n",
             "# CUSTOM2_API_KEY=\"tl-real-123\"\n",
             "# CUSTOM2_URL=\"https://api.tokenlab.amd.com/v1/\"\n",
             "# CUSTOM2_MODEL=\"DeepSeek-V4.1-Flash, Qwen3.8-27B\"\n",
+            "CUSTOM3_API_KEY=\"aq-active-456\"\n",
+            "CUSTOM3_URL=\"https://generativelanguage.googleapis.com/v1beta/openai/\"\n",
+            "CUSTOM3_MODEL=\"gemini-4-hydrogen\"\n",
         );
 
-        let gem = resolve_slot_provider_from_env(env, "gemini", 32768).unwrap();
-        assert_eq!(gem.api_key, "AIzaRealCloudKey");
-        assert_eq!(gem.model, "gemini-2.5-flash");
-        assert_eq!(gem.max_tokens, 32768);
-        assert!(gem.base_url.contains("generativelanguage.googleapis.com"));
+        let gem_err = resolve_slot_provider_from_env(env, "gemini", 32768).unwrap_err();
+        assert!(gem_err.contains("Google Gemini (GEMINI)"), "got: {gem_err}");
+        let c2_err = resolve_slot_provider_from_env(env, "CUSTOM2", 16384).unwrap_err();
+        assert!(c2_err.contains("AMD Token Lab (CUSTOM2)"), "got: {c2_err}");
 
-        let c2 = resolve_slot_provider_from_env(env, "CUSTOM2", 16384).unwrap();
-        assert_eq!(c2.api_key, "tl-real-123");
-        assert_eq!(c2.base_url, "https://api.tokenlab.amd.com/v1/chat/completions");
-        assert_eq!(c2.model, "DeepSeek-V4.1-Flash");
-        assert_eq!(c2.fallback_models, vec!["Qwen3.8-27B"]);
+        let or = resolve_slot_provider_from_env(env, "openrouter", 32768).unwrap();
+        assert_eq!(or.api_key, "sk-or-active");
+
+        let c2_preview = resolve_slot_provider_from_env_ex(env, "CUSTOM2", 16384, false).unwrap();
+        assert_eq!(c2_preview.model, "DeepSeek-V4.1-Flash");
+
+        let c3 = resolve_slot_provider_from_env(env, "CUSTOM3", 16384).unwrap();
+        assert_eq!(c3.api_key, "aq-active-456");
+        assert_eq!(c3.base_url, "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions");
+        assert_eq!(c3.model, "gemini-4-hydrogen");
 
         let loc = resolve_slot_provider_from_env(env, "local", 8192).unwrap();
         assert_eq!(loc.base_url, "http://127.0.0.1:8080/v1/chat/completions");
