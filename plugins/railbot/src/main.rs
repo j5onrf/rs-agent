@@ -926,6 +926,21 @@ fn sanitize_project_collabs(
     sanitize_project_collabs_with_cfg(obj, root, &RailConfig::default())
 }
 
+fn active_project_collabs(root: &Path, cfg: &RailConfig) -> HashMap<String, Vec<String>> {
+    let is_active = |slug: &str| {
+        !cfg.hidden_projects.iter().any(|h| h == slug) && project_dir_in(root, cfg, slug).is_dir()
+    };
+    cfg.project_collabs
+        .iter()
+        .filter(|(proj, _)| is_active(proj))
+        .filter_map(|(proj, targets)| {
+            let was_empty = targets.is_empty();
+            let kept: Vec<String> = targets.iter().filter(|t| *t != proj && is_active(t)).cloned().collect();
+            (!kept.is_empty() || was_empty).then(|| (proj.clone(), kept))
+        })
+        .collect()
+}
+
 fn sanitize_project_collabs_with_cfg(
     obj: &serde_json::Map<String, Value>,
     root: &Path,
@@ -933,7 +948,7 @@ fn sanitize_project_collabs_with_cfg(
 ) -> HashMap<String, Vec<String>> {
     let mut out = HashMap::new();
     for (proj, val) in obj {
-        if !is_valid_slug(proj) {
+        if !is_valid_slug(proj) || !project_dir_in(root, cfg, proj).is_dir() {
             continue;
         }
         let mut list = Vec::new();
@@ -1223,10 +1238,12 @@ fn rail_hud_summary(prof: &Profile, is_agent: bool) -> String {
     p.reasoning_budget = None;
     let s = p.hud_summary(is_agent);
     if !is_agent && s == "no tools · pure chat" {
-        "no tools".to_string()
-    } else {
-        s
+        return "no tools".to_string();
     }
+    s.split(" · ")
+        .map(|part| if part.starts_with("mcp:") { "mcp" } else { part })
+        .collect::<Vec<_>>()
+        .join(" · ")
 }
 
 fn reasoning_to_string(r: &Option<ReasoningSetting>) -> String {
@@ -1324,8 +1341,8 @@ impl AppRuntime {
         let rcfg = RailConfig::load(&self.root.join("plugins/railbot/config.json"));
         let proj_dir = project_dir_in(&self.root, &rcfg, project);
         let _ = fs::create_dir_all(&proj_dir);
-        let is_agent = project != "chat";
         let mut cfg = resolve_project_cfg(&self.root.join("profiles"), &proj_dir, project);
+        let is_agent = cfg.is_agent;
 
         let saved = state::load_workspace_session(&proj_dir);
         let active_skills: Vec<String> = saved
@@ -1457,11 +1474,25 @@ fn is_valid_slug(name: &str) -> bool {
 
 fn resolve_project_cfg(profiles_dir: &Path, proj_dir: &Path, project: &str) -> WorkspaceConfig {
     let mut cfg = WorkspaceConfig::load_or_default(proj_dir);
-    if project == "chat" {
+    let cfg_path = proj_dir.join(".rs/config.json");
+    let has_cfg_file = cfg_path.is_file();
+
+    let is_chat_slug = project == "chat"
+        || project.starts_with("chat-")
+        || project.starts_with("chat_")
+        || project.starts_with("chatbot")
+        || (project.starts_with("chat") && project.chars().nth(4).map(|c| c.is_ascii_digit()).unwrap_or(false));
+
+    // Chat mode: either saved profile is chat.md, or a chat-slugged workspace without config
+    if (has_cfg_file && (cfg.profile_name == "chat" || cfg.profile_name.trim_end_matches(".md") == "chat"))
+        || (!has_cfg_file && is_chat_slug)
+        || (is_chat_slug && cfg.profile_name == "chat")
+    {
         cfg.is_agent = false;
         cfg.profile_name = "chat".into();
         return cfg;
     }
+
     cfg.is_agent = true;
     let prof_exists = |name: &str| find_profile_text_in(profiles_dir, name).is_some() || Profile::load(name).is_some();
     if cfg.profile_name == "chat" || !prof_exists(&cfg.profile_name) {
@@ -1471,6 +1502,8 @@ fn resolve_project_cfg(profiles_dir: &Path, proj_dir: &Path, project: &str) -> W
             let avail = Profile::list_available();
             if let Some(first) = Profile::find_workspace_candidates(project, &avail).first() {
                 cfg.profile_name = first.clone();
+            } else {
+                cfg.profile_name.clear();
             }
         }
     }
@@ -3405,8 +3438,8 @@ async fn run_peer_call(
 ) -> std::result::Result<PeerCallOutput, String> {
     let target_dir = validate_peer_target(root, caller_project, target_project).map_err(|(_, e)| e)?;
     let t0 = Instant::now();
-    let target_is_agent = target_project != "chat";
     let target_cfg = resolve_project_cfg(&root.join("profiles"), &target_dir, target_project);
+    let target_is_agent = target_cfg.is_agent;
     let rail_cfg = RailConfig::load(&root.join("plugins/railbot/config.json"));
     let target_raw = find_profile_text_in(&root.join("profiles"), &target_cfg.profile_name);
     let target_provider_slot = effective_project_provider(root, &rail_cfg, target_project, &target_cfg.profile_name);
@@ -4372,7 +4405,7 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
                 count_workspace_files(&p, &mut cnt);
                 cnt
             };
-            if rail_cfg.bot_mode && !inbound_call_linked && name != active_name && name != "chat" {
+            if rail_cfg.bot_mode && !inbound_call_linked && name != active_name && name != "chat" && !rail_cfg.hidden_projects.iter().any(|h| h == &name) {
                 let hit = match rail_cfg.project_collabs.get(&name) {
                     Some(cols) => cols.iter().any(|c| c == &active_name),
                     None => find_profile_text_in(&profiles_dir, &prof)
@@ -4498,7 +4531,7 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
                     "project_descriptions": rail_cfg.project_descriptions,
                     "project_bots": rail_cfg.project_bots,
                     "project_providers": rail_cfg.project_providers,
-                    "project_collabs": rail_cfg.project_collabs,
+                    "project_collabs": active_project_collabs(&app.root, &rail_cfg),
                     "project_actions": rail_cfg.project_actions,
                     "project_security": rail_cfg.project_security,
                     "project_roots": rail_cfg.project_roots,
@@ -5061,31 +5094,31 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
         let sess = lock.entry(active.clone()).or_insert_with(|| app.load_or_init_session(&active));
 
         if let Some(new_prof) = payload.get("profile_name").and_then(|v| v.as_str()) {
-            if sess.is_agent {
-                if let Some(loaded) = Profile::load(new_prof) {
-                    sess.profile_name = new_prof.to_string();
-                    sess.tier = loaded.tier.clone();
-                    sess.adapters = loaded.adapters;
-                    sess.delegate = loaded.delegate;
-                    sess.mcp_servers = loaded.mcp_servers.clone();
-                    sess.mcp_tools = loaded.mcp_tools.clone();
-                    sess.ctx_override = loaded.ctx;
-                    sess.reasoning = loaded.reasoning_budget.clone();
-                    sess.profile_reasoning = loaded.reasoning_budget.clone();
-                    sess.hud_summary = rail_hud_summary(&loaded, true);
-                    set_profile_max_tokens(loaded.ctx);
-                    let cfg = WorkspaceConfig {
-                        profile_name: sess.profile_name.clone(),
-                        is_agent: true,
-                        tier: sess.tier.clone(),
-                        adapters: sess.adapters,
-                        delegate: sess.delegate,
-                    };
-                    let _ = cfg.save(&sess.workspace);
-                    let sys = build_system_prompt(&loaded, &sess.workspace, true, &sess.active_skills);
-                    if let Some(first) = sess.llm_history.first_mut() {
-                        first.content = Value::String(sys);
-                    }
+            if let Some(loaded) = Profile::load(new_prof) {
+                let is_agent_now = new_prof != "chat" && new_prof.trim_end_matches(".md") != "chat";
+                sess.is_agent = is_agent_now;
+                sess.profile_name = new_prof.to_string();
+                sess.tier = loaded.tier.clone();
+                sess.adapters = loaded.adapters;
+                sess.delegate = loaded.delegate;
+                sess.mcp_servers = loaded.mcp_servers.clone();
+                sess.mcp_tools = loaded.mcp_tools.clone();
+                sess.ctx_override = loaded.ctx;
+                sess.reasoning = loaded.reasoning_budget.clone();
+                sess.profile_reasoning = loaded.reasoning_budget.clone();
+                sess.hud_summary = rail_hud_summary(&loaded, is_agent_now);
+                set_profile_max_tokens(loaded.ctx);
+                let cfg = WorkspaceConfig {
+                    profile_name: sess.profile_name.clone(),
+                    is_agent: is_agent_now,
+                    tier: sess.tier.clone(),
+                    adapters: sess.adapters,
+                    delegate: sess.delegate,
+                };
+                let _ = cfg.save(&sess.workspace);
+                let sys = build_system_prompt(&loaded, &sess.workspace, is_agent_now, &sess.active_skills);
+                if let Some(first) = sess.llm_history.first_mut() {
+                    first.content = Value::String(sys);
                 }
             }
         }
@@ -6892,8 +6925,32 @@ mod tests {
     fn test_rail_hud_summary_omits_reasoning_budget() {
         let agent = Profile::parse("---\nadapters: true\nreasoning_budget: 350\n---\nhi");
         assert_eq!(rail_hud_summary(&agent, true), "adp");
+        let mcp = Profile::parse("---\nmcp: browser, web\nmemory: true\n---\nhi");
+        assert_eq!(rail_hud_summary(&mcp, true), "mem · mcp");
         let chat = Profile::parse("---\nreasoning_budget: 250\n---\nhi");
         assert_eq!(rail_hud_summary(&chat, false), "no tools");
+    }
+    #[test]
+    fn test_active_project_collabs_drops_deleted_and_hidden_projects() {
+        let tmp = std::env::temp_dir().join(format!("rs_rail_active_col_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(tmp.join("projects/gem35")).unwrap();
+        fs::create_dir_all(tmp.join("projects/flint")).unwrap();
+        fs::create_dir_all(tmp.join("projects/hidden_bot")).unwrap();
+
+        let mut cfg = RailConfig::default();
+        cfg.hidden_projects.push("hidden_bot".into());
+        cfg.project_collabs.insert("deleted_bot".into(), vec!["gem35".into()]);
+        cfg.project_collabs.insert("hidden_bot".into(), vec!["gem35".into()]);
+        cfg.project_collabs.insert("flint".into(), vec!["gem35".into(), "deleted_bot".into()]);
+        cfg.project_collabs.insert("gem35".into(), Vec::new());
+
+        let active = active_project_collabs(&tmp, &cfg);
+        assert!(!active.contains_key("deleted_bot"));
+        assert!(!active.contains_key("hidden_bot"));
+        assert_eq!(active.get("flint"), Some(&vec!["gem35".to_string()]));
+        assert_eq!(active.get("gem35"), Some(&Vec::new()));
+        let _ = fs::remove_dir_all(&tmp);
     }
     #[test]
     fn test_set_project_git_init_and_remove() {

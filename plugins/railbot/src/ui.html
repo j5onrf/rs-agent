@@ -79,6 +79,8 @@
   .main:has(#sidebar-right.hidden) #btn-open-task { display: inline-flex; }
   #tb-bg-pill { cursor: pointer; transition: background .12s, border-color .12s; }
   #tb-bg-pill:hover { background: var(--hover); border-color: color-mix(in srgb, var(--cyan) 45%, var(--border)); }
+  .tb-peer-chip { cursor: pointer; transition: color .12s ease; }
+  .tb-peer-chip:hover { color: var(--accent); }
   .bg-dot, .proj-status { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; display: inline-block; }
   .proj-status { display: none; }
   .bg-dot.running, .proj-status.running { display: inline-block; background: var(--cyan); animation: bg-pulse 1.3s ease-in-out infinite; }
@@ -1402,13 +1404,13 @@ function hashBotIdx(name, len) {
 function isChatBotId(id) {
   return id === "chat" || id.endsWith("-chat") || id.startsWith("chat-");
 }
-function matchBotForProject(proj, takenIds = null) {
+function matchBotForProject(proj) {
   const bots = packBots();
   if (!bots.length) return null;
   const name = proj?.name || "";
-  if (name === "chat" || name === "chatbot") {
+  if (name === "chat" || name.startsWith("chat")) {
     for (let i = bots.length - 1; i >= 0; i--) {
-      if (isChatBotId(bots[i].id) && (!takenIds || !takenIds.has(bots[i].id))) return bots[i];
+      if (isChatBotId(bots[i].id)) return bots[i];
     }
   }
   const tokens = [
@@ -1420,60 +1422,43 @@ function matchBotForProject(proj, takenIds = null) {
     proj?.peer_provider,
   ].filter(Boolean).join(" ").toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length >= 2);
   for (const b of bots) {
-    if (isChatBotId(b.id) || (takenIds && takenIds.has(b.id))) continue;
+    if (isChatBotId(b.id)) continue;
     const bid = b.id.toLowerCase();
     if (tokens.some((t) => t === bid || (bid.length >= 3 && (t.startsWith(bid) || bid.startsWith(t))))) return b;
   }
   return null;
 }
-function hashFallbackBot(name, takenIds = null) {
+function hashFallbackBot(name) {
   const bots = packBots();
   if (!bots.length) return null;
   const start = hashBotIdx(name, bots.length);
-  for (let pass = 0; pass < 2; pass++) {
-    for (let k = 0; k < bots.length; k++) {
-      const b = bots[(start + k) % bots.length];
-      if (takenIds && takenIds.has(b.id)) continue;
-      if (pass === 0 && isChatBotId(b.id)) continue;
-      return b;
-    }
+  for (let k = 0; k < bots.length; k++) {
+    const b = bots[(start + k) % bots.length];
+    if (!isChatBotId(b.id)) return b;
   }
   return bots[start];
 }
-function defaultBotForProject(name, takenIds = null) {
+function defaultBotForProject(name) {
   const proj = (STATE?.projects || []).find((p) => p.name === name) || { name };
-  return matchBotForProject(proj, takenIds) || hashFallbackBot(name, takenIds);
-}
-function buildProjectBotMap() {
-  const bots = packBots();
-  const map = new Map();
-  if (!bots.length) return map;
-  const used = new Set();
-  const projs = STATE?.projects || [];
-  const saved = STATE?.ui_prefs?.project_bots || {};
-  for (const p of projs) {
-    const raw = saved[p.name];
-    if (typeof raw === "string" && raw.startsWith("p:")) {
-      const found = bots.find((b) => b.id === raw.slice(2));
-      if (found) { map.set(p.name, found); used.add(found.id); }
-    }
-  }
-  for (const p of projs) {
-    if (!map.has(p.name)) {
-      const b = matchBotForProject(p, used);
-      if (b) { map.set(p.name, b); used.add(b.id); }
-    }
-  }
-  for (const p of projs) {
-    if (!map.has(p.name)) {
-      const b = hashFallbackBot(p.name, used);
-      if (b) { map.set(p.name, b); used.add(b.id); }
-    }
-  }
-  return map;
+  return matchBotForProject(proj) || hashFallbackBot(name);
 }
 function projectBotEntry(name) {
-  return buildProjectBotMap().get(name) || defaultBotForProject(name);
+  const bots = packBots();
+  if (!bots.length) return null;
+  const saved = STATE?.ui_prefs?.project_bots?.[name];
+  if (typeof saved === "string" && saved.startsWith("p:")) {
+    const found = bots.find((b) => b.id === saved.slice(2));
+    if (found) return found;
+  }
+  return defaultBotForProject(name);
+}
+function buildProjectBotMap() {
+  const map = new Map();
+  for (const p of STATE?.projects || []) {
+    const b = projectBotEntry(p.name);
+    if (b) map.set(p.name, b);
+  }
+  return map;
 }
 function botSvgFromEntry(bot, size = 12, fill = "currentColor", defs = "") {
   if (!bot || !bot.shell) return "";
@@ -1507,12 +1492,53 @@ function botSvg(name, size = 12, fill = "currentColor", defs = "") {
 
 const projDisplay = (name) => (STATE?.ui_prefs?.project_names?.[name] || name);
 
-function isCallLinked(ap, cols) {
-  if (!ap || !isBotMode()) return false;
-  if (ap.is_agent && cols.length > 0) return true;
-  if (ap.inbound_call_linked) return true;
+function getPeerLinkInfo(ap, cols) {
+  if (!ap || !isBotMode()) return null;
+  const active = new Set((STATE?.projects || []).map((p) => p.name));
+  const hidden = new Set(STATE?.ui_prefs?.hidden_projects || []);
   const pCol = STATE?.ui_prefs?.project_collabs || {};
-  return Object.entries(pCol).some(([src, arr]) => src !== ap.name && Array.isArray(arr) && arr.includes(ap.name));
+
+  const outbound = new Set((cols || []).filter((s) => s !== ap.name && active.has(s) && !hidden.has(s)));
+  const inbound = new Set();
+  for (const [src, arr] of Object.entries(pCol)) {
+    if (src !== ap.name && active.has(src) && !hidden.has(src) && Array.isArray(arr) && arr.includes(ap.name)) {
+      inbound.add(src);
+    }
+  }
+
+  const all = Array.from(new Set([...outbound, ...inbound]));
+  if (!all.length) return null;
+
+  if (all.length === 1) {
+    const peer = all[0];
+    const isOut = outbound.has(peer);
+    const isIn = inbound.has(peer);
+    const sym = (isOut && isIn) ? "⇄" : (isOut ? "→" : "←");
+    const mode = (isOut && isIn) ? "mutual" : (isOut ? "outbound" : "inbound");
+    return {
+      label: `${sym} ${peer}`,
+      target: peer,
+      title: `Peer: ${peer} (${mode}) · click to call`
+    };
+  }
+
+  const allOut = all.every((p) => outbound.has(p) && !inbound.has(p));
+  const allIn = all.every((p) => inbound.has(p) && !outbound.has(p));
+  const sym = allOut ? "→" : (allIn ? "←" : "⇄");
+  const desc = all.map((p) => {
+    const m = (outbound.has(p) && inbound.has(p)) ? "mutual" : (outbound.has(p) ? "outbound" : "inbound");
+    return `${p} (${m})`;
+  }).join(", ");
+
+  return {
+    label: `${sym} ${all.length}`,
+    target: null,
+    title: `Peers: ${desc} · click to call`
+  };
+}
+
+function isCallLinked(ap, cols) {
+  return Boolean(getPeerLinkInfo(ap, cols));
 }
 
 function renderTopbarProfile(ap) {
@@ -1520,13 +1546,30 @@ function renderTopbarProfile(ap) {
   const dispName = projDisplay(ap.name);
   const hudParts = String(ap.hud_summary || "").split(" · ").filter(Boolean);
   const cols = (ap.is_agent && isBotMode() && Array.isArray(ap.collaborators)) ? ap.collaborators : [];
-  if (isCallLinked(ap, cols)) hudParts.push("rb");
+  const peerInfo = getPeerLinkInfo(ap, cols);
+
   const projHtml = `<strong>${esc(dispName)}</strong>`;
   $("tb-proj").innerHTML = projHtml;
   $("tb-proj-mini").innerHTML = projHtml;
   const tp = $("tb-profile");
-  tp.innerHTML = hudParts.map(t => `<span>${esc(t)}</span>`).join("");
-  tp.style.display = hudParts.length ? "inline-flex" : "none";
+  tp.innerHTML = "";
+  for (const t of hudParts) {
+    const span = document.createElement("span");
+    span.textContent = t;
+    tp.appendChild(span);
+  }
+  if (peerInfo) {
+    const peerSpan = document.createElement("span");
+    peerSpan.className = "tb-peer-chip";
+    peerSpan.textContent = peerInfo.label;
+    peerSpan.title = peerInfo.title;
+    peerSpan.onclick = (e) => {
+      e.stopPropagation();
+      openCallModal(peerInfo.target || undefined);
+    };
+    tp.appendChild(peerSpan);
+  }
+  tp.style.display = (hudParts.length || peerInfo) ? "inline-flex" : "none";
   $("tb-proj").removeAttribute("title");
   $("tb-proj-mini").removeAttribute("title");
   tp.removeAttribute("title");
@@ -1580,7 +1623,7 @@ function renderAll() {
   const ap = STATE.active_project;
   const dispName = projDisplay(ap.name);
   $("msg-input").placeholder = ap.is_agent
-    ? (isBotMode() ? `Ask ${dispName}. / commands, /call peer (Ctrl+Enter to send)` : `Ask ${dispName}. / commands, Ctrl+Enter to send`)
+    ? `Ask ${dispName}. / commands, Ctrl+Enter to send`
     : `Message ${dispName}. / commands, Enter to send`;
   renderTopbarProfile(ap);
   const gitLabel = (ap.git || "").replace(/^git:\s*/i, "").trim();
@@ -3308,7 +3351,7 @@ function renderModalTab() {
     }
   } else if (ACTIVE_TAB === "profiles") {
     const ap = STATE.active_project;
-    const locked = !ap.is_agent;
+    const locked = ap.name === "chat";
     pane.innerHTML = `<div style="font-weight:600">Workspace Profile</div><div class="muted">${locked ? "Chat mode is locked to the <code>chat</code> profile. Switch to an agent project to change profiles." : "Select which profile in <code>profiles/*.md</code> drives the active project."}</div>`;
     if (!locked) {
       const siblings = (STATE.projects || []).filter((p) => p.name !== ap.name && p.name !== "chat");
@@ -4269,15 +4312,7 @@ function renderBotPicker() {
   const pack = STATE?.botpack;
   const bots = packBots();
   const iconsOn = showBotIcons();
-  const botMap = buildProjectBotMap();
-  const taken = new Map();
-  for (const p of STATE.projects || []) {
-    if (p.name !== ap.name) {
-      const b = botMap.get(p.name);
-      if (b) taken.set(b.id, p.name);
-    }
-  }
-  const cur = botMap.get(ap.name) || defaultBotForProject(ap.name);
+  const cur = projectBotEntry(ap.name);
   const def = defaultBotForProject(ap.name);
   const isMono = (getAppearance().logoStyle || "a") === "a";
   const fill = isMono ? "currentColor" : "var(--accent)";
@@ -4292,8 +4327,8 @@ function renderBotPicker() {
   const grid = $("mb-grid");
   grid.style.display = bots.length && iconsOn ? "grid" : "none";
   rb.style.display = iconsOn && cur && def && cur.id !== def.id ? "inline-flex" : "none";
-  rb.disabled = Boolean(def && taken.has(def.id));
-  rb.title = def && taken.has(def.id) ? `Default used by ${taken.get(def.id)}` : "Restore default RailBot";
+  rb.disabled = false;
+  rb.title = "Restore default RailBot";
 
   grid.innerHTML = "";
   if (bots.length && iconsOn) {
@@ -4303,22 +4338,16 @@ function renderBotPicker() {
       const active = cur && bot.id === cur.id;
       b.className = "bot-opt" + (active ? " active" : "");
       b.innerHTML = botSvgFromEntry(bot, 22, active ? fill : "currentColor");
-      const owner = taken.get(bot.id);
-      if (owner) {
-        b.disabled = true;
-        b.title = `${bot.name || bot.id} (used by ${owner})`;
-      } else {
-        b.title = bot.name || bot.id;
-        b.onclick = async () => {
-          const nextBots = { ...(STATE.ui_prefs?.project_bots || {}) };
-          if (def && bot.id === def.id) delete nextBots[ap.name];
-          else nextBots[ap.name] = `p:${bot.id}`;
-          const res = await api("/api/settings/ui", { project_bots: nextBots });
-          STATE.ui_prefs.project_bots = res.project_bots || nextBots;
-          renderAll();
-          renderBotPicker();
-        };
-      }
+      b.title = bot.name || bot.id;
+      b.onclick = async () => {
+        const nextBots = { ...(STATE.ui_prefs?.project_bots || {}) };
+        if (def && bot.id === def.id) delete nextBots[ap.name];
+        else nextBots[ap.name] = `p:${bot.id}`;
+        const res = await api("/api/settings/ui", { project_bots: nextBots });
+        STATE.ui_prefs.project_bots = res.project_bots || nextBots;
+        renderAll();
+        renderBotPicker();
+      };
       grid.appendChild(b);
     }
   }

@@ -1000,16 +1000,14 @@ async fn run_session(target_dir: &Path, is_agent_init: bool) -> anyhow::Result<(
 
         if input == "/b" || input.starts_with("/b ") || input == "/box" || input.starts_with("/box ") {
             let parts: Vec<&str> = input.split_whitespace().collect();
-            current_box_style = if parts.len() > 1 {
-                let parsed = parts[1].parse::<usize>().unwrap_or((current_box_style % 8) + 1);
-                if (1..=8).contains(&parsed) {
-                    parsed
-                } else {
-                    (current_box_style % 8) + 1
+            if parts.len() > 1 {
+                match parts[1].parse::<usize>() {
+                    Ok(n) if (1..=7).contains(&n) => current_box_style = n,
+                    _ => continue, // /b 8 or any invalid number does NOTHING
                 }
             } else {
-                (current_box_style % 8) + 1
-            };
+                current_box_style = (current_box_style % 7) + 1; // /b wraps 1..=7
+            }
             state::set_box_style(current_box_style);
 
             let second_line = format_instance_label(cfg.is_agent, &cfg.profile_name, instance_num);
