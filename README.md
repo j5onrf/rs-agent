@@ -1,93 +1,152 @@
 <h1><img alt="" src="assets/logo.svg" width="36" height="36" /> Rs-Agent</h1>
 
-  <p>
-    <a href="https://github.com/j5onrf/rs-agent"><img src="https://shieldcn.dev/badge/version-v0.9.7.svg?variant=secondary" alt="Version"></a>
-    <a href="https://github.com/j5onrf/rs-agent"><img src="https://shieldcn.dev/badge/Rust.svg?variant=branded&brand=rust" alt="Language"></a>
-    <a href="https://github.com/j5onrf/rs-agent/blob/main/LICENSE"><img src="https://shieldcn.dev/badge/license-MIT.svg?variant=secondary" alt="License"></a>
-    <a href="https://github.com/j5onrf/rs-agent"><img src="https://shieldcn.dev/badge/status-beta.svg?variant=secondary" alt="Status"></a>
-      <a href="https://j5onrf.github.io/railbot/"><img src="https://shieldcn.dev/badge/demo-live-22c55e.svg?variant=secondary" alt="Live Demo"></a>
-  </p>
+<p>
+  <a href="https://github.com/j5onrf/rs-agent"><img src="https://shieldcn.dev/badge/version-v0.9.8.svg?variant=secondary" alt="Version"></a>
+  <a href="https://github.com/j5onrf/rs-agent"><img src="https://shieldcn.dev/badge/Rust.svg?variant=branded&brand=rust" alt="Language"></a>
+  <a href="https://github.com/j5onrf/rs-agent/blob/main/LICENSE"><img src="https://shieldcn.dev/badge/license-MIT.svg?variant=secondary" alt="License"></a>
+  <a href="https://github.com/j5onrf/rs-agent"><img src="https://shieldcn.dev/badge/status-beta.svg?variant=secondary" alt="Status"></a>
+  <a href="https://j5onrf.github.io/railbot/"><img src="https://shieldcn.dev/badge/demo-live-22c55e.svg?variant=secondary" alt="Live Demo"></a>
+</p>
 
-  <p>
-    <strong>Sub-millisecond native Rust AI harness for local <code>llama-server</code> GGUF backends and frontier cloud endpoints.</strong><br />
-    Parallel 6-tool kernel &nbsp;•&nbsp; 3-stage resilient edits &nbsp;•&nbsp; Zero-trust path sandbox &nbsp;•&nbsp; Native T3 Code ACP bridge
-  </p>
+<p>
+  <strong>Sub-millisecond native Rust AI harness and shared core engine behind <a href="https://github.com/j5onrf/railbot">RailBot</a>.</strong><br />
+  Zero-SDK streaming &nbsp;•&nbsp; Parallel 6-tool kernel &nbsp;•&nbsp; 3-stage resilient edits &nbsp;•&nbsp; Symlink-safe sandbox &nbsp;•&nbsp; Native ACP &amp; Web UI
+</p>
 
-  <p>
-    <code>gguf</code> &nbsp;•&nbsp; <code>llama.cpp</code> &nbsp;•&nbsp; <code>t3code</code> &nbsp;•&nbsp; <code>omarchy</code> &nbsp;•&nbsp; <code>local-first</code>
-  </p>
+<p>
+  <code>gguf</code> &nbsp;•&nbsp; <code>llama.cpp</code> &nbsp;•&nbsp; <code>railbot</code> &nbsp;•&nbsp; <code>t3code</code> &nbsp;•&nbsp; <code>local-first</code>
+</p>
 
 ---
 
-## <img alt="rs-agent" src="assets/prompt.svg" width="26" height="26" /> Tested Tiers & Endpoints
+## <img alt="" src="assets/prompt.svg" width="24" height="24" /> One Core, Three Surfaces
+
+`rs-agent` shares its core runtime modules directly with **RailBot** (both the built-in `24243` plugin and the standalone `railbot` crate) and **T3 Code**:
+
+| Surface | Entrypoint | Purpose |
+| :--- | :--- | :--- |
+| **Shell Teleport** | `[shortcut]` (`lfm`, `ling`, …) | Sub-`0.2ms` workspace & profile router via `rs-context.md` |
+| **Interactive CLI** | `ai` / `ai init [path]` | Terminal REPL (`~180t` pure chat default, or workspace agent with tools) |
+| **RailBot Desktop/Web** | `rr` · `rail` · `rail web` | Single-binary desktop app & browser UI on `http://127.0.0.1:24243` ([Live Demo](https://j5onrf.github.io/railbot/)) |
+| **T3 Code ADE** | `/t3` · `/t3 web` · `ai --bridge` | Stdio JSON-RPC 2.0 (ACP) bridge with diff gates, `$skills`, & `thought_level` |
+
+**In-Session CLI Commands:**
+`/p` profile • `/ms` model/keys • `/task` goal loop • `/t3` ADE • `/s` skills • `/b [1-7]` box theme • `/pad` spacing • `/tk` thinking view • `/com` compact • `/r` reset
+
+---
+
+## <img alt="" src="assets/prompt.svg" width="24" height="24" /> How the Core Works
+
+```text
+Input (CLI / RailBot HTTP+SSE / T3 ACP)
+  ├── config.rs & profile.rs  ──▶ .env providers, AI_MAX_TOKENS ceilings, workspace auto-scaffold
+  ├── skill.rs & mcp.rs       ──▶ nested skills/**/*.md + stdio MCP plugins (per-profile allowlist)
+  ├── client.rs               ──▶ raw HTTP/SSE, wire reasoning strip, 2x retry, 15s model fallback
+  ├── adapter.rs              ──▶ line-gutter strip, /workspace/ path fix, SLM JSON arg repair
+  ├── tools.rs                ──▶ parallel read-only tools, 3-stage fuzzy edit, 30s shell timeout
+  ├── security.rs             ──▶ symlink-canonicalized sandbox, extra_roots, .env & command gates
+  └── state.rs                ──▶ 75% auto-compaction -> 0600 .rs/history.md (KV prefix preserved)
+```
+
+| Module | Core Responsibility |
+| :--- | :--- |
+| **`client.rs`** | Direct OpenAI/Gemini/Anthropic SSE without an external SDK. Strips prior-turn `reasoning_content` on the wire to keep `llama-server` KV prefix caches warm, retries transient errors (`Retry-After`), falls back across comma-separated `*_MODEL` lists after `15s` (`↳ <model>`), and aborts `<30ms` on cancel. |
+| **`tools.rs`** | Dispatches read-only tools (`read_file`, `list_dir`, `search_code`) in parallel, applies edits via Exact $\rightarrow$ Indent-Delta $\rightarrow$ Levenshtein fuzzy match (5s guard) with inline diffs, blocks `.env` (including symlinks), and enforces a `30s` command timeout. |
+| **`security.rs`** | Canonicalizes paths (even through nonexistent ancestors) to keep reads/writes inside the workspace + explicit `extra_roots`, catches `$HOME`/`~user` escapes, and gates risky shell commands (`rm`, `pip`, `sudo`). |
+| **`adapter.rs`** | Cleans small-model output before tool execution: strips copied line gutters (`12: `), normalizes `/workspace/` aliases, and heals broken JSON arguments. |
+| **`state.rs`** | Auto-compacts older turns at 75% of `AI_MAX_TOKENS` / `ctx` (`/com [N\|on\|off]`), archiving verbatim turns to `0600` `.rs/history.md` while keeping the system prompt stable. |
+| **`profile.rs` & `skill.rs`** | Resolves workspaces (`chat.md` sets `is_agent: false` with 0 tools; agent profiles enable tool tiers), auto-scaffolds new models, and loads flat or nested `skills/**/*.md` safely inside the skills root. |
+
+---
+
+## <img alt="" src="assets/railbot-button-e.svg" width="25" height="25" /> RailBot Surface
+
+[<img alt="RailBot — Local-First Desktop & Web UI" src="assets/railbot-demo.png" />](https://j5onrf.github.io/railbot)
+
+* **Multi-Project & Peer Calls:** Run independent workspaces concurrently with background streaming, `/sub <goal>` delegation, and `/call` read-only peer consultations (`→`/`←`/`⇄` links in the topbar, per-bot providers in **Settings → Projects**).
+* **Themes & Bot Packs:** Built-in `Eldritch`, custom `themes/*.json`, live `+ Noctalia` catalog (`Dark`/`Light`), `Geist`/`Inter`/`JetBrains Mono` fonts, and installable Bot Packs (`Vector` default / `Plush` / `Rail` / `Bot`, with `Off` default or `Blink`/`Pulse`/`Scan`/`Dash`/`Nod` hover animations).
+
+---
+
+## <img alt="" src="assets/prompt.svg" width="24" height="24" /> Efficiency, Profiles & Context Scaling
+
+### Tool Tiers (`profiles/*.md`)
+
+| Operational Tier | Frontmatter | Schema Cost | Workload |
+| :--- | :--- | :---: | :--- |
+| **Pure Chat** (`chat.md`) | *(or `ai`)* | **~180t** | Pure conversation, 0 tools, `Enter` submits in RailBot |
+| **Pure Bash** | `purebash: true` | **~95t** | Single-tool shell dispatch (`run_command`) |
+| **Core 4-Tool** | `core4: true` | **~480t** | 27B+ LLMs & cloud (`read`, `edit`, `write`, `run_command`) |
+| **Native 6-Tool** | *(default)* | **~680t** | Full local code exploration (`+ list_dir`, `search_code`) |
+| **+ Sub-Agent** | `delegate: true` | **+ ~100t** | Attaches isolated `delegate_task` sub-agent |
+
+### Context Ceilings (`AI_MAX_TOKENS`)
+
+Overflows spill to `.rs/scratchpad.log`; older turns compact to `.rs/history.md` at 75%:
+
+| `AI_MAX_TOKENS` | `read_file` Ceiling | `run_command` Cap | `search_code` Cap |
+| :--- | :---: | :---: | :---: |
+| **`<= 16k`** | 250 lines | 20,000 chars | 30 matches |
+| **`32k`** | 1,000 lines | 45,000 chars | 50 matches |
+| **`64k`** | 2,000 lines | 90,000 chars | 75 matches |
+| **`>= 128k`** | 4,000 lines | 180,000 chars | 100 matches |
+
+<details>
+<summary><b>Example Profile Frontmatter (<code>profiles/*.md</code>) &amp; Skills (<code>skills/**/*.md</code>)</b></summary>
+
+```yaml
+---
+description: "High-Speed Coding & Systems Engineer"
+adapters: true          # Strip line gutters, normalize paths, heal malformed JSON
+core4: true             # Minimal 4-tool schema (~480t) for 27B+ / cloud (omit for 6-tool)
+ctx: 65536              # Optional context ceiling override (defaults to AI_MAX_TOKENS)
+reasoning_budget: 500   # Local: 0-10000 tokens (0 = off) | Cloud: low, medium, high, xhigh
+memory: true            # Inject project-isolated rules from .rs/memory.md
+purebash: true          # Single run_command tool (~95t). Omit for Core 4 / Native 6
+delegate: true          # Attach isolated delegate_task sub-agent (+~100t)
+mcp: photocraft         # Attach stdio MCP server(s)
+mcp_tools: doc_new, doc_save  # Optional allowlist to keep local prefill low
+---
+```
+* **Skills (`skills/**/*.md`):** Modular directives (flat or nested by category) toggled via `/s`, RailBot Settings, or T3 Code's `$` picker.
+* **Global Rules (`system_instructions.md`):** Universal rules injected across all workspaces.
+
+</details>
+
+---
+
+## <img alt="" src="assets/prompt.svg" width="24" height="24" /> Tested Models, Endpoints & Evals
 
 | Tier | Tested Models | Workload |
 | :--- | :--- | :--- |
-| **Sub-27B**<br />*(SLM)* | `Raon-1-nano` · `LFM3-1.7B` · `Ling-3.0-tiny*` · `MiniCPM5-2B` · `Qwen3.5-2B+` · `MiniCPM-V-4.7-1B` · `LFM2.5-24B-A2B` | Tool calling, fast refactoring, single-turn edits |
-| **27B+**<br />*(LLM)* | `Inkling-2-Mini*` · `Surogate3.7-35B-A3B` · `Groot-19B-A3B` · `Clover-35B-A3B` · `Sage-A1.5-35B` · `Flint-40B-A2.5B` · `Qwen3.8-35B-D` · `Ornith-1.5-35B` · `Qwen3.8-27B` · `Qwen4.0-27B` · `Qwen3.8-Flash` · `DeepSeek-V4.1` | Deep reasoning, complex logic, multi-turn loops |
+| **Sub-27B** *(SLM)* | `Ling-3.0-tiny*` · `LFM3-1.7B` · `MiniCPM5-2B` | Tool calling, fast refactoring, single-turn edits |
+| **27B+** *(LLM)* | `Qwen4-35B-A3B*` · `Inkling-2-Mini` · `Flint-40B-A2.5B` · `Qwen4.0-27B` · `Qwen3.8-Flash` · `DeepSeek-V4.1` | Deep reasoning, complex logic, multi-turn loops |
 
-*\* Primary edge baselines • Auto-discovers local models on `http://127.0.0.1:8080`*
+*\* Primary edge baselines • Auto-discovers local `llama-server` on `http://127.0.0.1:8080`*
 
-* **Cloud Endpoints:** [Google Gemini](https://ai.google.dev) (`gemini-4-hydrogen`) • [OpenRouter](https://openrouter.ai) • [TokenHarbor](https://tokenharbor.ai) • [AMD Token Lab](https://notebooks.amd.com)
-* **Free Endpoints:** [`gemini-3.5-flash-lite`](https://ai.google.dev) • [`baidu/ernie-5.5-flash-preview:free`](https://openrouter.ai/baidu/ernie-5.5-flash-preview:free) • [`deepseek-v4.1-flash:free`](https://tokenharbor.ai) • [`DeepSeek-V4.1-Flash-1017`](https://notebooks.amd.com)
-
----
-
-## <img alt="rs-agent" src="assets/prompt.svg" width="26" height="26" /> Execution Modes & Controls
-
-| Invocation | Mode | Description |
-| :--- | :--- | :--- |
-| `[shortcut]` | **Shell Teleport** | Sub-`0.2ms` router via `rs-context.md` (`lfm`, `ling`, etc.) |
-| `rr` · `rail` | **RailBot plugin** | Native Rust desktop app surface on `http://127.0.0.1:24243` |
-| <img alt="" src="assets/prompt2.svg" width="14" height="14" /> `ai` | **Interactive Chat** | Pure conversational REPL (`~180t` profile, thinking gutters, `/pad`) |
-| <img alt="" src="assets/prompt2.svg" width="14" height="14" /> `ai init [path]` | **Workspace Agent** | Autonomous project workspace with tool execution & security sandbox |
-
-**In-Session Slash Commands:**
-`/p` profile select • `/ms` model select • `/task` goal loop • `/t3` launch ADE • `/s` toggle skills • `/b [1-8]` box themes • `/pad` spacing • `/tk` thinking view • `/com` compact history • `/r` reset
-
----
-
-## <img alt="rs-agent" src="assets/prompt.svg" width="26" height="26" /> Client Surface: T3 Code ADE
-
-**[T3 Code](https://t3.codes)** connects to `ai --bridge` over stdio JSON-RPC 2.0 (ACP).
-
-| Feature | Mechanism | Behavior |
-| :--- | :--- | :--- |
-| **Handover** | `/t3` · `/t3 web` | Launches desktop or browser (`projects/chat` in chat mode, workspace root for agents) |
-| **Diff Review** | `session/request_permission` | Split/unified diff gates (*Supervised*, *Auto-accept*, *Auto*, *Full access*) |
-| **Live Controls** | `$skills` · `/commands` · `thought_level` | `$` skill pills, reasoning tier/budget selector, vision input |
-
----
-
-## <img alt="rs-rail" src="assets/railbot-button-e.svg" width="27" height="27" /> RailBot (plugin / app)
-
-**RailBot** is a native web and desktop UI in a single Rust binary with `ui.html` compiled in, running on `http://127.0.0.1:24243` and built directly on `rs-agent`.
-
-| **Interactive Demo** · [j5onrf.github.io/railbot](https://j5onrf.github.io/railbot) |
-| :--- |
-| [<img alt="RailBot — Local-First Desktop & Web UI" src="assets/railbot-demo.png" />](https://j5onrf.github.io/railbot) |
-
-| Feature | Mechanism | Behavior |
-| :--- | :--- | :--- |
-| **Frameless App** | `rail` · `rr` | Dedicated standalone desktop app window (`--app=http://127.0.0.1:24243`) |
-| **Browser Tab** | `rail web` · `rr web` | Standard browser tab via `xdg-open` |
-| **Themes & Appearance** | Settings & Controls | Live `+ Noctalia` catalog browser (Core & Community, `Dark`/`Light`), built-in `Eldritch` + custom JSON palettes (`Hydro`, etc.), Bot Pack (`Plush` / `Vector` / `None` with `Scan` / `Blink` / `Pulse` hover animations), and `Geist` / `Inter` / `JetBrains Mono` fonts |
-| **Sub-Agent & Security** | `/sub <goal>` · **Extra Folders…** | One-turn `delegate_task` injection (`0t` overhead otherwise) and scoped multi-root `extra_roots` sandbox |
-
-**RailBots** (`rb`)
-
-Use `/call` (or hover a project) to consult any peer bot read-only. Install Bot Packs via GitHub/JSON URL (e.g. [railbot-bots](https://github.com/j5onrf/railbot-bots)), assign per-bot cloud providers in **Settings → Projects**, and configure auto-collaborators in the **RailBot** menu.
-
----
-
-## <img alt="rs-agent" src="assets/prompt.svg" width="26" height="26" /> CLI Box Styles (`/box [1-8]`)
-
-* **`/box 1–6`:** Compact header, single-line `❯ ` prompt, `│ ` thinking gutter, inline stats, dense layout (`pad: false`).
-* **`/box 7` *(Box 7 default)*:** 2-column profile HUD (4-row standard or 3-row compact), ruled `────` input bar, `/` command menu, `∴` expanded thinking, spaced layout (`pad: true`).
-* **`/think`:** Cycle reasoning display between expanded `∴` italic (Box 7/8 default), `│ ` gutter (Boxes 1–6 default), or collapsed `∴ Thought for Xs` (persisted via `"showThinkingSummaries"` in `state.json`).
+* **Free & Cloud Endpoints:** [freellmapi.link](https://freellmapi.link/)
 
 <details>
-<summary><b>Preview all 8 box themes (halftone skeleton dither, dot slabs)</b></summary>
+<summary><b>Agent Evaluation (<code>eva</code> 9-Stage Benchmark — Qwen4 100%, Flint 98.5%)</b></summary>
+
+9-stage local benchmark (`AG-02`–`AG-10`): file CRUD, test verify, multi-file edit, exit discipline, whitespace match, stderr debug, ambiguous anchors, read-only abstention, and regex escaping.
+
+| Rank | Model | Pass Rate | Par Efficiency | Agent Index |
+| :---: | :--- | :---: | :---: | :---: |
+| **1** | **Qwen4-35B-A3B** *(MTP)* | **100.0%** | **163.7%** | **100.0 (A+)** |
+| **2** | **Flint-v1.1-40B-A2.5B** | **100.0%** | **112.8%** | **98.5 (A+)** |
+| **—** | **Inkling-2-Mini** / **Ling-3.0-tiny** / **LFM3-1.7B** | *queued* | — | — |
+
+Archived 5-Stage Baseline (Saturated at `100.0 A+`): `Inkling-2-Mini` (`185.7%`), `Surogate3.7-35B-A3B` (`185.7%`), `Flint-40B-A2.5B` (`185.7%`), `LFM3-1.7B` (`173.3%`), `Groot-19B-A3B` (`162.5%`), `Ling-3.0-tiny` (`162.5%`), `Sage-A1.5-35B` (`111.1%`).
+
+</details>
+
+<details>
+<summary><b>CLI Box Themes (<code>/b [1-7]</code>) &amp; Thinking Display (<code>/tk</code>)</b></summary>
+
+* **`/box 1–6`:** Compact header, `❯ ` prompt, `│ ` thinking gutter, dense layout (`pad: false`).
+* **`/box 7` *(default)*:** 2-column profile HUD, ruled `────` composer, `/` menu, `∴` expanded thinking, spaced layout (`pad: true`).
+* **`/think`:** Cycle between expanded `∴` italic (Box 7 default), `│ ` gutter (Boxes 1–6 default), or collapsed `∴ Thought for Xs` (`"showThinkingSummaries"` in `state.json`).
 
 ```yaml
 ╭─ ○ ────────────────────────────────────────╮
@@ -119,7 +178,7 @@ Use `/call` (or hover a project) to consult any peer bot read-only. Install Bot 
 ·  ╰────╯  git: main · 6 modified   · · · · · ·
 · · · · · · · · · · · · · · · · · · · · · · · ·
 
-╭─── rs-agent v0.9.5 ──────────────────────────────────────────────────────────────────────╮
+╭─── rs-agent v0.9.8 ──────────────────────────────────────────────────────────────────────╮
 │   ╭────╮  Ling-3.0-tiny                    │ purebash · t256 · adp · mcp:photocraft(7)   │
 │   │ Li │  artcraft/photocraft-l            │ Type / for commands · Tab completes         │
 │   ╰────╯  git: main · clean                │ ─────────────────────────────────────────── │
@@ -131,119 +190,7 @@ Use `/call` (or hover a project) to consult any peer bot read-only. Install Bot 
 
 ---
 
-## <img alt="rs-agent" src="assets/prompt.svg" width="26" height="26" /> Runtime Architecture
-
-```yaml
-Terminal Input ─▶ rs-hook.sh (<0.2ms) ─▶ matcher.rs (rs-context.md) ─▶ Workspace Teleport
-                                     └─▶ ai / ai --bridge
-                                            ├── profile.rs  (auto-scaffolds workspace, profile & alias)
-                                            ├── client.rs   (streaming, retries, model fallback, reasoning)
-                                            ├── adapter.rs  (line-number strip, path & JSON cleanup)
-                                            ├── tools.rs    (parallel reads, 3-stage edits, 30s timeout)
-                                            ├── security.rs (symlink-safe sandbox, command gates)
-                                            └── mcp.rs      (MCP plugins + per-profile mcp_tools filter)
-```
-
-* **Streaming & Retries (`client.rs`):** Talks straight to provider APIs without an external SDK, so local `llama-server` prompt caching and reasoning work natively. Strips prior-turn `reasoning_content` on the wire (keeping intra-turn tool reasoning), retries brief rate limits or server errors up to 2 times (`Retry-After`), or switches to the next model in comma-separated `*_MODEL` lists after `15s` (`↳ <model>` across CLI, RailBot SSE, and ACP), reporting all attempted models on failure. Aborts connect/retry waits within `<30ms` on cancel, sends SSE anti-buffering headers, and strips HTML proxy/502 error pages into concise messages.
-* **Deterministic Compaction (`state.rs`):** Auto-compacts older turns at 75% of `AI_MAX_TOKENS` / `ctx` (on by default; `/com [N|on|off]`), archiving dropped turns verbatim to `.rs/history.md` while keeping the system prefix KV-cached.
-* **Tool Runner (`tools.rs`):** Runs read-only lookups (`read_file`, `list_dir`, `search_code`) in parallel, applies file edits with whitespace and fuzzy matching plus inline diffs, and stops hung shell commands after `30s`. Blocks `.env` access unconditionally and guards `read_file` against binary or oversized (> 2 MB) files.
-* **Input Cleanup (`adapter.rs`):** Strips copied line numbers (`12: `), fixes `/workspace/` paths, and repairs broken JSON tool arguments from small local models.
-* **Sandbox (`security.rs`):** Resolves symlinks to keep file access inside the workspace (plus explicit `extra_roots`), blocks `.env` and sensitive system paths, and prompts before running risky commands (`rm`, `pip`, `sudo`).
-* **Auto-Scaffold (`profile.rs`):** First load of any new model silently creates `projects/<slug>`, a starter `profiles/<slug>.md` (6-tool + `adapters` for local, `core4` + `ctx: 65536` for cloud), and a `rs-context.md` alias without overwriting existing workspaces.
-
----
-
-## <img alt="rs-agent" src="assets/prompt.svg" width="26" height="26" /> Efficiency & Context Scaling
-
-### Tool Schema Footprint
-
-| Operational Tier | Frontmatter Flag | Schema Cost | Intended Workload |
-| :--- | :--- | :---: | :--- |
-| **Pure Chat** (`ai`) | *(none)* | **~180t** | Pure conversation and fast reasoning (0 tools) |
-| **Pure Bash** | `purebash: true` | **~95t** | Single-tool shell dispatch (`run_command`) |
-| **Core 4-Tool** | `core4: true` | **~480t** | 27B+ LLMs & cloud models (`read`, `edit`, `write`, `run_command`) |
-| **Native 6-Tool** | *(default)* | **~680t** | Full local code exploration (`+ list_dir`, `search_code`) |
-| **+ Sub-Agent** | `delegate: true` | **+ ~100t** | Attaches isolated `delegate_task` sub-agent to any tier |
-| **Context Router** | *(shell hook)* | **0t** | Sub-millisecond directory/command routing via `rs-context.md` |
-
-### Context Ceilings (`AI_MAX_TOKENS`)
-
-File reads and shell output scale with `AI_MAX_TOKENS`, spilling overflows to `.rs/scratchpad.log` and auto-compacting older turns to `.rs/history.md` at 75%:
-
-| `AI_MAX_TOKENS` | `read_file` Ceiling | `run_command` Cap | `search_code` Cap |
-| :--- | :---: | :---: | :---: |
-| **`<= 16k`** | 250 lines | 20,000 chars | 30 matches |
-| **`32k`** | 1,000 lines | 45,000 chars | 50 matches |
-| **`64k`** | 2,000 lines | 90,000 chars | 75 matches |
-| **`>= 128k`** | 4,000 lines | 180,000 chars | 100 matches |
-
----
-
-## <img alt="rs-agent" src="assets/prompt.svg" width="26" height="26" /> Workspace Profiles & Skills
-
-Configure tool tiers, reasoning, and MCP servers in `profiles/*.md`:
-
-```yaml
----
-description: "High-Speed Coding & Systems Engineer"
-adapters: true          # Strip line gutters, normalize aliases, heal malformed JSON
-core4: true             # Minimal 4-tool schema (~480t) for 27B+ / cloud (omit for 6-tool)
-ctx: 65536              # Optional session context ceiling override (defaults to AI_MAX_TOKENS)
-reasoning_budget: 500   # Local: 0-10000 tokens (0 = off) | Cloud: low, medium, high, xhigh
-memory: true            # Inject project-isolated rules from .rs/memory.md
-purebash: true          # Single run_command tool (~95t). Omit for Core 4 / Native 6
-delegate: true          # Attach isolated delegate_task sub-agent (+~100t)
-mcp: photocraft         # Attach stdio MCP server(s) (e.g. photocraft, blender, mailcraft)
-mcp_tools: doc_new, doc_save  # Optional allowlist to keep local prefill low
----
-```
-* **Skills (`skills/`):** Modular runtime directives toggled via `/s` or T3 Code's `$` picker (`ponytail.md`, `humanizer.md`, `ub-mode.md`).
-* **Global Rules (`system_instructions.md`):** Universal rules injected across every workspace and profile.
-
----
-
-## <img alt="rs-agent" src="assets/prompt.svg" width="26" height="26" /> Agent Evaluation (`eval-stack`)
-
-9-stage local benchmark via `eva` (`AG-02`–`AG-10`): file CRUD, test verify, multi-file edit, exit discipline, whitespace match, stderr debug, ambiguous anchors, read-only abstention, and regex escaping.
-
-| Rank | Model | Pass Rate | Par Efficiency | Agent Index |
-| :---: | :--- | :---: | :---: | :---: |
-| **1** | **Qwen4-35B-A3B** *(MTP)* | **100.0%** | **163.7%** | **100.0 (A+)** |
-| **2** | **Flint-v1.1-40B-A2.5B** | **100.0%** | **112.8%** | **98.5 (A+)** |
-| **—** | **Inkling-2-Mini** | *queued* | — | — |
-| **—** | **Ling-3.0-tiny** *(SLM)* | *queued* | — | — |
-| **—** | **LFM3-1.7B** *(SLM)* | *queued* | — | — |
-
-<details>
-<summary><b>Archived 5-Stage Baseline (Saturated at 100.0)</b></summary>
-
-| Rank | Model | Par Eff | Agent Index |
-| :---: | :--- | :---: | :---: |
-| **1** | **Inkling-2-Mini** | **185.7%** | **100.0 (A+)** |
-| **2** | **Surogate3.7-35B-A3B** *(MTP)* | **185.7%** | **100.0 (A+)** |
-| **3** | **Flint-40B-A2.5B** | **185.7%** | **100.0 (A+)** |
-| **4** | **Groot-19B-A3B** *(MTP)* | **162.5%** | **100.0 (A+)** |
-| **5** | **Sage-A1.5-35B** | **111.1%** | **100.0 (A+)** |
-| **—** | **Ling-3.0-tiny** *(SLM)* | **162.5%** | **100.0 (A+)** |
-| **—** | **LFM3-1.7B** *(SLM)* | **173.3%** | **100.0 (A+)** |
-
-</details>
-
----
-
-## <img alt="rs-agent" src="assets/prompt.svg" width="26" height="26" /> Developer Tools (`tools/`)
-
-| Binary | Tool | Purpose |
-| :--- | :--- | :--- |
-| <img alt="" src="assets/prompt2.svg" width="14" height="14" /> `ms` | **Model Select** | Interactive TUI for toggling multiple active provider slots independently, `AI_MAX_TOKENS` (`4k`–`1M`), and loop limits |
-| `newp` | **New Project** | Scaffolds workspace, `.rs/config.json`, profile, and `rs-context.md` aliases |
-| `idx` | **Index Map** | Generates token-dense Rust AST codebase maps (`index-map.txt`) |
-| `ta` | **Test Agent** | 10-pass live verification suite checking tools, security boundary, UI, and `--bridge` ACP |
-| `eva` | **Eval Benchmark** | Full-stack `eval-stack` model evaluation runner |
-
----
-
-## <img alt="rs-agent" src="assets/prompt.svg" width="26" height="26" /> Setup & Configuration
+## <img alt="" src="assets/prompt.svg" width="24" height="24" /> Setup & Developer Tools
 
 ### <img alt="" src="assets/prompt2.svg" width="18" height="18" /> Quick Start (Linux x86_64)
 
@@ -254,7 +201,7 @@ source ~/.config/rs-agent/rs-hook.sh
 ```
 
 <details>
-<summary><b>macOS / Build from Source</b></summary>
+<summary><b>Build from Source &amp; Developer Tools (<code>ms</code>, <code>newp</code>, <code>idx</code>, <code>ta</code>, <code>eva</code>)</b></summary>
 
 ```bash
 cd ~/.config/rs-agent
@@ -269,20 +216,25 @@ echo 'source ~/.config/rs-agent/rs-hook.sh' >> ~/.zshrc
 source ~/.config/rs-agent/rs-hook.sh
 ```
 
+| Binary | Tool | Purpose |
+| :--- | :--- | :--- |
+| `ms` | **Model Select** | TUI for provider slots, `AI_MAX_TOKENS` (`4k`–`1M`), and round limits |
+| `newp` | **New Project** | Scaffolds workspace, `.rs/config.json`, profile, and `rs-context.md` aliases |
+| `idx` | **Index Map** | Generates token-dense Rust AST codebase maps (`index-map.txt`) |
+| `ta` | **Test Agent** | 10-pass live suite verifying tools, sandbox, UI, and `--bridge` ACP |
+| `eva` | **Eval Benchmark** | Full-stack `eval-stack` model evaluation runner |
+
 </details>
 
 <details>
 <summary><b>Provider Cascade &amp; Governors (<code>~/.config/rs-agent/.env</code>)</b></summary>
 
-- **Add keys:** Uncomment one or more `*_API_KEY` lines in `~/.config/rs-agent/.env` (use `CUSTOM1`..`CUSTOM9` for extra OpenAI-compatible endpoints).
-- **CLI (`ai`):** Toggle active keys anytime with `ms` or `/ms` (uses the first uncommented key; all commented = local `:8080`).
-- **RailBot UI (`rr` / `rail`):** Keep multiple keys active at once in **Settings → Providers**, and pick which provider each project uses in **Settings → Projects**.
+* **Add keys:** Uncomment `*_API_KEY` lines in `~/.config/rs-agent/.env` (`CUSTOM1`..`CUSTOM9` for extra OpenAI-compatible endpoints).
+* **CLI (`ai`):** Toggle active keys with `ms` or `/ms` (uses first uncommented key; all commented = local `:8080`).
+* **RailBot (`rr` / `rail`):** Keep multiple keys active at once in **Settings → Providers** and assign per-project providers in **Settings → Projects**.
 
 ```env
 # Rs-Agent Providers (.env)
-# Add your API key(s) below and uncomment the *_API_KEY lines you want active.
-# - CLI (ai): toggle keys with `ms` or `/ms` (uses the first active key).
-# - RailBot UI (rr / rail): toggle multiple keys in Settings → Providers, and pick per-project providers in Settings → Projects.
 # Leave all *_API_KEY lines commented with '#' to use local llama-server (:8080).
 
 # ── 1. Google Gemini ──────────────────────────────────────────────────────────
@@ -293,13 +245,12 @@ GEMINI_MODEL="gemini-3.5-flash-lite, gemini-4-hydrogen, gemini-3.8-flash, gemini
 #OPENROUTER_API_KEY="sk-or-v1-your-key-here"
 OPENROUTER_MODEL="nvidia/nemotron-3.5-lightning:free, nvidia/nemotron-3.5-super-vl:free, nvidia/nemotron-3-ultra-550b-a55b:free, baidu/ernie-5.5-flash-preview:free, openrouter/free"
 
-# ── 3. Custom Direct (CUSTOM1..CUSTOM9 — copy block to add more endpoints) ───
+# ── 3. Custom Direct (CUSTOM1..CUSTOM9) ───────────────────────────────────────
 #CUSTOM1_API_KEY="thk_live_your-key-here"
 CUSTOM1_NAME="TokenHarbor"
 CUSTOM1_URL="https://tokenharbor.ai/v1/chat/completions"
 CUSTOM1_MODEL="deepseek-v4.1-flash:free, mimo-v2.6-flash:free"
 
-# AMD Token Lab (Comma fallbacks)
 #CUSTOM2_API_KEY="tl-your-key-here"
 CUSTOM2_NAME="AMD Token Lab"
 CUSTOM2_URL="https://api.tokenlab.amd.com/v1/chat/completions"
@@ -307,9 +258,9 @@ CUSTOM2_MODEL="DeepSeek-V4.1-Flash, DeepSeek-V4-Flash, Qwen3.8-27B, Gemma-4-31B-
 
 # ── 4. MCP & Runtime Governors ────────────────────────────────────────────────
 #FIRECRAWL_API_KEY="fc-your-actual-api-key"
-#RAILBOT_PORT="24243"           # Optional: Override Web/Desktop UI port (default: 24243)
-#LOCAL_PORT="8080"              # Optional: Local llama-server / Ollama / LM Studio port
-#LOCAL_MODEL=""                 # Optional: Explicit local model id when serving >1 model
+#RAILBOT_PORT="24243"
+#LOCAL_PORT="8080"
+#LOCAL_MODEL=""
 AI_MAX_TOKENS="8192"
 AI_MAX_AGENT_ROUNDS="10"
 ```
@@ -321,4 +272,3 @@ AI_MAX_AGENT_ROUNDS="10"
 <div align="center">
   <a href="LICENSE">MIT License</a>
 </div>
-
