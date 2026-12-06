@@ -9,8 +9,8 @@
 </p>
 
 <p>
-  <strong>Sub-millisecond native Rust AI harness and shared core engine behind <a href="https://github.com/j5onrf/railbot">RailBot</a>.</strong><br />
-  Zero-SDK streaming &nbsp;•&nbsp; Parallel 6-tool kernel &nbsp;•&nbsp; 3-stage resilient edits &nbsp;•&nbsp; Symlink-safe sandbox &nbsp;•&nbsp; Native ACP &amp; Web UI
+  <strong>Sub-millisecond native Rust AI harness and shared core behind <a href="https://github.com/j5onrf/railbot">RailBot</a>.</strong><br />
+  Direct streaming &nbsp;•&nbsp; Parallel 6-tool kernel &nbsp;•&nbsp; 3-stage resilient edits &nbsp;•&nbsp; Symlink sandbox &nbsp;•&nbsp; ACP &amp; Web&nbsp;UI
 </p>
 
 <p>
