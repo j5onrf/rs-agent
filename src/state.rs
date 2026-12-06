@@ -177,7 +177,7 @@ pub fn set_auto_compact(enabled: bool) {
 }
 
 pub fn parse_compact_cmd(raw: &str) -> Option<CompactCmd> {
-    let mut parts = raw.trim().split_whitespace();
+    let mut parts = raw.split_whitespace();
     let head = parts.next()?;
     if head != "/com" && head != "/compact" {
         return None;

@@ -394,7 +394,7 @@ fn sanitize_tool_pairing(messages: &mut Vec<Value>) {
             if let Some(arr) = messages[i].get_mut("tool_calls").and_then(|tc| tc.as_array_mut()) {
                 for (k, tc) in arr.iter_mut().enumerate() {
                     let Some(tc_obj) = tc.as_object_mut() else { continue };
-                    if tc_obj.get("type").and_then(|v| v.as_str()).map_or(true, str::is_empty) {
+                    if tc_obj.get("type").and_then(|v| v.as_str()).is_none_or(str::is_empty) {
                         tc_obj.insert("type".to_string(), Value::String("function".to_string()));
                     }
                     let raw_id = tc_obj.get("id").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();

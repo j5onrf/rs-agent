@@ -8,5 +8,6 @@
   "text": "#f0efec",
   "muted": "#b1ada1",
   "accent": "#d97757",
-  "cyan": "#83a598"
+  "cyan": "#83a598",
+  "composer_radius": "26px"
 }

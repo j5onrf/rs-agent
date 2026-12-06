@@ -484,7 +484,7 @@ fn parse_bot_val(raw: &str) -> Option<u16> {
     if hex.is_empty() || hex.len() > 4 {
         return None;
     }
-    u16::from_str_radix(hex, 16).ok().map(|n| (n & 0xffff) | (1 << 4))
+    u16::from_str_radix(hex, 16).ok().map(|n| n | (1 << 4))
 }
 
 #[cfg(test)]
@@ -979,6 +979,9 @@ fn sanitize_project_collabs_with_cfg(
 }
 
 fn find_profile_text_in(profiles_dir: &Path, profile_name: &str) -> Option<String> {
+    if profile_name.starts_with('/') || profile_name.split('/').any(|c| c == "..") {
+        return None;
+    }
     let direct = profiles_dir.join(format!("{profile_name}.md"));
     if direct.is_file() {
         return fs::read_to_string(&direct).ok();
@@ -1511,7 +1514,11 @@ fn atomic_write(path: &Path, content: &str) -> Result<()> {
     }
     let seq = TMP_SEQ.fetch_add(1, Ordering::Relaxed);
     let tmp = path.with_extension(format!("tmp.{}.{seq}", std::process::id()));
-    fs::write(&tmp, content)?;
+    let mut opts = fs::OpenOptions::new();
+    opts.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut opts, 0o600);
+    std::io::Write::write_all(&mut opts.open(&tmp)?, content.as_bytes())?;
     fs::rename(&tmp, path)?;
     Ok(())
 }
@@ -1930,7 +1937,8 @@ async fn run_script_json(script: &Path, args: &[&str]) -> std::result::Result<Va
     cmd.args(args)
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::piped());
+        .stderr(std::process::Stdio::piped())
+        .kill_on_drop(true);
     let out = tokio::time::timeout(std::time::Duration::from_secs(6), cmd.output())
         .await
         .map_err(|_| "Local selector script timed out".to_string())?
@@ -4336,7 +4344,7 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
             "text/plain; charset=utf-8"
         };
         let hdr = format!(
-            "HTTP/1.1 200 OK\r\nContent-Type: {ct}\r\nX-Content-Type-Options: nosniff\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+            "HTTP/1.1 200 OK\r\nContent-Type: {ct}\r\nX-Content-Type-Options: nosniff\r\nContent-Security-Policy: sandbox allow-scripts\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
             bytes.len()
         );
         stream.write_all(hdr.as_bytes()).await?;
@@ -7650,5 +7658,21 @@ mod chat_cfg_tests {
         assert_eq!(fc.profile_name, "chat");
 
         let _ = fs::remove_dir_all(&tmp);
+    }
+}
+
+#[cfg(test)]
+mod atomic_perm_tests {
+    use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn atomic_write_creates_0600() {
+        use std::os::unix::fs::PermissionsExt;
+        let d = std::env::temp_dir().join(format!("rb_aw_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        atomic_write(&d.join("x.json"), "{}").unwrap();
+        assert_eq!(fs::metadata(d.join("x.json")).unwrap().permissions().mode() & 0o777, 0o600);
+        let _ = fs::remove_dir_all(&d);
     }
 }
