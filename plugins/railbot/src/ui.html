@@ -896,12 +896,8 @@
           <span id="mb-cur" style="width:34px;height:34px;border-radius:8px;background:var(--card);border:1px solid var(--border);display:inline-flex;align-items:center;justify-content:center;"></span>
           <div>
             <div style="font-weight:600;font-size:12.5px;" id="mb-proj">—</div>
-            <div class="muted" id="mb-sub">Pick a unique RailBot</div>
+            <div class="muted" id="mb-sub">Pick a RailBot</div>
           </div>
-        </div>
-        <div style="display:flex;gap:6px;">
-          <button class="btn btn-sm" id="btn-bot-reset" style="display:none;">Default</button>
-          <button class="btn btn-sm" id="btn-bot-shuffle">Shuffle</button>
         </div>
       </div>
       <div class="bot-grid" id="mb-grid"></div>
@@ -1009,8 +1005,8 @@ const DEFAULT_APPEARANCE = {
   codeFont: "JetBrains Mono",
   codeSize: 12,
   logoStyle: "d",
-  microBots: "plush",
-  botAnim: "large",
+  microBots: "vector",
+  botAnim: "off",
   showDesc: true,
   showThink: false,
   showAttach: false,
@@ -1116,7 +1112,7 @@ function applyAppearance(next) {
   }
   if (!t) t = BUILTIN_THEMES[0];
   document.body.dataset.botIcon = (cfg.logoStyle || "a") === "a" ? "mono" : "solid";
-  document.body.dataset.botAnim = cfg.showDesc === false ? "off" : (["blink","pulse","large","dash","nod","off"].includes(cfg.botAnim) ? cfg.botAnim : "blink");
+  document.body.dataset.botAnim = cfg.showDesc === false ? "off" : (["blink","pulse","large","dash","nod","off"].includes(cfg.botAnim) ? cfg.botAnim : "off");
   const sig = JSON.stringify([cfg, t]);
   if (sig === lastAppearanceSig) {
     renderBrandLogo(cfg);
@@ -1452,14 +1448,6 @@ function projectBotEntry(name) {
   }
   return defaultBotForProject(name);
 }
-function buildProjectBotMap() {
-  const map = new Map();
-  for (const p of STATE?.projects || []) {
-    const b = projectBotEntry(p.name);
-    if (b) map.set(p.name, b);
-  }
-  return map;
-}
 function botSvgFromEntry(bot, size = 12, fill = "currentColor", defs = "") {
   if (!bot || !bot.shell) return "";
   const id = `rbm-${++maskUid}`;
@@ -1537,9 +1525,6 @@ function getPeerLinkInfo(ap, cols) {
   };
 }
 
-function isCallLinked(ap, cols) {
-  return Boolean(getPeerLinkInfo(ap, cols));
-}
 
 function renderTopbarProfile(ap) {
   if (!ap) return;
@@ -3352,7 +3337,7 @@ function renderModalTab() {
   } else if (ACTIVE_TAB === "profiles") {
     const ap = STATE.active_project;
     const locked = ap.name === "chat";
-    pane.innerHTML = `<div style="font-weight:600">Workspace Profile</div><div class="muted">${locked ? "Chat mode is locked to the <code>chat</code> profile. Switch to an agent project to change profiles." : "Select which profile in <code>profiles/*.md</code> drives the active project."}</div>`;
+    pane.innerHTML = `<div style="font-weight:600">Workspace Profile</div><div class="muted">${locked ? "The base <code>chat</code> workspace is locked to the <code>chat</code> profile." : "Select which profile in <code>profiles/*.md</code> drives the active project."}</div>`;
     if (!locked) {
       const siblings = (STATE.projects || []).filter((p) => p.name !== ap.name && p.name !== "chat");
       const rawRescue = STATE.ui_prefs?.project_rescue?.[ap.name] || "";
@@ -3728,7 +3713,7 @@ function renderModalTab() {
 
     const animRow = document.createElement("div");
     animRow.className = "setting-row";
-    const curAnim = ["blink","pulse","large","dash","nod","off"].includes(ap.botAnim) ? ap.botAnim : "large";
+    const curAnim = ["blink","pulse","large","dash","nod","off"].includes(ap.botAnim) ? ap.botAnim : "off";
     const isCompact = ap.showDesc === false;
     const animOpts = [["blink","Blink"],["pulse","Pulse"],["large","Scan"],["dash","Dash"],["nod","Nod"],["off","Off"]];
     animRow.innerHTML = `<div><strong>Hover Animation</strong><div class="muted">${isCompact ? "Off in Compact mode (requires Detailed sidebar)" : "Eye blink, wake pulse, scan tilt, micro-dash, nod, or off"}</div></div>
@@ -4313,22 +4298,16 @@ function renderBotPicker() {
   const bots = packBots();
   const iconsOn = showBotIcons();
   const cur = projectBotEntry(ap.name);
-  const def = defaultBotForProject(ap.name);
   const isMono = (getAppearance().logoStyle || "a") === "a";
   const fill = isMono ? "currentColor" : "var(--accent)";
   $("mb-proj").textContent = projDisplay(ap.name);
-  $("mb-sub").textContent = bots.length ? (iconsOn ? "Pick a unique RailBot" : "Icons hidden (text-only)") : "No bot pack installed (text-only)";
+  $("mb-sub").textContent = bots.length ? (iconsOn ? "Pick a RailBot" : "Icons hidden (text-only)") : "No bot pack installed (text-only)";
   $("mb-cur").innerHTML = cur && iconsOn
     ? botSvgFromEntry(cur, 22, fill)
     : `<span class="muted" style="font-size:11px;font-weight:600;">${esc(projDisplay(ap.name).slice(0, 2).toUpperCase())}</span>`;
 
-  const rb = $("btn-bot-reset");
-  $("btn-bot-shuffle").style.display = "none";
   const grid = $("mb-grid");
   grid.style.display = bots.length && iconsOn ? "grid" : "none";
-  rb.style.display = iconsOn && cur && def && cur.id !== def.id ? "inline-flex" : "none";
-  rb.disabled = false;
-  rb.title = "Restore default RailBot";
 
   grid.innerHTML = "";
   if (bots.length && iconsOn) {
@@ -4341,8 +4320,7 @@ function renderBotPicker() {
       b.title = bot.name || bot.id;
       b.onclick = async () => {
         const nextBots = { ...(STATE.ui_prefs?.project_bots || {}) };
-        if (def && bot.id === def.id) delete nextBots[ap.name];
-        else nextBots[ap.name] = `p:${bot.id}`;
+        nextBots[ap.name] = `p:${bot.id}`;
         const res = await api("/api/settings/ui", { project_bots: nextBots });
         STATE.ui_prefs.project_bots = res.project_bots || nextBots;
         renderAll();
@@ -4414,16 +4392,6 @@ function openBotPicker() {
   $("modal-bot").classList.add("open");
 }
 $("btn-close-bot").onclick = () => $("modal-bot").classList.remove("open");
-$("btn-bot-reset").onclick = async () => {
-  const ap = STATE?.active_project;
-  if (!ap) return;
-  const nextBots = { ...(STATE.ui_prefs?.project_bots || {}) };
-  delete nextBots[ap.name];
-  const res = await api("/api/settings/ui", { project_bots: nextBots });
-  STATE.ui_prefs.project_bots = res.project_bots || nextBots;
-  renderAll();
-  renderBotPicker();
-};
 $("btn-pack-install").onclick = async () => {
   const url = ($("mb-pack-url").value || "").trim();
   const err = $("mb-pack-err");
@@ -4868,8 +4836,7 @@ function renderCallModal() {
     return items.length ? `<span class="call-sub">${items.map((t) => `<span>${esc(t)}</span>`).join("")}</span>` : "";
   };
   const callerProv = STATE?.projects?.find((p) => p.name === ap.name)?.peer_provider || "";
-  const callerHasMb = isCallLinked(ap, Array.isArray(ap.collaborators) ? ap.collaborators : []);
-  $("call-caller").innerHTML = `${botSvg(ap.name, 18)}<span class="call-meta"><span class="call-name">${esc(projDisplay(ap.name))}</span>${subRow(callerHasMb ? "rb" : "", callerProv)}</span>`;
+  $("call-caller").innerHTML = `${botSvg(ap.name, 18)}<span class="call-meta"><span class="call-name">${esc(projDisplay(ap.name))}</span>${subRow(callerProv)}</span>`;
   const tgtSub = (p) => subRow(
     p.name === "chat" ? "no tools" : "",
     (ap.collaborators || []).includes(p.name) ? "linked" : "",

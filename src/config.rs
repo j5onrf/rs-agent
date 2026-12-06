@@ -86,7 +86,9 @@ impl WorkspaceConfig {
         fs::create_dir_all(&dir)?;
         let content = serde_json::to_string_pretty(self)?;
         let final_path = dir.join("config.json");
-        let tmp_path = dir.join(format!("config.json.tmp.{}", std::process::id()));
+        static TMP_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let seq = TMP_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let tmp_path = dir.join(format!("config.json.tmp.{}.{}", std::process::id(), seq));
         fs::write(&tmp_path, content)?;
         fs::rename(&tmp_path, &final_path)?;
         Ok(())

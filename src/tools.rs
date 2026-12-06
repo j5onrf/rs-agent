@@ -73,8 +73,8 @@ pub fn is_env_tool_blocked(fn_name: &str, args: &Value, boundary: &SecurityBound
         if is_env_path(&resolved) || resolved.components().any(|c| c.as_os_str() == ".env") {
             return true;
         }
-        if let (Ok(ce), Ok(cr)) = (env_file.canonicalize(), resolved.canonicalize()) {
-            if ce == cr {
+        if let Ok(cr) = resolved.canonicalize() {
+            if is_env_path(&cr) || env_file.canonicalize().is_ok_and(|ce| ce == cr) {
                 return true;
             }
         }
@@ -327,11 +327,7 @@ pub fn read_task_spec(target_dir: &Path) -> Option<String> {
 
 pub fn is_task_complete(text: &str) -> bool {
     let lower = text.to_lowercase();
-    lower.contains("✓ task complete")
-        || lower.contains("task complete")
-        || lower.contains("task completed")
-        || lower.contains("goal complete")
-        || lower.contains("goal completed")
+    lower.contains("task complete") || lower.contains("goal complete")
 }
 
 /// Computes Levenshtein distance similarity ratio (0.0 to 1.0) in O(m) space
@@ -472,9 +468,13 @@ pub fn resilient_replace(original: &str, old_str: &str, new_str: &str) -> Result
     let old_char_len = old_block_str.chars().count();
     let mut best_ratio = 0.0;
     let mut best_window = None;
+    let deadline = std::time::Instant::now() + Duration::from_secs(5);
 
     if non_blank_orig.len() >= old_len {
         for i in 0..=(non_blank_orig.len() - old_len) {
+            if std::time::Instant::now() >= deadline {
+                return Err("Fuzzy match timed out; use read_file and retry with exact lines.".into());
+            }
             let cand_block_str = non_blank_orig[i..i + old_len].join("\n");
             let cand_char_len = cand_block_str.chars().count();
             let max_c = old_char_len.max(cand_char_len);
@@ -867,10 +867,8 @@ pub async fn execute_tool_with_auth(
             let search_cap = ceilings.search_cap;
 
             run_bounded_read(20, "search_code", move || {
-                let re = regex::RegexBuilder::new(&pattern)
-                    .case_insensitive(true)
-                    .build()
-                    .unwrap_or_else(|_| regex::Regex::new(&regex::escape(&pattern)).unwrap());
+                let build = |p: &str| regex::RegexBuilder::new(p).case_insensitive(true).build();
+                let re = build(&pattern).or_else(|_| build(&regex::escape(&pattern))).map_err(|e| e.to_string())?;
 
                 let mut matches = Vec::new();
                 let mut truncated = false;
@@ -1237,5 +1235,32 @@ mod tests {
         assert!(s_out.contains("a.txt:1:") && s_out.contains('…') && !s_out.contains("b.bin"));
 
         let _ = fs::remove_dir_all(&tmp);
+    }
+}
+
+#[cfg(test)]
+mod hardening_tests {
+    use super::*;
+
+    #[test]
+    fn task_complete_phrases_unchanged() {
+        for s in ["✓ Task complete", "task completed", "Goal complete", "GOAL COMPLETED"] {
+            assert!(is_task_complete(s));
+        }
+        assert!(!is_task_complete("still working"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn env_symlink_under_another_name_is_blocked() {
+        let d = std::env::temp_dir().join(format!("rb_env_link_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        fs::create_dir_all(&d).unwrap();
+        fs::write(d.join(".env"), "K=v").unwrap();
+        std::os::unix::fs::symlink(d.join(".env"), d.join("notes.txt")).unwrap();
+        let b = SecurityBoundary::new(&d);
+        assert!(is_env_tool_blocked("read_file", &json!({"path": "notes.txt"}), &b));
+        assert!(!is_env_tool_blocked("read_file", &json!({"path": "README.md"}), &b));
+        let _ = fs::remove_dir_all(&d);
     }
 }

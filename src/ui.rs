@@ -804,7 +804,7 @@ fn render_frame_inner(model: &str, profile: &str, meta: Option<&str>, git_info: 
         }
 
         7 => render_agent_box(model, profile, meta, git_info, progress),
-                _ => render_frame_inner(model, profile, meta, git_info, 1, progress),
+        _ => render_frame_inner(model, profile, meta, git_info, 1, progress),
     }
 }
 

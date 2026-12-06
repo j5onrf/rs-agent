@@ -535,12 +535,14 @@ fn sanitize_project_bots_with_ext(
     }
     let mut out = HashMap::new();
     for (proj, key, is_hex) in parsed {
-        if let Some(prev) = owners.get(&key) {
-            if prev != &proj {
-                return Err(format!("RailBot already used by '{prev}'"));
+        if is_hex {
+            if let Some(prev) = owners.get(&key) {
+                if prev != &proj {
+                    return Err(format!("RailBot already used by '{prev}'"));
+                }
             }
+            owners.insert(key.clone(), proj.clone());
         }
-        owners.insert(key.clone(), proj.clone());
         if !is_hex || key != format!("b:{:04x}", default_bot_mask(&proj)) {
             out.insert(proj, key);
         }
@@ -1351,12 +1353,6 @@ impl AppRuntime {
             .filter(|sk| Skill::load(sk).is_some())
             .take(3)
             .collect();
-        let reasoning = match saved.reasoning {
-            Some(ref r) if r.is_empty() => None,
-            Some(ref r) => ReasoningSetting::parse(r),
-            None => None,
-        };
-
         let loaded_prof = Profile::load(&cfg.profile_name);
         let profile_missing = loaded_prof.is_none();
         let prof = loaded_prof.unwrap_or_else(|| Profile::parse("ROLE: Assistant."));
@@ -1373,7 +1369,7 @@ impl AppRuntime {
         let hud_summary = rail_hud_summary(&prof, cfg.is_agent);
         set_profile_max_tokens(prof.ctx);
         let sys = build_system_prompt(&prof, &proj_dir, cfg.is_agent, &active_skills);
-        let final_reasoning = if reasoning.is_some() { reasoning } else if saved.reasoning.is_some() { None } else { prof.reasoning_budget.clone() };
+        let final_reasoning = resolve_reasoning(saved.reasoning.as_deref(), &prof.reasoning_budget);
 
         let mut llm_history = vec![ChatMessage::system(sys)];
         llm_history.extend(saved.messages.clone());
@@ -1472,22 +1468,21 @@ fn is_valid_slug(name: &str) -> bool {
         && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
 }
 
+fn is_chat_profile(name: &str) -> bool {
+    name.trim_end_matches(".md") == "chat"
+}
+
 fn resolve_project_cfg(profiles_dir: &Path, proj_dir: &Path, project: &str) -> WorkspaceConfig {
+    let has_cfg_file = proj_dir.join(".rs/config.json").is_file();
     let mut cfg = WorkspaceConfig::load_or_default(proj_dir);
-    let cfg_path = proj_dir.join(".rs/config.json");
-    let has_cfg_file = cfg_path.is_file();
 
     let is_chat_slug = project == "chat"
         || project.starts_with("chat-")
         || project.starts_with("chat_")
         || project.starts_with("chatbot")
-        || (project.starts_with("chat") && project.chars().nth(4).map(|c| c.is_ascii_digit()).unwrap_or(false));
+        || (project.starts_with("chat") && project.as_bytes().get(4).is_some_and(u8::is_ascii_digit));
 
-    // Chat mode: either saved profile is chat.md, or a chat-slugged workspace without config
-    if (has_cfg_file && (cfg.profile_name == "chat" || cfg.profile_name.trim_end_matches(".md") == "chat"))
-        || (!has_cfg_file && is_chat_slug)
-        || (is_chat_slug && cfg.profile_name == "chat")
-    {
+    if project == "chat" || (has_cfg_file && is_chat_profile(&cfg.profile_name)) || (!has_cfg_file && is_chat_slug) {
         cfg.is_agent = false;
         cfg.profile_name = "chat".into();
         return cfg;
@@ -1495,7 +1490,7 @@ fn resolve_project_cfg(profiles_dir: &Path, proj_dir: &Path, project: &str) -> W
 
     cfg.is_agent = true;
     let prof_exists = |name: &str| find_profile_text_in(profiles_dir, name).is_some() || Profile::load(name).is_some();
-    if cfg.profile_name == "chat" || !prof_exists(&cfg.profile_name) {
+    if is_chat_profile(&cfg.profile_name) || !prof_exists(&cfg.profile_name) {
         if prof_exists(project) {
             cfg.profile_name = project.into();
         } else {
@@ -3425,6 +3420,15 @@ struct PeerCallOutput {
     model_info: String,
 }
 
+/// Saved session value wins ("" = model default); no saved value falls back to the profile.
+fn resolve_reasoning(saved: Option<&str>, profile: &Option<ReasoningSetting>) -> Option<ReasoningSetting> {
+    match saved {
+        None => profile.clone(),
+        Some(r) if r.is_empty() => None,
+        Some(r) => ReasoningSetting::parse(r),
+    }
+}
+
 async fn run_peer_call(
     root: &Path,
     caller_project: &str,
@@ -3449,11 +3453,7 @@ async fn run_peer_call(
         .or_else(|| Profile::load(&target_cfg.profile_name))
         .unwrap_or_else(|| Profile::parse("ROLE: Assistant."));
     let target_saved = state::load_workspace_session(&target_dir);
-    let target_reasoning = match target_saved.reasoning {
-        Some(ref r) if r.is_empty() => None,
-        Some(ref r) => ReasoningSetting::parse(r),
-        None => target_prof.reasoning_budget.clone(),
-    };
+    let target_reasoning = resolve_reasoning(target_saved.reasoning.as_deref(), &target_prof.reasoning_budget);
 
     let mut ws_files = Vec::new();
     list_workspace_files(caller_workspace, caller_workspace, false, &mut ws_files);
@@ -4842,9 +4842,10 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
             Err((status, msg)) => return write_http_err(&mut stream, status, &msg).await,
         };
         let prof = Profile::load(prof_name).unwrap_or_else(|| Profile::parse("ROLE: Assistant."));
+        let is_agent = !is_chat_profile(prof_name);
         let cfg = WorkspaceConfig {
-            profile_name: prof_name.to_string(),
-            is_agent: true,
+            profile_name: if is_agent { prof_name.to_string() } else { "chat".into() },
+            is_agent,
             tier: prof.tier,
             adapters: prof.adapters,
             delegate: prof.delegate,
@@ -5095,7 +5096,7 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
 
         if let Some(new_prof) = payload.get("profile_name").and_then(|v| v.as_str()) {
             if let Some(loaded) = Profile::load(new_prof) {
-                let is_agent_now = new_prof != "chat" && new_prof.trim_end_matches(".md") != "chat";
+                let is_agent_now = !is_chat_profile(new_prof);
                 sess.is_agent = is_agent_now;
                 sess.profile_name = new_prof.to_string();
                 sess.tier = loaded.tier.clone();
@@ -6689,8 +6690,10 @@ mod tests {
         let tmp = std::env::temp_dir().join(format!("rs_rail_bp_{}", std::process::id()));
         let _ = fs::remove_dir_all(&tmp);
         fs::create_dir_all(&tmp).unwrap();
-        let dup = serde_json::json!({"a":"p:grok","b":"p:grok"}).as_object().unwrap().clone();
-        assert!(sanitize_project_bots(&dup, &tmp).is_err());
+        let shared = serde_json::json!({"a":"p:grok","b":"p:grok"}).as_object().unwrap().clone();
+        let clean = sanitize_project_bots(&shared, &tmp).unwrap();
+        assert_eq!(clean.get("a").map(String::as_str), Some("p:grok"));
+        assert_eq!(clean.get("b").map(String::as_str), Some("p:grok"));
         let _ = fs::remove_dir_all(&tmp);
     }
 
@@ -6711,6 +6714,13 @@ mod tests {
         ok_map.insert("nemo".into(), json!(format!("b:{unique_mask:04x}")));
         let clean = sanitize_project_bots(&ok_map, &tmp).unwrap();
         assert_eq!(clean.get("nemo").map(String::as_str), Some(format!("b:{unique_mask:04x}").as_str()));
+
+        let mut shared_pack = serde_json::Map::new();
+        shared_pack.insert("flint".into(), json!("p:chat-bubble"));
+        shared_pack.insert("nemo".into(), json!("p:chat-bubble"));
+        let pack_clean = sanitize_project_bots(&shared_pack, &tmp).unwrap();
+        assert_eq!(pack_clean.get("flint").map(String::as_str), Some("p:chat-bubble"));
+        assert_eq!(pack_clean.get("nemo").map(String::as_str), Some("p:chat-bubble"));
         let _ = fs::remove_dir_all(&tmp);
     }
     #[test]
@@ -7537,6 +7547,62 @@ mod voice_tests {
         assert!(send_req(format!("GET /voice?token={tok} HTTP/1.1\r\nHost: omarchy.ts.net\r\n\r\n")).await.starts_with("HTTP/1.1 200"));
         let big = format!("POST /api/voice/upload?token={tok} HTTP/1.1\r\nHost: omarchy.ts.net\r\nContent-Length: {}\r\n\r\n", MAX_VOICE_AUDIO_BYTES + 1);
         assert!(send_req(big).await.starts_with("HTTP/1.1 413"));
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+}
+
+#[cfg(test)]
+mod reasoning_resolve_tests {
+    use super::*;
+
+    #[test]
+    fn saved_wins_empty_is_default_none_uses_profile() {
+        let p = Some(ReasoningSetting::Tokens(350));
+        assert_eq!(resolve_reasoning(None, &p), p);
+        assert_eq!(resolve_reasoning(Some(""), &p), None);
+        assert_eq!(resolve_reasoning(Some("250"), &p), Some(ReasoningSetting::Tokens(250)));
+        assert_eq!(resolve_reasoning(Some("bogus"), &p), None);
+    }
+}
+#[cfg(test)]
+mod chat_cfg_tests {
+    use super::*;
+
+    #[test]
+    fn resolves_chat_slugs_saved_chat_profile_and_newchat() {
+        let tmp = std::env::temp_dir().join(format!("rb_chat_cfg_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        let profiles = tmp.join("profiles");
+        fs::create_dir_all(&profiles).unwrap();
+        fs::write(profiles.join("chat.md"), "---\ndescription: Chat\n---\nhi").unwrap();
+        fs::write(profiles.join("flint.md"), "---\ndescription: Flint\n---\nhi").unwrap();
+
+        let chat2 = tmp.join("projects/chat2");
+        fs::create_dir_all(&chat2).unwrap();
+        let c2 = resolve_project_cfg(&profiles, &chat2, "chat2");
+        assert!(!c2.is_agent);
+        assert_eq!(c2.profile_name, "chat");
+
+        let newchat = tmp.join("projects/newchat");
+        fs::create_dir_all(&newchat).unwrap();
+        let nc = resolve_project_cfg(&profiles, &newchat, "newchat");
+        assert!(nc.is_agent);
+
+        let flint = tmp.join("projects/flint");
+        fs::create_dir_all(&flint).unwrap();
+        WorkspaceConfig {
+            profile_name: "chat".into(),
+            is_agent: false,
+            tier: ToolTier::Smol,
+            adapters: false,
+            delegate: false,
+        }
+        .save(&flint)
+        .unwrap();
+        let fc = resolve_project_cfg(&profiles, &flint, "flint");
+        assert!(!fc.is_agent);
+        assert_eq!(fc.profile_name, "chat");
 
         let _ = fs::remove_dir_all(&tmp);
     }

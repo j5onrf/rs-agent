@@ -248,7 +248,14 @@ fn append_turns_history_md(workspace: &Path, turns: &[Vec<ChatMessage>]) {
     if fs::create_dir_all(&dir).is_err() {
         return;
     }
-    let Ok(mut f) = OpenOptions::new().create(true).append(true).open(dir.join("history.md")) else {
+    let mut opts = OpenOptions::new();
+    opts.create(true).append(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        opts.mode(0o600);
+    }
+    let Ok(mut f) = opts.open(dir.join("history.md")) else {
         return;
     };
     for turn in turns {
@@ -817,5 +824,22 @@ mod tests {
         let hist = vec![ChatMessage::system("sys"), ChatMessage::user("write big file"), msg];
         assert!(should_auto_compact(&hist, 0, 2000));
         assert!(!should_auto_compact(&hist, 0, 10_000));
+    }
+}
+
+#[cfg(test)]
+mod history_perm_tests {
+    use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn history_md_is_created_0600() {
+        use std::os::unix::fs::PermissionsExt;
+        let d = std::env::temp_dir().join(format!("rb_hist_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        append_turns_history_md(&d, &[vec![ChatMessage::user("hi")]]);
+        let mode = fs::metadata(d.join(".rs/history.md")).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o600);
+        let _ = fs::remove_dir_all(&d);
     }
 }

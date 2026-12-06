@@ -108,7 +108,11 @@ fn contains_outside_path(boundary: &SecurityBoundary, cmd: &str) -> bool {
             } else {
                 tok
             };
-            if candidate == "~" || (is_outside_path_token(candidate) && boundary.is_outside(&boundary.resolve_path(candidate))) {
+            if (candidate.starts_with('~') && !candidate.starts_with("~/"))
+                || candidate.starts_with("$HOME")
+                || candidate.starts_with("${HOME")
+                || (is_outside_path_token(candidate) && boundary.is_outside(&boundary.resolve_path(candidate)))
+            {
                 return true;
             }
         }
@@ -485,5 +489,22 @@ mod tests {
         assert_eq!(b.child(&ws).extra_roots.len(), 1);
 
         let _ = fs::remove_dir_all(&tmp);
+    }
+}
+
+#[cfg(test)]
+mod hardening_tests {
+    use super::*;
+
+    #[test]
+    fn home_and_tilde_user_tokens_are_outside() {
+        let d = std::env::temp_dir().join(format!("rb_sec_home_{}", std::process::id()));
+        fs::create_dir_all(&d).unwrap();
+        let b = SecurityBoundary::new(&d);
+        assert!(b.check_command("cat $HOME/.ssh/id_rsa").is_some());
+        assert!(b.check_command("cat ${HOME}/.bashrc").is_some());
+        assert!(b.check_command("cat ~root/.bashrc").is_some());
+        assert!(b.check_command("ls src").is_none());
+        let _ = fs::remove_dir_all(&d);
     }
 }
