@@ -1,5 +1,5 @@
 {
-  "name": "Hydro",
+  "name": "AIstudio",
   "mode": "dark",
   "bg": "#191919",
   "panel": "#191919",
@@ -13,6 +13,8 @@
   "user_border": "rgba(255, 255, 255, 0.06)",
   "user_radius": "18px",
   "user_pad": "8px 16px",
-  "composer_radius": "20px",
-  "code_bg": "#161719"
+  "composer_radius": "26px",
+  "code_bg": "#161719",
+  "icon_color": "#d4d4d4",
+  "chat_bubble": false
 }
