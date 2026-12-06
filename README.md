@@ -83,7 +83,7 @@ Use `/call` (or hover a project) to consult any peer bot read-only. Install Bot 
 ## <img alt="rs-agent" src="assets/prompt.svg" width="26" height="26" /> CLI Box Styles (`/box [1-8]`)
 
 * **`/box 1–6`:** Compact header, single-line `❯ ` prompt, `│ ` thinking gutter, inline stats, dense layout (`pad: false`).
-* **`/box 7–8` *(Box 7 default)*:** 2-column profile HUD (4-row standard or 3-row compact), ruled `────` input bar, `/` command menu, `∴` expanded thinking, spaced layout (`pad: true`).
+* **`/box 7` *(Box 7 default)*:** 2-column profile HUD (4-row standard or 3-row compact), ruled `────` input bar, `/` command menu, `∴` expanded thinking, spaced layout (`pad: true`).
 * **`/think`:** Cycle reasoning display between expanded `∴` italic (Box 7/8 default), `│ ` gutter (Boxes 1–6 default), or collapsed `∴ Thought for Xs` (persisted via `"showThinkingSummaries"` in `state.json`).
 
 <details>
@@ -124,12 +124,6 @@ Use `/call` (or hover a project) to consult any peer bot read-only. Install Bot 
 │   │ Li │  artcraft/photocraft-l            │ Type / for commands · Tab completes         │
 │   ╰────╯  git: main · clean                │ ─────────────────────────────────────────── │
 │   ~/.config/rs-agent/projects/ling-tiny    │ ctx 8.2k · 15 steps · local                 │
-╰──────────────────────────────────────────────────────────────────────────────────────────╯
-
-╭─── rs-agent v0.9.5 ──────────────────────────────────────────────────────────────────────╮
-│   ╭────╮  nvidia/nemotron-3.5-lightning:fr…│ core4 · medium                              │
-│   │ nv │  nemo                             │ ─────────────────────────────────────────── │
-│   ╰────╯  git: main · 9 modified           │ ctx 65.5k · 10 steps · openrouter           │
 ╰──────────────────────────────────────────────────────────────────────────────────────────╯
 ```
 

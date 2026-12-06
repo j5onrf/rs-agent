@@ -96,7 +96,7 @@ fn save_state(state: &AppState) {
 
 pub fn get_box_style() -> usize {
     let style = load_state().box_style;
-    if (1..=8).contains(&style) {
+    if (1..=7).contains(&style) {
         style
     } else {
         AppState::default().box_style
