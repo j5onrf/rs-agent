@@ -1627,9 +1627,7 @@ function renderAll() {
   if (!STATE) return;
   const ap = STATE.active_project;
   const dispName = projDisplay(ap.name);
-  $("msg-input").placeholder = ap.is_agent
-    ? `Ask ${dispName}. / commands, Ctrl+Enter to send`
-    : `Message ${dispName}. / commands, Enter to send`;
+  $("msg-input").placeholder = `${ap.is_agent ? "Ask" : "Message"} ${dispName}. / commands, Enter to send`;
   renderTopbarProfile(ap);
   const gitLabel = (ap.git || "").replace(/^git:\s*/i, "").trim();
   const showGit = !!gitLabel && gitLabel !== "[none]";
@@ -4654,9 +4652,7 @@ $("msg-input").addEventListener("keydown", (e) => {
     inp.setSelectionRange(inp.value.length, inp.value.length);
     return;
   }
-  const sendShortcut = (e.ctrlKey || e.metaKey) && e.key === "Enter";
-  const chatEnter = !STATE?.active_project?.is_agent && e.key === "Enter" && noMod;
-  if (sendShortcut || chatEnter) { e.preventDefault(); sendMessage(); }
+  if (e.key === "Enter" && !e.shiftKey && !e.altKey) { e.preventDefault(); sendMessage(); }
 });
 
 let npDirCur = "", npDirParent = null, npNameDirty = false;
