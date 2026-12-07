@@ -34,6 +34,11 @@
     --add-text: #86efac;
     --mono: "JetBrainsMono Nerd Font", "JetBrainsMono NF", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     --sans: "Geist", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --letter-spacing: normal;
+    --font-features: normal;
+    --heading-tracking: -0.015em;
+    --prose-lh: 1.55;
+    --user-lh: 1.5;
     --warn-bg: rgba(245, 158, 11, 0.08);
     --warn-border: rgba(245, 158, 11, 0.45);
     --warn-text: #fcd34d;
@@ -45,11 +50,9 @@
     --ui-size: 14px;
   }
   * { box-sizing: border-box; }
-  html, body { height: 100%; margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans); font-size: var(--ui-size); overflow: hidden; font-synthesis: style; }
-  body.theme-dark { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
-  body.font-inter { font-optical-sizing: auto; font-feature-settings: "cv02", "cv03", "cv04", "cv05", "cv11"; letter-spacing: -0.008em; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
-  body.font-inter .ans-row, body.font-inter .msg-user { line-height: 1.6; }
-  body.font-inter .ans-body h2, body.font-inter .ans-body h3, body.font-inter .ans-body h4 { letter-spacing: -0.02em; }
+  html, body { height: 100%; margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans); font-size: var(--ui-size); overflow: hidden; font-synthesis: style; font-optical-sizing: auto; font-feature-settings: var(--font-features, normal); letter-spacing: var(--letter-spacing, normal); }
+  body.theme-dark, body.font-inter { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+  code, pre, .tele, .think-body, .file-edit-ta { letter-spacing: normal; font-feature-settings: normal; }
   button, input, select, textarea, [tabindex] { font: inherit; color: inherit; outline: none; }
   input::placeholder, textarea::placeholder { color: var(--muted); opacity: 0.82; }
   #msg-input:placeholder-shown { overflow: hidden; }
@@ -290,7 +293,7 @@
   body.sb-auto .stream:not(:hover)::-webkit-scrollbar-thumb, body.sb-auto .proj-list:not(:hover)::-webkit-scrollbar-thumb, body.sb-auto .file-list:not(:hover)::-webkit-scrollbar-thumb, body.sb-auto .modal-pane:not(:hover)::-webkit-scrollbar-thumb, body.sb-auto .dir-list:not(:hover)::-webkit-scrollbar-thumb { background: transparent; }
   body.sb-auto .stream { scrollbar-gutter: stable both-edges; padding-inline: 12px; }
   .turn-wrap { max-width: 820px; width: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
-  .msg-user { position: relative; align-self: flex-end; background: var(--user-bg); border: 1px solid var(--user-border); color: var(--user-text); padding: var(--user-pad, 8px 12px); border-radius: var(--user-radius, 8px); max-width: 85%; width: fit-content; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
+  .msg-user { position: relative; align-self: flex-end; background: var(--user-bg); border: 1px solid var(--user-border); color: var(--user-text); padding: var(--user-pad, 8px 12px); border-radius: var(--user-radius, 8px); max-width: 85%; width: fit-content; white-space: pre-wrap; overflow-wrap: anywhere; line-height: var(--user-lh, 1.5); }
   .msg-rewind { position: absolute; top: 4px; left: -26px; width: 24px; height: 22px; background: transparent; border: none; color: var(--dim); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; opacity: 0; transition: opacity .12s, color .12s; padding: 0; }
   .msg-user:hover .msg-rewind, .msg-rewind:focus-visible { opacity: 0.85; }
   .msg-rewind:hover { color: var(--text); opacity: 1; }
@@ -323,12 +326,12 @@
   .think-box summary:hover .think-step, .think-box summary:hover .think-meta, .think-box summary:hover .think-chev { color: var(--text); opacity: 1; }
   .think-box[open] .think-chev { transform: rotate(90deg); }
   .think-body { white-space: pre-wrap; margin: 12px 0; padding-left: 12px; border-left: 2px solid color-mix(in srgb, var(--text) 18%, transparent); color: var(--muted); font-family: var(--mono); font-size: var(--code-size); line-height: 1.48; }
-  .ans-row { display: flex; align-items: flex-start; gap: 9px; line-height: 1.55; }
+  .ans-row { display: flex; align-items: flex-start; gap: 9px; line-height: var(--prose-lh, 1.55); }
   .bullet { width: 7px; height: 7px; border-radius: 50%; background: var(--cyan); font-size: 0; user-select: none; margin-top: 6px; flex-shrink: 0; }
   .bullet { display: none; }
   .tool-title .bullet { margin-top: 0; }
   .ans-body { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-  .ans-body h2, .ans-body h3, .ans-body h4 { margin: 14px 0 6px; font-weight: 600; line-height: 1.3; letter-spacing: -0.015em; color: var(--text); text-wrap: balance; }
+  .ans-body h2, .ans-body h3, .ans-body h4 { margin: 14px 0 6px; font-weight: 600; line-height: 1.3; letter-spacing: var(--heading-tracking, -0.015em); color: var(--text); text-wrap: balance; }
   .ans-body > :first-child { margin-top: 0; }
   .ans-body h2 { font-size: 15px; } .ans-body h3 { font-size: 14px; } .ans-body h4 { font-size: 13px; }
   .ans-body p { margin: 0 0 10px; }
@@ -1023,7 +1026,7 @@ const BUILTIN_THEMES = [
 
 const DEFAULT_APPEARANCE = {
   theme: "eldritch",
-  uiFont: "Inter",
+  uiFont: "Theme",
   uiSize: 14,
   codeFont: "JetBrains Mono",
   codeSize: 12,
@@ -1205,12 +1208,22 @@ function applyAppearance(next) {
     "Fira Code": '"Fira Code", "JetBrains Mono", ui-monospace, monospace',
     "System": 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace'
   };
-  root.setProperty("--sans", uiMap[cfg.uiFont] || uiMap["JetBrains Mono"]);
+  const isThemeFont = !cfg.uiFont || cfg.uiFont === "Theme";
+  const userFallback = isThemeFont ? uiMap["Inter"] : (uiMap[cfg.uiFont] || uiMap["Inter"]);
+  const useThemeFont = isThemeFont && Boolean(t.font_family);
+  const themeFont = useThemeFont ? `${t.font_family}, ` : "";
+  const usesInter = useThemeFont ? /\bInter\b/i.test(t.font_family) : (isThemeFont || cfg.uiFont === "Inter");
+  root.setProperty("--sans", `${themeFont}${userFallback}`);
   root.setProperty("--mono", codeMap[cfg.codeFont] || codeMap["JetBrains Mono"]);
-  root.setProperty("--ui-size", `${cfg.uiSize || 13}px`);
+  root.setProperty("--ui-size", `${cfg.uiSize || 14}px`);
   root.setProperty("--code-size", `${cfg.codeSize}px`);
+  root.setProperty("--letter-spacing", (useThemeFont && t.letter_spacing) ? t.letter_spacing : (usesInter ? "-0.008em" : "normal"));
+  root.setProperty("--font-features", (useThemeFont && t.font_features) ? t.font_features : (usesInter ? '"cv02", "cv03", "cv04", "cv05", "cv11"' : "normal"));
+  root.setProperty("--prose-lh", (useThemeFont && t.line_height) ? t.line_height : (usesInter ? "1.6" : "1.55"));
+  root.setProperty("--user-lh", (useThemeFont && t.line_height) ? t.line_height : (usesInter ? "1.6" : "1.5"));
+  root.setProperty("--heading-tracking", (useThemeFont && t.heading_tracking) ? t.heading_tracking : (usesInter ? "-0.02em" : "-0.015em"));
   document.body.classList.toggle("theme-dark", !isLight);
-  document.body.classList.toggle("font-inter", cfg.uiFont === "Inter");
+  document.body.classList.toggle("font-inter", usesInter);
   document.body.classList.toggle("sb-auto", cfg.autoHideScroll === true);
   document.body.classList.toggle("stream-fade", cfg.streamFade !== false);
   document.body.classList.toggle("comp-compact", cfg.compactComposer === true);
@@ -2428,7 +2441,10 @@ async function openDiffInSidebar(fpath = "") {
   if (sr?.classList.contains("hidden")) {
     sr.classList.remove("hidden");
     if (window.innerWidth <= 860) $("sidebar-left")?.classList.add("hidden");
-    else api("/api/settings/ui", { show_right_panel: true }).catch(() => {});
+    else {
+      if (STATE?.ui_prefs) STATE.ui_prefs.show_right_panel = true;
+      api("/api/settings/ui", { show_right_panel: true }).catch(() => {});
+    }
   }
   switchRsTopTab("diffs");
   renderDiffsPane(fpath);
@@ -3655,7 +3671,7 @@ function renderModalTab() {
       const tag = t.source === "custom" ? `custom ${t.mode}` : `${t.tag || "core"} ${t.mode}`;
       const delHtml = t.source === "custom" ? `<button class="theme-del" title="Delete theme">✕</button>` : "";
       card.innerHTML = `<span class="theme-swatch" style="background:linear-gradient(135deg, ${esc(t.bg)} 50%, ${esc(t.accent)} 50%)"></span><span class="theme-meta"><span class="theme-name">${esc(t.name)}</span><span class="theme-tag">${esc(tag)}</span></span>${delHtml}`;
-      card.onclick = () => { applyAppearance({ theme: t.id }); renderModalTab(); };
+      card.onclick = () => { applyAppearance(t.font_family ? { theme: t.id, uiFont: "Theme" } : { theme: t.id }); renderModalTab(); };
       card.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); card.click(); } };
       const db = card.querySelector(".theme-del");
       if (db) {
@@ -3718,10 +3734,15 @@ function renderModalTab() {
     const uiRow = document.createElement("div");
     uiRow.className = "setting-row";
     const uiSz = ap.uiSize || DEFAULT_APPEARANCE.uiSize;
-    const curFont = (ap.uiFont === "Inter") ? "Inter" : ((ap.uiFont === "JetBrains Mono" || ap.uiFont === "Terminal") ? "JetBrains Mono" : "Geist");
-    uiRow.innerHTML = `<div><strong>Interface Font &amp; Size</strong><div class="muted">Labels, headings, and chat prose</div></div>
+    const curFont = (!ap.uiFont || ap.uiFont === "Theme") ? "Theme" : (ap.uiFont === "Inter") ? "Inter" : ((ap.uiFont === "JetBrains Mono" || ap.uiFont === "Terminal") ? "JetBrains Mono" : "Geist");
+    const curThemeObj = allThemes().find((x) => x.id === ap.theme);
+    const fontSub = curFont === "Theme"
+      ? (curThemeObj?.font_family ? `Theme: ${curThemeObj.font_family.replace(/["']/g, "")}` : "Theme default (Inter fallback)")
+      : "Overrides theme font";
+    uiRow.innerHTML = `<div><strong>Interface Font &amp; Size</strong><div class="muted">${esc(fontSub)}</div></div>
       <div style="display:flex;gap:6px;align-items:center;">
         <select id="ap-ui-font" class="comp-select">
+          <option value="Theme" ${curFont==="Theme"?"selected":""}>Theme Default</option>
           <option value="Geist" ${curFont==="Geist"?"selected":""}>Geist (Modern)</option>
           <option value="Inter" ${curFont==="Inter"?"selected":""}>Inter (Clean)</option>
           <option value="JetBrains Mono" ${curFont==="JetBrains Mono"?"selected":""}>JetBrains Mono</option>
@@ -3731,11 +3752,11 @@ function renderModalTab() {
         </select>
       </div>`;
     pane.appendChild(uiRow);
-    const FONT_DEF_SZ = { "Inter": 14, "Geist": 13, "JetBrains Mono": 13 };
+    const FONT_DEF_SZ = { "Theme": 14, "Inter": 14, "Geist": 13, "JetBrains Mono": 13 };
     $("ap-ui-font").onchange = (e) => {
       const nextFont = e.target.value;
       const cur = getAppearance();
-      const prevDef = FONT_DEF_SZ[cur.uiFont] || 13;
+      const prevDef = FONT_DEF_SZ[cur.uiFont] || 14;
       const patch = { uiFont: nextFont };
       if ((cur.uiSize || prevDef) === prevDef && FONT_DEF_SZ[nextFont]) patch.uiSize = FONT_DEF_SZ[nextFont];
       applyAppearance(patch);
@@ -4061,7 +4082,10 @@ if ($("rs-diffs-pill")) $("rs-diffs-pill").onclick = () => {
 $("btn-toggle-task").onclick = async () => {
   const hidden = $("sidebar-right").classList.toggle("hidden");
   if (!hidden && window.innerWidth <= 860) $("sidebar-left").classList.add("hidden");
-  if (window.innerWidth > 860) await api("/api/settings/ui", { show_right_panel: !hidden });
+  if (window.innerWidth > 860) {
+    if (STATE?.ui_prefs) STATE.ui_prefs.show_right_panel = !hidden;
+    await api("/api/settings/ui", { show_right_panel: !hidden });
+  }
 };
 
 function switchRsTab(tab) {

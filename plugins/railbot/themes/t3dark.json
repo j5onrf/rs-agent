@@ -16,5 +16,9 @@
   "user_pad": "8px 14px",
   "code_bg": "#111111",
   "icon_color": "#ffffff",
-  "chat_bubble": false
+  "chat_bubble": false,
+  "font_family": "\"Geist\"",
+  "letter_spacing": "-0.008em",
+  "heading_tracking": "-0.02em",
+  "line_height": "1.55"
 }

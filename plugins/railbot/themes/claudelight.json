@@ -21,5 +21,9 @@
   "icon_color": "#4a4945",
   "active_bg": "#e8e5dc",
   "active_border": "transparent",
-  "chat_bubble": false
+  "chat_bubble": false,
+  "font_family": "\"Anthropic Sans\", \"Styrene B\", \"Plus Jakarta Sans\"",
+  "letter_spacing": "-0.008em",
+  "heading_tracking": "-0.02em",
+  "line_height": "1.62"
 }

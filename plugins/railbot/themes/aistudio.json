@@ -16,5 +16,10 @@
   "composer_radius": "26px",
   "code_bg": "#161719",
   "icon_color": "#d4d4d4",
-  "chat_bubble": false
+  "chat_bubble": false,
+  "font_family": "\"Inter Variable\", \"Inter\"",
+  "font_features": "\"cv02\", \"cv03\", \"cv04\", \"cv05\", \"cv08\", \"cv11\"",
+  "letter_spacing": "-0.011em",
+  "heading_tracking": "-0.02em",
+  "line_height": "1.6"
 }

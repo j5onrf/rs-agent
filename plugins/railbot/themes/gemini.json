@@ -21,5 +21,9 @@
   "icon_color": "#e3e3e3",
   "active_bg": "#282a2c",
   "active_border": "transparent",
-  "chat_bubble": false
+  "chat_bubble": false,
+  "font_family": "\"Google Sans Flex\", \"Google Sans\", \"Google Sans Text\"",
+  "letter_spacing": "normal",
+  "heading_tracking": "-0.015em",
+  "line_height": "1.6"
 }
