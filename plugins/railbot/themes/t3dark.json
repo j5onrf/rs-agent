@@ -20,5 +20,6 @@
   "font_family": "\"Geist\"",
   "letter_spacing": "-0.008em",
   "heading_tracking": "-0.02em",
-  "line_height": "1.55"
+  "line_height": "1.55",
+  "modal_border": "#2a2a2a"
 }
