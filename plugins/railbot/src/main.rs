@@ -2066,16 +2066,19 @@ fn parse_theme_json_file(path: &Path) -> Option<Value> {
         "bg": bg, "panel": panel, "card": card, "border": border,
         "text": text, "muted": muted, "accent": accent, "cyan": cyan
     });
-    for extra in ["active_bg", "active_border", "user_bg", "user_border", "topbar_bg", "user_radius", "user_pad", "code_bg", "syn_kw", "syn_str", "syn_num", "icon_color", "composer_radius"] {
-        if let Some(s) = v.get(extra).and_then(|x| x.as_str()) {
-            obj[extra] = Value::String(s.to_string());
+    if let Some(map) = v.as_object() {
+        for (k, val) in map {
+            if matches!(k.as_str(), "id" | "source" | "name" | "mode" | "bg" | "panel" | "card" | "border" | "text" | "muted" | "accent" | "cyan") {
+                continue;
+            }
+            match val {
+                Value::String(s) if s.len() <= 128 && !s.bytes().any(|b| b < 0x20 || matches!(b, b';' | b'{' | b'}' | b'<' | b'>')) => {
+                    obj[k] = Value::String(s.clone());
+                }
+                Value::Bool(b) => obj[k] = Value::Bool(*b),
+                _ => {}
+            }
         }
-    }
-    if let Some(b) = v.get("chat_bubble").and_then(|x| x.as_bool()) {
-        obj["chat_bubble"] = Value::Bool(b);
-    }
-    if let Some(b) = v.get("semantic_diffs").and_then(|x| x.as_bool()) {
-        obj["semantic_diffs"] = Value::Bool(b);
     }
     Some(obj)
 }
@@ -2099,7 +2102,14 @@ fn ensure_noctalia_wallpaper_template(cfg_dir: &Path, themes_dir: &Path) {
         "  \"text\": \"{{colors.on_surface.default.hex}}\",\n",
         "  \"muted\": \"{{colors.on_surface_variant.default.hex}}\",\n",
         "  \"accent\": \"{{colors.primary.default.hex}}\",\n",
-        "  \"cyan\": \"{{colors.secondary.default.hex}}\"\n",
+        "  \"cyan\": \"{{colors.secondary.default.hex}}\",\n",
+        "  \"user_bg\": \"{{colors.surface_container.default.hex}}\",\n",
+        "  \"user_border\": \"rgba(128, 128, 128, 0.18)\",\n",
+        "  \"user_radius\": \"14px\",\n",
+        "  \"user_pad\": \"8px 14px\",\n",
+        "  \"composer_radius\": \"18px\",\n",
+        "  \"icon_color\": \"{{colors.on_surface.default.hex}}\",\n",
+        "  \"chat_bubble\": false\n",
         "}\n"
     );
     let toml_body = format!(
@@ -2221,10 +2231,15 @@ fn map_noctalia_variant(name: &str, mode: &str, variant: &Value) -> Option<Value
         .find(|c| contrast_ratio(c, bg) >= 3.0)
         .unwrap_or(accent);
     let actual_mode = if mode == "light" { "light" } else { "dark" };
+    let user_border = if actual_mode == "light" { "rgba(0, 0, 0, 0.08)" } else { "rgba(255, 255, 255, 0.06)" };
     Some(json!({
         "name": name, "mode": actual_mode,
         "bg": bg, "panel": panel, "card": card, "border": border,
-        "text": text, "muted": muted, "accent": accent, "cyan": cyan
+        "text": text, "muted": muted, "accent": accent, "cyan": cyan,
+        "user_bg": card, "user_border": user_border,
+        "user_radius": "14px", "user_pad": "8px 14px",
+        "composer_radius": "18px", "icon_color": text,
+        "chat_bubble": false
     }))
 }
 
@@ -7815,5 +7830,64 @@ mod profile_route_tests {
         assert!(resolve_profile_file(&root, "/etc/passwd").is_none());
 
         let _ = fs::remove_dir_all(&root);
+    }
+}
+
+
+#[cfg(test)]
+mod noctalia_theme_tests {
+    use super::*;
+
+    #[test]
+    fn map_noctalia_variant_includes_modern_layout_keys() {
+        let v = json!({
+            "surface": "#131313",
+            "surface_container": "#1f1f1f",
+            "surface_container_low": "#1b1b1b",
+            "outline_variant": "#474747",
+            "on_surface": "#e2e2e2",
+            "on_surface_variant": "#c6c6c6",
+            "primary": "#ffffff"
+        });
+        let dark = map_noctalia_variant("Test", "dark", &v).unwrap();
+        assert_eq!(dark["user_bg"], "#1f1f1f");
+        assert_eq!(dark["user_border"], "rgba(255, 255, 255, 0.06)");
+        assert_eq!(dark["icon_color"], "#e2e2e2");
+        assert_eq!(dark["chat_bubble"], false);
+
+        let light = map_noctalia_variant("Test", "light", &v).unwrap();
+        assert_eq!(light["user_border"], "rgba(0, 0, 0, 0.08)");
+        assert_eq!(light["composer_radius"], "18px");
+    }
+}
+
+
+#[cfg(test)]
+mod theme_passthrough_tests {
+    use super::*;
+
+    #[test]
+    fn parse_theme_forwards_safe_scalars_and_blocks_unsafe() {
+        let dir = std::env::temp_dir().join(format!("railbot_theme_test_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let f = dir.join("claude.json");
+        fs::write(&f, json!({
+            "id": "spoof",
+            "name": "Claude",
+            "bg": "#191919",
+            "accent": "#d97757",
+            "hover": "#303030",
+            "composer_border": "rgba(255, 255, 255, 0.10)",
+            "composer_highlight": false,
+            "bad_css": "#000; background: url(x)"
+        }).to_string()).unwrap();
+        let parsed = parse_theme_json_file(&f).unwrap();
+        assert_eq!(parsed["id"], "custom:claude");
+        assert_eq!(parsed["hover"], "#303030");
+        assert_eq!(parsed["composer_border"], "rgba(255, 255, 255, 0.10)");
+        assert_eq!(parsed["composer_highlight"], false);
+        assert!(parsed.get("bad_css").is_none());
+        let _ = fs::remove_dir_all(&dir);
     }
 }

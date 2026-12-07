@@ -499,8 +499,8 @@
 
   /* Composer */
   .composer-wrap { position: absolute; left: 0; right: 10px; bottom: 0; z-index: 6; padding: 10px 14px 16px 24px; background: var(--bg); }
-  .composer { position: relative; max-width: 820px; margin: 0 auto; background: var(--card); border: 1px solid color-mix(in srgb, var(--border) 82%, transparent); border-radius: var(--comp-radius, 12px); padding: 11px 13px 10px; display: flex; flex-direction: column; gap: 6px; transition: border-color .15s, box-shadow .15s; }
-  .composer:focus-within { border-color: color-mix(in srgb, var(--accent) 52%, var(--border)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 11%, transparent); }
+  .composer { position: relative; max-width: 820px; margin: 0 auto; background: var(--card); border: 1px solid var(--comp-border, color-mix(in srgb, var(--border) 82%, transparent)); border-radius: var(--comp-radius, 12px); padding: 11px 13px 10px; display: flex; flex-direction: column; gap: 6px; transition: border-color .15s, box-shadow .15s; }
+  .composer:focus-within { border-color: var(--comp-focus-border, color-mix(in srgb, var(--accent) 52%, var(--border))); box-shadow: var(--comp-focus-shadow, 0 0 0 3px color-mix(in srgb, var(--accent) 11%, transparent)); }
   .img-strip { display: none; gap: 6px; flex-wrap: wrap; }
   .img-strip.open { display: flex; }
   .img-thumb { position: relative; width: 44px; height: 44px; border-radius: 6px; border: 1px solid var(--border); overflow: hidden; background: var(--bg); }
@@ -1151,7 +1151,7 @@ function applyAppearance(next) {
     "--bg": t.bg, "--panel": t.panel, "--card": t.card, "--border": t.border,
     "--text": t.text, "--muted": t.muted, "--icon-color": t.icon_color || t.icon || "var(--muted)",
     "--dim": `color-mix(in srgb, ${t.muted} 82%, ${t.bg})`,
-    "--hover": `color-mix(in srgb, ${t.text} 6%, ${t.card})`,
+    "--hover": t.hover || `color-mix(in srgb, ${t.text} 6%, ${t.card})`,
     "--nav-bg": `color-mix(in srgb, ${t.bg} 55%, ${t.panel})`,
     "--code-bg": t.code_bg || `color-mix(in srgb, ${t.bg} ${isLight ? "35%" : "75%"}, ${t.panel})`,
     "--code-border": t.border,
@@ -1170,6 +1170,9 @@ function applyAppearance(next) {
     "--user-text": t.text,
     "--user-radius": t.user_radius || "8px",
     "--comp-radius": t.composer_radius || "12px",
+    "--comp-border": t.composer_border || `color-mix(in srgb, ${t.border} 82%, transparent)`,
+    "--comp-focus-border": t.composer_highlight === false ? (t.composer_border || `color-mix(in srgb, ${t.border} 82%, transparent)`) : `color-mix(in srgb, ${t.accent} 52%, ${t.border})`,
+    "--comp-focus-shadow": t.composer_highlight === false ? "none" : `0 0 0 3px color-mix(in srgb, ${t.accent} 11%, transparent)`,
     "--user-pad": t.user_pad || "8px 12px",
     "--active-bg": t.active_bg || `color-mix(in srgb, ${t.accent} 16%, ${t.panel})`,
     "--active-border": t.active_border || `color-mix(in srgb, ${t.accent} 48%, ${t.border})`,
