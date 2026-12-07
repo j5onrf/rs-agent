@@ -64,7 +64,7 @@ Input (CLI / RailBot HTTP+SSE / T3 ACP)
 [<img alt="RailBot — Local-First Desktop & Web UI" src="assets/railbot-demo.png" />](https://j5onrf.github.io/railbot)
 
 * **Multi-Project & Peer Calls:** Run independent workspaces concurrently with background streaming, `/sub <goal>` delegation, and `/call` read-only peer consultations (`→`/`←`/`⇄` links in the topbar, per-bot providers in **Settings → Projects**).
-* **Themes & Bot Packs:** Built-in `Eldritch`, extensible `themes/*.json` presets (`Aistudio`, `Claude`, `Claude Light`, `Gemini`, `ChatGPT`, `Perplexity`, `T3dark`, `Noctalia`) with full CSS token pass-through (`chat_bubble: false`, `composer_highlight: false`, `composer_border`, `hover`, `icon_color`), live `+ Noctalia` catalog (`Dark`/`Light`) & wallpaper sync, `Geist`/`Inter`/`JetBrains Mono` fonts, and installable Bot Packs (`Vector` default / `Plush` / `Rail` / `Bot`, with `Off` default or `Blink`/`Pulse`/`Scan`/`Dash`/`Nod` hover animations).
+* **Themes & Bot Packs:** Built-in `Eldritch`, curated presets (`Claude`, `Claude Light`, `Gemini`, `ChatGPT`, `Perplexity`, `Aistudio`, `T3dark`), live `+ Noctalia` catalog (`Dark`/`Light`), `Geist`/`Inter`/`JetBrains Mono` fonts, and installable Bot Packs (`Vector` default / `Plush` / `Rail` / `Bot`, with `Off` default or `Blink`/`Pulse`/`Scan`/`Dash`/`Nod` hover animations).
 
 ---
 
