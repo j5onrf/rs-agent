@@ -27,7 +27,7 @@
 | :--- | :--- | :--- |
 | **Shell Teleport** | `[shortcut]` (`lfm`, `ling`, …) | Sub-`0.2ms` workspace & profile router via `rs-context.md` |
 | **Interactive CLI** | `ai` / `ai init [path]` | Terminal REPL (`~180t` pure chat default, or workspace agent with tools) |
-| **RailBot Desktop/Web** | `rr` · `rail` · `rail web` | Single-binary desktop app & browser UI on `http://127.0.0.1:24243` ([Live Demo](https://j5onrf.github.io/railbot/)) |
+| **RailBot Desktop/Web** | `rr` · `rail` · `rr web` | Single-binary desktop app & browser UI on `http://127.0.0.1:24243` ([Live Demo](https://j5onrf.github.io/railbot/)) |
 | **T3 Code ADE** | `/t3` · `/t3 web` · `ai --bridge` | Stdio JSON-RPC 2.0 (ACP) bridge with diff gates, `$skills`, & `thought_level` |
 
 **In-Session CLI Commands:**
@@ -42,7 +42,7 @@ Input (CLI / RailBot HTTP+SSE / T3 ACP)
   ├── config.rs & profile.rs  ──▶ .env providers, AI_MAX_TOKENS ceilings, workspace auto-scaffold
   ├── skill.rs & mcp.rs       ──▶ nested skills/**/*.md + stdio MCP plugins (per-profile allowlist)
   ├── client.rs               ──▶ raw HTTP/SSE, wire reasoning strip, 2x retry, 15s model fallback
-  ├── adapter.rs              ──▶ line-gutter strip, /workspace/ path fix, SLM JSON arg repair
+  ├── adapter.rs              ──▶ µs JSON/regex repair, path fix & gutter strip (2/3/4-bit quants)
   ├── tools.rs                ──▶ parallel read-only tools, 3-stage fuzzy edit, 30s shell timeout
   ├── security.rs             ──▶ symlink-canonicalized sandbox, extra_roots, .env & command gates
   └── state.rs                ──▶ 75% auto-compaction -> 0600 .rs/history.md (KV prefix preserved)
@@ -53,7 +53,7 @@ Input (CLI / RailBot HTTP+SSE / T3 ACP)
 | **`client.rs`** | Direct OpenAI/Gemini/Anthropic SSE without an external SDK. Strips prior-turn `reasoning_content` on the wire to keep `llama-server` KV prefix caches warm, retries transient errors (`Retry-After`), falls back across comma-separated `*_MODEL` lists after `15s` (`↳ <model>`), and aborts `<30ms` on cancel. |
 | **`tools.rs`** | Dispatches read-only tools (`read_file`, `list_dir`, `search_code`) in parallel, applies edits via Exact $\rightarrow$ Indent-Delta $\rightarrow$ Levenshtein fuzzy match (5s guard) with inline diffs, blocks `.env` (including symlinks), and enforces a `30s` command timeout. |
 | **`security.rs`** | Canonicalizes paths (even through nonexistent ancestors) to keep reads/writes inside the workspace + explicit `extra_roots`, catches `$HOME`/`~user` escapes, and gates risky shell commands (`rm`, `pip`, `sudo`). |
-| **`adapter.rs`** | Cleans small-model output before tool execution: strips copied line gutters (`12: `), normalizes `/workspace/` aliases, and heals broken JSON arguments. |
+| **`adapter.rs`** | Opt-in (`adapters: true`) tool-call repair for 2-bit, 3-bit, and 4-bit quantized or small local models: in microseconds before tool execution, strips copied line gutters (`12: `), normalizes `/workspace/` paths and param aliases, and heals broken JSON/regex escapes (omit on cloud models or unassisted evals). |
 | **`state.rs`** | Auto-compacts older turns at 75% of `AI_MAX_TOKENS` / `ctx` (`/com [N\|on\|off]`), archiving verbatim turns to `0600` `.rs/history.md` while keeping the system prompt stable. |
 | **`profile.rs` & `skill.rs`** | Resolves workspaces (`chat.md` sets `is_agent: false` with 0 tools; agent profiles enable tool tiers), auto-scaffolds new models, and loads flat or nested `skills/**/*.md` safely inside the skills root. |
 
@@ -97,7 +97,7 @@ Overflows spill to `.rs/scratchpad.log`; older turns compact to `.rs/history.md`
 ```yaml
 ---
 description: "High-Speed Coding & Systems Engineer"
-adapters: true          # Strip line gutters, normalize paths, heal malformed JSON
+adapters: true          # Heal JSON/regex, paths & gutters (2/3/4-bit quants & SLMs; omit on cloud)
 core4: true             # Minimal 4-tool schema (~480t) for 27B+ / cloud (omit for 6-tool)
 ctx: 65536              # Optional context ceiling override (defaults to AI_MAX_TOKENS)
 reasoning_budget: 500   # Local: 0-10000 tokens (0 = off) | Cloud: low, medium, high, xhigh
@@ -120,7 +120,7 @@ mcp_tools: doc_new, doc_save  # Optional allowlist to keep local prefill low
 | Tier | Tested Models | Workload |
 | :--- | :--- | :--- |
 | **Sub-27B** *(SLM)* | `Ling-3.0-tiny*` · `LFM3-1.7B` · `MiniCPM5-2B` | Tool calling, fast refactoring, single-turn edits |
-| **27B+** *(LLM)* | `Qwen4-35B-A3B*` · `Inkling-2-Mini` · `Flint-40B-A2.5B` · `Qwen4.0-27B` · `Qwen3.8-Flash` · `DeepSeek-V4.1` | Deep reasoning, complex logic, multi-turn loops |
+| **27B+** *(LLM)* | `Qwen4-35B-A3B*` · `Inkling-2-Mini` · `Flint-v1.1-40B-A2.5B` · `Qwen4.0-27B` · `Qwen3.8-Flash` · `DeepSeek-V4.1` | Deep reasoning, complex logic, multi-turn loops |
 
 *\* Primary edge baselines • Auto-discovers local `llama-server` on `http://127.0.0.1:8080`*
 
