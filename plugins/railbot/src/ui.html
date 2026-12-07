@@ -82,8 +82,11 @@
   .main:has(#sidebar-right.hidden) #btn-open-task { display: inline-flex; }
   #tb-bg-pill { cursor: pointer; }
   #tb-bg-pill:hover { background: var(--topbar-hover, color-mix(in srgb, var(--text) 13%, var(--bg))); border-color: transparent; }
-  .tb-peer-chip { cursor: pointer; transition: color .12s ease; }
-  .tb-peer-chip:hover { color: var(--accent); }
+  .tb-hud-chip, .tb-peer-chip { cursor: pointer; transition: color .12s ease; }
+  .tb-hud-chip:hover, .tb-peer-chip:hover { color: var(--accent); }
+  #modal-file { z-index: 55; }
+  .file-edit-ta { width: 100%; min-height: min(65vh, 520px); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; font-family: var(--mono); font-size: 12px; color: var(--text); line-height: 1.5; resize: vertical; outline: none; tab-size: 2; box-sizing: border-box; }
+  .file-edit-ta:focus { border-color: var(--accent); }
   .bg-dot, .proj-status { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; display: inline-block; }
   .proj-status { display: none; }
   .bg-dot.running, .proj-status.running { display: inline-block; background: var(--cyan); animation: bg-pulse 1.3s ease-in-out infinite; }
@@ -666,8 +669,8 @@
           <button type="button" class="tele" id="tb-bg-pill" style="display:none;" title="Switch to active background project"></button>
         </div>
         <div class="tb-right">
-          <span class="tele" id="tb-ch" style="display:none;"></span>
           <span class="tele" id="tb-spd" style="display:none;"></span>
+          <span class="tele" id="tb-ch" style="display:none;"></span>
           <span class="tele" id="tb-ctx">
             <span id="tb-usage">0.0%</span>
             <span class="ctx-tip" id="tb-ctx-tip"></span>
@@ -986,12 +989,16 @@
       <div style="display:flex;gap:6px;align-items:center;">
         <button class="btn btn-sm" id="btn-open-browser" style="display:none;" title="Open in browser tab">↗ Browser</button>
         <button class="btn btn-sm" id="btn-inspect-browser" style="display:none;" title="Inspect with headless browser agent">● Headless Check</button>
+        <button class="btn btn-sm" id="btn-edit-file" style="display:none;">Edit</button>
+        <button class="btn btn-sm" id="btn-cancel-edit" style="display:none;">Cancel</button>
+        <button class="btn btn-sm btn-primary" id="btn-save-file" style="display:none;">Save</button>
         <button class="btn btn-sm" id="btn-copy-file">Copy</button>
         <button class="btn btn-sm btn-icon" id="btn-close-file" aria-label="Close">✕</button>
       </div>
     </div>
     <div class="modal-pane" style="padding:0 12px 12px;">
       <pre class="file-view-pre" id="mf-body"></pre>
+      <textarea class="file-edit-ta" id="mf-edit" style="display:none;"></textarea>
     </div>
   </div>
 </div>
@@ -1560,7 +1567,10 @@ function renderTopbarProfile(ap) {
   tp.innerHTML = "";
   for (const t of hudParts) {
     const span = document.createElement("span");
+    span.className = "tb-hud-chip";
     span.textContent = t;
+    span.title = `Profile: ${ap.profile_name} (click to view/edit)`;
+    span.onclick = () => openProfileModal(ap.profile_name);
     tp.appendChild(span);
   }
   if (peerInfo) {
@@ -1919,7 +1929,10 @@ function renderAll() {
       row.onclick = async () => {
         try {
           const res = await api(`/api/file?path=${encodeURIComponent(f)}`);
-          resetFileModal(); $("mf-title").textContent = res.path;
+          resetFileModal();
+          currentModalDoc = { type: "file", path: f, content: res.content };
+          $("btn-edit-file").style.display = "inline-flex";
+          $("mf-title").textContent = res.path;
           $("mf-body").innerHTML = highlightCode(res.content);
           const isWeb = /\.(html?|svg)$/i.test(f);
           const bOpen = $("btn-open-browser");
@@ -2418,12 +2431,37 @@ async function openDiffInSidebar(fpath = "") {
   renderDiffsPane(fpath);
 }
 
+let currentModalDoc = null;
+let _savedFlashTimer = null;
+
 function resetFileModal() {
-  const b = $("mf-body");
-  if (b) { b.classList.remove("is-diff"); delete b.dataset.copyText; }
+  if (_savedFlashTimer) { clearTimeout(_savedFlashTimer); _savedFlashTimer = null; }
+  const b = $("mf-body"), ta = $("mf-edit"), be = $("btn-edit-file"), bs = $("btn-save-file"), bc = $("btn-cancel-edit");
+  if (b) { b.classList.remove("is-diff"); b.style.display = "block"; delete b.dataset.copyText; }
+  if (ta) { ta.style.display = "none"; ta.value = ""; }
+  if (be) { be.style.display = "none"; be.textContent = "Edit"; }
+  if (bc) { bc.style.display = "none"; }
+  if (bs) { bs.style.display = "none"; bs.disabled = false; bs.textContent = "Save"; }
+  currentModalDoc = null;
+}
+
+async function openProfileModal(profName) {
+  if (!profName) return;
+  try {
+    const res = await api(`/api/profile?name=${encodeURIComponent(profName)}`);
+    resetFileModal();
+    currentModalDoc = { type: "profile", path: profName, content: res.content };
+    $("mf-title").textContent = `profiles/${res.path || profName + ".md"}`;
+    $("mf-body").innerHTML = highlightCode(res.content);
+    $("btn-edit-file").style.display = "inline-flex";
+    $("btn-open-browser").style.display = "none";
+    $("btn-inspect-browser").style.display = "none";
+    $("modal-file").classList.add("open");
+  } catch (err) { alert(err.message); }
 }
 
 function openDiffModal(d) {
+  resetFileModal();
   $("mf-title").textContent = `${d.path} (+${d.adds} -${d.dels})`;
   const b = $("mf-body");
   b.classList.add("is-diff");
@@ -3402,8 +3440,11 @@ function renderModalTab() {
       row.className = "setting-row" + (cur ? " active-slot" : "");
       const profDesc = STATE.profile_descriptions?.[prof] || "";
       const descHtml = profDesc ? `<div class="muted" style="margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(profDesc)}">${esc(profDesc)}</div>` : "";
-      row.innerHTML = `<div style="min-width:0;flex:1;"><strong>${esc(prof)}</strong>${descHtml}</div><button class="btn btn-sm ${cur ? "btn-primary" : ""}" ${locked ? "disabled" : ""}>${cur ? "Active" : "Select"}</button>`;
-      row.querySelector("button").onclick = async () => { projectsAutoLabeled = false; await api("/api/settings/profile", { profile_name: prof }); await loadState(); };
+      row.innerHTML = `<div style="min-width:0;flex:1;"><strong>${esc(prof)}</strong>${descHtml}</div><div style="display:flex;gap:6px;align-items:center;flex-shrink:0;"><button class="btn btn-sm btn-prof-view" title="View or edit ${esc(prof)}.md">View</button><button class="btn btn-sm btn-prof-sel ${cur ? "btn-primary" : ""}" ${locked ? "disabled" : ""}>${cur ? "Active" : "Select"}</button></div>`;
+      const profTitle = row.querySelector("strong");
+      if (profTitle) { profTitle.style.cursor = "pointer"; profTitle.title = "Click to view/edit profile"; profTitle.onclick = () => openProfileModal(prof); }
+      row.querySelector(".btn-prof-view").onclick = () => openProfileModal(prof);
+      row.querySelector(".btn-prof-sel").onclick = async () => { projectsAutoLabeled = false; await api("/api/settings/profile", { profile_name: prof }); await loadState(); };
       pane.appendChild(row);
     }
   } else if (ACTIVE_TAB === "skills") {
@@ -3934,6 +3975,11 @@ window.addEventListener("resize", () => {
 });
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
+    if ($("modal-file").classList.contains("open")) {
+      resetFileModal();
+      $("modal-file").classList.remove("open");
+      return;
+    }
     closeReasoningPop();
     closeAc();
     $("modal-settings").classList.remove("open");
@@ -4461,9 +4507,60 @@ $("btn-projects-nav").onclick = () => openSettings("projects");
 $("btn-profiles-nav").onclick = () => openSettings("profiles");
 $("btn-model-pill").onclick = () => openSettings("providers");
 $("btn-close-settings").onclick = () => $("modal-settings").classList.remove("open");
-$("btn-close-file").onclick = () => $("modal-file").classList.remove("open");
+$("btn-edit-file").onclick = () => {
+  if (!currentModalDoc) return;
+  if (_savedFlashTimer) { clearTimeout(_savedFlashTimer); _savedFlashTimer = null; }
+  $("mf-body").style.display = "none";
+  const ta = $("mf-edit");
+  ta.value = currentModalDoc.content;
+  ta.style.display = "block";
+  $("btn-edit-file").style.display = "none";
+  $("btn-cancel-edit").style.display = "inline-flex";
+  $("btn-save-file").style.display = "inline-flex";
+  ta.focus();
+};
+$("btn-cancel-edit").onclick = () => {
+  $("mf-edit").style.display = "none";
+  $("mf-edit").value = "";
+  $("mf-body").style.display = "block";
+  $("btn-cancel-edit").style.display = "none";
+  $("btn-save-file").style.display = "none";
+  $("btn-edit-file").style.display = currentModalDoc ? "inline-flex" : "none";
+};
+$("btn-save-file").onclick = async () => {
+  if (!currentModalDoc) return;
+  const newContent = $("mf-edit").value;
+  const btn = $("btn-save-file");
+  btn.disabled = true;
+  btn.textContent = "Saving...";
+  try {
+    if (currentModalDoc.type === "profile") {
+      await api("/api/profile/save", { name: currentModalDoc.path, content: newContent });
+    } else {
+      await api("/api/file/save", { path: currentModalDoc.path, content: newContent });
+    }
+    currentModalDoc.content = newContent;
+    $("mf-body").innerHTML = highlightCode(newContent);
+    $("mf-body").style.display = "block";
+    $("mf-edit").style.display = "none";
+    $("btn-cancel-edit").style.display = "none";
+    btn.style.display = "none";
+    const be = $("btn-edit-file");
+    be.style.display = "inline-flex";
+    be.textContent = "Saved ✓";
+    if (_savedFlashTimer) clearTimeout(_savedFlashTimer);
+    _savedFlashTimer = setTimeout(() => { if ($("btn-edit-file")) $("btn-edit-file").textContent = "Edit"; _savedFlashTimer = null; }, 1500);
+    if (currentModalDoc.type === "profile") await loadState();
+  } catch (err) {
+    alert(err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Save";
+  }
+};
+$("btn-close-file").onclick = () => { resetFileModal(); $("modal-file").classList.remove("open"); };
 $("btn-copy-file").onclick = async () => {
-  const text = $("mf-body").dataset.copyText ?? ($("mf-body").textContent || "");
+  const text = $("mf-edit").style.display !== "none" ? $("mf-edit").value : ($("mf-body").dataset.copyText ?? ($("mf-body").textContent || ""));
   await navigator.clipboard.writeText(text);
   const b = $("btn-copy-file");
   b.textContent = "Copied!";
@@ -4472,7 +4569,7 @@ $("btn-copy-file").onclick = async () => {
 document.querySelectorAll(".modal-backdrop").forEach((m) => {
   let downOnBg = false;
   m.addEventListener("mousedown", (e) => { downOnBg = e.target === m; });
-  m.addEventListener("click", (e) => { if (downOnBg && e.target === m) m.classList.remove("open"); downOnBg = false; });
+  m.addEventListener("click", (e) => { if (downOnBg && e.target === m) { if (m.id === "modal-file") resetFileModal(); m.classList.remove("open"); } downOnBg = false; });
 });
 document.querySelectorAll(".nav-btn").forEach(b => b.onclick = () => {
   ACTIVE_TAB = b.dataset.tab; noctaliaBrowse = false; renderModalTab();

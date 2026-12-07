@@ -4375,6 +4375,21 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
         return write_http_json(&mut stream, 200, &json!({ "path": rel, "content": content })).await;
     }
 
+    if method == "GET" && path == "/api/profile" {
+        let name = query.split('&').find_map(|p| p.strip_prefix("name=")).map(url_decode).unwrap_or_default();
+        let prof_dir = app.root.join("profiles");
+        let bnd = SecurityBoundary::new_headless(&prof_dir);
+        if let Some(target) = resolve_profile_file(&prof_dir, &name) {
+            if bnd.is_outside(&target) {
+                return write_http_err(&mut stream, 403, "Forbidden path").await;
+            }
+            let content = fs::read_to_string(&target)?;
+            let rel = target.strip_prefix(&prof_dir).unwrap_or(&target).display().to_string();
+            return write_http_json(&mut stream, 200, &json!({ "name": name, "path": rel, "content": content })).await;
+        }
+        return write_http_err(&mut stream, 404, "Profile not found").await;
+    }
+
     if method == "GET" && path == "/api/local/status" {
         let rcfg = RailConfig::load(&app.root.join("plugins/railbot/config.json"));
         let port = get_local_port();
@@ -4589,6 +4604,66 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
     }
     let payload: Value = serde_json::from_slice(&body).unwrap_or_else(|_| json!({}));
 
+    if method == "POST" && path == "/api/profile/save" {
+        let name = payload.get("name").and_then(|v| v.as_str()).unwrap_or("").trim();
+        let content = payload.get("content").and_then(|v| v.as_str()).unwrap_or("");
+        if !is_safe_profile_name(name) {
+            return write_http_err(&mut stream, 400, "Invalid profile name").await;
+        }
+        let prof_dir = app.root.join("profiles");
+        let bnd = SecurityBoundary::new_headless(&prof_dir);
+        let target = resolve_profile_file(&prof_dir, name).unwrap_or_else(|| prof_dir.join(format!("{name}.md")));
+        if bnd.is_outside(&target) {
+            return write_http_err(&mut stream, 403, "Forbidden path").await;
+        }
+        if let Some(parent) = target.parent() {
+            let _ = fs::create_dir_all(parent);
+        }
+        atomic_write(&target, content)?;
+        let loaded = Profile::parse(content);
+        set_profile_max_tokens(loaded.ctx);
+        let mut lock = app.sessions.lock().await;
+        for sess in lock.values_mut().filter(|s| s.profile_name == name) {
+            sess.tier = loaded.tier.clone();
+            sess.adapters = loaded.adapters;
+            sess.delegate = loaded.delegate;
+            sess.mcp_servers = loaded.mcp_servers.clone();
+            sess.mcp_tools = loaded.mcp_tools.clone();
+            sess.ctx_override = loaded.ctx;
+            sess.reasoning = loaded.reasoning_budget.clone();
+            sess.profile_reasoning = loaded.reasoning_budget.clone();
+            sess.hud_summary = rail_hud_summary(&loaded, sess.is_agent);
+            let cfg = WorkspaceConfig {
+                profile_name: sess.profile_name.clone(),
+                is_agent: sess.is_agent,
+                tier: sess.tier.clone(),
+                adapters: sess.adapters,
+                delegate: sess.delegate,
+            };
+            let _ = cfg.save(&sess.workspace);
+            let sys = build_system_prompt(&loaded, &sess.workspace, sess.is_agent, &sess.active_skills);
+            if let Some(first) = sess.llm_history.first_mut() {
+                first.content = Value::String(sys);
+            }
+            save_rail_session(sess);
+        }
+        return write_http_json(&mut stream, 200, &json!({ "ok": true, "name": name })).await;
+    }
+
+    if method == "POST" && path == "/api/file/save" {
+        let rel = payload.get("path").and_then(|v| v.as_str()).unwrap_or("").trim();
+        let content = payload.get("content").and_then(|v| v.as_str()).unwrap_or("");
+        let active = app.active_project.lock().await.clone();
+        let rcfg = RailConfig::load(&app.root.join("plugins/railbot/config.json"));
+        let proj_dir = project_dir_in(&app.root, &rcfg, &active);
+        let bnd = SecurityBoundary::new_headless(&proj_dir);
+        let target = bnd.resolve_path(rel);
+        if rel.is_empty() || is_blocked_rel_path(rel) || bnd.is_outside(&target) {
+            return write_http_err(&mut stream, 403, "Forbidden path").await;
+        }
+        atomic_write(&target, content)?;
+        return write_http_json(&mut stream, 200, &json!({ "ok": true, "path": rel })).await;
+    }
 
     if method == "POST" && path == "/api/botpack/install" {
         let raw_url = payload.get("url").and_then(|v| v.as_str()).unwrap_or("").trim();
@@ -7674,5 +7749,71 @@ mod atomic_perm_tests {
         atomic_write(&d.join("x.json"), "{}").unwrap();
         assert_eq!(fs::metadata(d.join("x.json")).unwrap().permissions().mode() & 0o777, 0o600);
         let _ = fs::remove_dir_all(&d);
+    }
+}
+
+
+fn is_safe_profile_name(name: &str) -> bool {
+    !name.is_empty()
+        && !name.starts_with('/')
+        && !name.contains('\\')
+        && !name.split('/').any(|c| c.is_empty() || c == "." || c == "..")
+}
+
+fn resolve_profile_file(profiles_dir: &Path, name: &str) -> Option<PathBuf> {
+    if !is_safe_profile_name(name) {
+        return None;
+    }
+    let direct = profiles_dir.join(format!("{name}.md"));
+    if direct.is_file() {
+        return Some(direct);
+    }
+    if !name.contains('/') {
+        if let Ok(rd) = fs::read_dir(profiles_dir) {
+            for ent in rd.flatten() {
+                let p = ent.path();
+                if p.is_dir() && !ent.file_name().to_string_lossy().starts_with('.') {
+                    let sub = p.join(format!("{name}.md"));
+                    if sub.is_file() {
+                        return Some(sub);
+                    }
+                }
+            }
+        }
+    }
+    None
+}
+
+#[cfg(test)]
+mod profile_route_tests {
+    use super::*;
+
+    #[test]
+    fn profile_name_validation_rejects_traversal_and_abs() {
+        assert!(is_safe_profile_name("qwen4"));
+        assert!(is_safe_profile_name("artcraft/photocraft-l"));
+        assert!(!is_safe_profile_name(""));
+        assert!(!is_safe_profile_name("/etc/passwd"));
+        assert!(!is_safe_profile_name("../secret"));
+        assert!(!is_safe_profile_name("artcraft/../secret"));
+        assert!(!is_safe_profile_name("artcraft//foo"));
+        assert!(!is_safe_profile_name("artcraft\\foo"));
+    }
+
+    #[test]
+    fn resolve_profile_file_flat_and_one_level_subdir() {
+        let root = std::env::temp_dir().join(format!("railbot_prof_test_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join("artcraft")).unwrap();
+        fs::write(root.join("qwen4.md"), "flat").unwrap();
+        fs::write(root.join("artcraft/photocraft-l.md"), "sub").unwrap();
+
+        assert_eq!(resolve_profile_file(&root, "qwen4").unwrap(), root.join("qwen4.md"));
+        assert_eq!(resolve_profile_file(&root, "photocraft-l").unwrap(), root.join("artcraft/photocraft-l.md"));
+        assert_eq!(resolve_profile_file(&root, "artcraft/photocraft-l").unwrap(), root.join("artcraft/photocraft-l.md"));
+        assert!(resolve_profile_file(&root, "other/photocraft-l").is_none());
+        assert!(resolve_profile_file(&root, "/etc/passwd").is_none());
+
+        let _ = fs::remove_dir_all(&root);
     }
 }
