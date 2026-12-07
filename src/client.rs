@@ -1380,16 +1380,26 @@ fn format_attempts_error(attempts: &[String], last_err: anyhow::Error) -> anyhow
 
 struct ThinkTagParser {
     in_thinking: bool,
+    close_tag: Option<&'static str>,
     pending: String,
 }
 
 impl ThinkTagParser {
     fn new() -> Self {
-        Self { in_thinking: false, pending: String::new() }
+        Self { in_thinking: false, close_tag: None, pending: String::new() }
     }
 
-    fn find_earliest<'a>(haystack: &str, tags: &[&'a str]) -> Option<(usize, &'a str)> {
-        tags.iter().filter_map(|&t| haystack.find(t).map(|pos| (pos, t))).min_by_key(|(pos, _)| *pos)
+    fn find_earliest_open(haystack: &str) -> Option<(usize, &'static str, &'static str)> {
+        const OPEN_PAIRS: &[(&str, &str)] = &[
+            ("<think>", "</think>"),
+            ("<thought>", "</thought>"),
+            ("```reasoning", "```"),
+            ("```thinking", "```"),
+        ];
+        OPEN_PAIRS
+            .iter()
+            .filter_map(|&(open, close)| haystack.find(open).map(|pos| (pos, open, close)))
+            .min_by_key(|(pos, _, _)| *pos)
     }
 
     fn partial_suffix_len(haystack: &str, tags: &[&str]) -> usize {
@@ -1408,23 +1418,47 @@ impl ThinkTagParser {
     }
 
     fn feed<F: FnMut(&str, bool)>(&mut self, chunk: &str, mut emit: F) {
-        const OPEN_TAGS: &[&str] = &["<think>", "<thought>"];
-        const CLOSE_TAGS: &[&str] = &["</think>", "</thought>"];
+        const OPEN_TAGS: &[&str] = &["<think>", "<thought>", "```reasoning", "```thinking"];
 
         self.pending.push_str(chunk);
         loop {
-            let tags = if self.in_thinking { CLOSE_TAGS } else { OPEN_TAGS };
-            if let Some((pos, tag)) = Self::find_earliest(&self.pending, tags) {
-                if pos > 0 {
-                    emit(&self.pending[..pos], self.in_thinking);
+            if self.in_thinking {
+                let close = self.close_tag.unwrap_or("</think>");
+                if let Some(pos) = self.pending.find(close) {
+                    if pos > 0 {
+                        emit(&self.pending[..pos], true);
+                    }
+                    self.pending.drain(..pos + close.len());
+                    self.in_thinking = false;
+                    self.close_tag = None;
+                } else {
+                    let keep = Self::partial_suffix_len(&self.pending, &[close]);
+                    let emit_len = self.pending.len() - keep;
+                    if emit_len > 0 {
+                        emit(&self.pending[..emit_len], true);
+                        self.pending.drain(..emit_len);
+                    }
+                    break;
                 }
-                self.pending.drain(..pos + tag.len());
-                self.in_thinking = !self.in_thinking;
+            } else if let Some((pos, open, close)) = Self::find_earliest_open(&self.pending) {
+                if pos > 0 {
+                    emit(&self.pending[..pos], false);
+                }
+                self.pending.drain(..pos + open.len());
+                if close == "```" {
+                    if self.pending.starts_with("\r\n") {
+                        self.pending.drain(..2);
+                    } else if self.pending.starts_with('\n') {
+                        self.pending.drain(..1);
+                    }
+                }
+                self.in_thinking = true;
+                self.close_tag = Some(close);
             } else {
-                let keep = Self::partial_suffix_len(&self.pending, tags);
+                let keep = Self::partial_suffix_len(&self.pending, OPEN_TAGS);
                 let emit_len = self.pending.len() - keep;
                 if emit_len > 0 {
-                    emit(&self.pending[..emit_len], self.in_thinking);
+                    emit(&self.pending[..emit_len], false);
                     self.pending.drain(..emit_len);
                 }
                 break;
@@ -1443,6 +1477,29 @@ impl ThinkTagParser {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_think_tag_parser_handles_fences_and_preserves_inner_code_blocks() {
+        let run = |chunks: &[&str]| {
+            let mut p = ThinkTagParser::new();
+            let (mut think, mut ans) = (String::new(), String::new());
+            let mut push = |s: &str, is_t: bool| if is_t { think.push_str(s); } else { ans.push_str(s); };
+            for c in chunks { p.feed(c, &mut push); }
+            p.flush(&mut push);
+            (think, ans)
+        };
+        let (t1, a1) = run(&["```rea", "soning\nSimple greeting\n```hi!"]);
+        assert_eq!(t1, "Simple greeting\n");
+        assert_eq!(a1, "hi!");
+
+        let (t2, a2) = run(&["<think>check ```rust\nfn a(){}\n```</think>ok"]);
+        assert_eq!(t2, "check ```rust\nfn a(){}\n```");
+        assert_eq!(a2, "ok");
+
+        let (t3, a3) = run(&["```rust\nfn main() {}\n```"]);
+        assert_eq!(t3, "");
+        assert_eq!(a3, "```rust\nfn main() {}\n```");
+    }
 
     #[test]
     fn test_sanitize_tool_pairing_removes_orphans_and_unmatched() {

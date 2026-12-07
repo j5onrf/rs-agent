@@ -52,7 +52,8 @@
   body.font-inter .ans-body h2, body.font-inter .ans-body h3, body.font-inter .ans-body h4 { letter-spacing: -0.02em; }
   button, input, select, textarea, [tabindex] { font: inherit; color: inherit; outline: none; }
   input::placeholder, textarea::placeholder { color: var(--muted); opacity: 0.82; }
-  #msg-input::placeholder { opacity: 0.48; }
+  #msg-input:placeholder-shown { overflow: hidden; }
+  #msg-input::placeholder { opacity: 0.48; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   button:focus-visible, [tabindex]:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 70%, transparent); outline-offset: 2px; }
   button:disabled { opacity: 0.42; cursor: not-allowed; filter: none; }
   .app { display: flex; flex-direction: column; height: 100vh; }
@@ -60,6 +61,7 @@
   /* Topbar */
   .topbar, .sb-top, .rs-bar { height: 40px; min-height: 40px; background: var(--panel); display: flex; align-items: center; justify-content: space-between; padding: 0 12px; gap: 6px; flex-shrink: 0; }
   .topbar { background: var(--topbar-bg, var(--bg)); }
+  .tb-nav:disabled { opacity: .3; cursor: default; }
   .sb-top { justify-content: flex-start; padding-right: 10px; }
   .rs-bar { justify-content: flex-end; }
   .tb-left, .tb-right { display: flex; align-items: center; gap: 6px; min-width: 0; }
@@ -75,8 +77,8 @@
   #tb-proj strong, #tb-proj-mini strong { overflow: hidden; text-overflow: ellipsis; }
   #tb-proj-mini { cursor: pointer; display: none; }
   #tb-proj-mini:hover, #tb-ch:hover, #tb-spd:hover, #tb-ctx:hover { background: var(--topbar-hover, color-mix(in srgb, var(--text) 13%, var(--bg))); border-color: transparent; }
-  #btn-open-proj, #btn-open-task { display: none; }
-  .main:has(#sidebar-left.hidden) #btn-open-proj, .main:has(#sidebar-left.hidden) #tb-proj-mini { display: inline-flex; }
+  #btn-open-proj, #btn-open-task, #tb-prev, #tb-next { display: none; }
+  .main:has(#sidebar-left.hidden) #btn-open-proj, .main:has(#sidebar-left.hidden) #tb-proj-mini, .main:has(#sidebar-left.hidden) #tb-prev, .main:has(#sidebar-left.hidden) #tb-next { display: inline-flex; }
   .main:has(#sidebar-right.hidden) #btn-open-task { display: inline-flex; }
   #tb-bg-pill { cursor: pointer; }
   #tb-bg-pill:hover { background: var(--topbar-hover, color-mix(in srgb, var(--text) 13%, var(--bg))); border-color: transparent; }
@@ -656,6 +658,8 @@
       <header class="topbar">
         <div class="tb-left">
           <button class="btn btn-sm btn-icon" id="btn-open-proj" aria-label="Show sidebar"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="11" rx="2"/><line x1="6" y1="2.5" x2="6" y2="13.5"/></svg></button>
+          <button class="btn btn-sm btn-icon tb-nav" id="tb-prev" aria-label="Previous project"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3 5 8l5 5"/></svg></button>
+          <button class="btn btn-sm btn-icon tb-nav" id="tb-next" aria-label="Next project"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 3 5 5-5 5"/></svg></button>
           <button type="button" class="tele" id="tb-proj-mini">—</button>
           <span class="tele" id="tb-profile" style="display:none;"></span>
           <span class="tele" id="tb-git" style="display:none;"><span class="git-dot" id="tb-git-dot"></span><span id="tb-git-txt"></span></span>
@@ -1651,6 +1655,14 @@ function renderAll() {
   // Projects list (filtered by visibility)
   const hiddenSet = new Set(STATE.ui_prefs?.hidden_projects || []);
   const shownProjects = STATE.projects.filter((p) => !hiddenSet.has(p.name));
+  const navIdx = shownProjects.findIndex((p) => p.name === ap.name);
+  [["tb-prev", -1], ["tb-next", 1]].forEach(([id, d]) => {
+    const t = navIdx < 0 ? (d > 0 ? shownProjects[0] : undefined) : shownProjects[navIdx + d];
+    const b = $(id);
+    b.disabled = !t;
+    b.title = t ? `${d < 0 ? "Previous" : "Next"}: ${projDisplay(t.name)}` : (d < 0 ? "First project" : "Last project");
+    b.onclick = t ? () => loadState(t.name) : null;
+  });
 
   const plist = $("proj-list");
   plist.innerHTML = "";
