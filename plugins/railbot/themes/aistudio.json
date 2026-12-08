@@ -13,7 +13,7 @@
   "user_border": "rgba(255, 255, 255, 0.06)",
   "user_radius": "18px",
   "user_pad": "8px 16px",
-  "composer_radius": "26px",
+  "composer_radius": "16px",
   "composer_highlight": false,
   "code_bg": "#161719",
   "icon_color": "#d4d4d4",
@@ -24,5 +24,9 @@
   "heading_tracking": "-0.02em",
   "line_height": "1.6",
   "chat_width": "976px",
-  "composer_mode": "full"
+  "composer_mode": "full",
+  "hover": "#2e3033",
+  "composer_border": "transparent",
+  "active_bg": "#282a2c",
+  "active_border": "transparent"
 }
