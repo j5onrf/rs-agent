@@ -116,6 +116,12 @@
   .btn-icon:hover { background: var(--topbar-hover, var(--hover)); border-color: transparent; color: var(--text); }
   :is(.topbar, .sb-top, .rs-bar) .btn-icon { background: transparent; border: 1px solid transparent; border-radius: 999px; color: var(--tb-icon, var(--text)); width: 26px; height: 26px; padding: 0; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; transition: background .12s, color .12s, border-color .12s; }
   :is(.topbar, .sb-top, .rs-bar) .btn-icon:hover { background: var(--topbar-hover, color-mix(in srgb, var(--text) 13%, var(--bg))); color: var(--text); border-color: transparent; }
+  body.hud-pills :is(#tb-proj, #tb-proj-mini, #tb-profile, #tb-git, #tb-bg-pill, #tb-ch, #tb-spd, #tb-ctx, .diff-pill) { background: var(--card); border: 1px solid var(--border); padding: 2px 9px; }
+  body.hud-pills #tb-proj { padding: 2px 9px; border: 1px solid var(--border); }
+  body.hud-pills :is(#tb-proj-mini, #tb-ch, #tb-spd, #tb-ctx, .diff-pill):hover { background: var(--hover); border-color: var(--border); }
+  body.hud-pills #tb-bg-pill:hover { background: var(--hover); border-color: color-mix(in srgb, var(--cyan) 45%, var(--border)); }
+  body.hud-pills :is(.topbar, .sb-top, .rs-bar) .btn-icon { background: var(--card); border-color: var(--border); color: var(--icon-color, var(--muted)); }
+  body.hud-pills :is(.topbar, .sb-top, .rs-bar) .btn-icon:hover { background: var(--hover); color: var(--text); border-color: color-mix(in srgb, var(--accent) 30%, var(--border)); }
   .btn-send-circle { width: 30px; height: 30px; border-radius: 50%; border: 1.5px solid color-mix(in srgb, var(--text) 26%, var(--border)); background: color-mix(in srgb, var(--bg) 35%, var(--card)); color: color-mix(in srgb, var(--text) 78%, var(--muted)); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; flex-shrink: 0; transition: background .12s, border-color .12s, color .12s, filter .12s; }
   .btn-send-circle:hover { border-color: color-mix(in srgb, var(--text) 45%, var(--border)); background: var(--hover); color: var(--text); }
   .btn-send-circle.ready { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
@@ -1020,12 +1026,11 @@ const isProjectStreaming = (name) => LIVE_STREAMS.has(name);
 let skillFilter = "";
 let noctaliaBrowse = false, noctaliaSource = "core", noctaliaMode = "dark", noctaliaFilter = "", noctaliaCore = null, noctaliaCommunity = null, noctaliaWarn = "", noctaliaBusy = "";
 
-const BUILTIN_THEMES = [
-  { id:"eldritch", name:"Eldritch", tag:"default", mode:"dark", bg:"#212337", panel:"#292b40", card:"#323449", border:"#454759", text:"#ebfafa", muted:"#a4b1cd", accent:"#37f499", cyan:"#04d1f9" }
-];
+const BUILTIN_THEMES = [];
+const FALLBACK_THEME = { id:"fallback", name:"Default", mode:"dark", bg:"#191919", panel:"#1f1f1f", card:"#252525", border:"#2e2e2e", text:"#e5e7eb", muted:"#8b92a0", accent:"#87a9ff", cyan:"#87a9ff" };
 
 const DEFAULT_APPEARANCE = {
-  theme: "eldritch",
+  theme: "custom:eldritch",
   uiFont: "Theme",
   uiSize: 14,
   codeFont: "JetBrains Mono",
@@ -1042,6 +1047,7 @@ const DEFAULT_APPEARANCE = {
   streamFade: true,
   streamResponse: true,
   compactComposer: "auto",
+  hudPills: "auto",
   diffView: "sidebar"
 };
 
@@ -1055,7 +1061,7 @@ function hexLum(hex) {
 function getAppearance() {
   try {
     const c = { ...DEFAULT_APPEARANCE, ...JSON.parse((localStorage.getItem("railbot_appearance") ?? localStorage.getItem("rs_rail_appearance")) || "{}") };
-    if (c.theme === "custom:eldritch") c.theme = "eldritch";
+    if (c.theme === "eldritch") c.theme = "custom:eldritch";
     if (c.theme === "hydro") c.theme = "custom:hydro";
     if (c.theme === "pitch-dark" || c.theme === "dark-default") c.theme = "custom:dark-default";
     if (c.theme === "pure-light") c.theme = "custom:pure-light";
@@ -1128,17 +1134,23 @@ function brandMarkSvg(c, ap, size = 17) {
 }
 
 const normCc = (v) => (v === true || v === "compact" || v === "on") ? "on" : (v === "off" || v === "full" ? "off" : "auto");
+const normHp = (v) => (v === true || v === "on" || v === "pills") ? "on" : (v === false || v === "off" || v === "flat" ? "off" : "auto");
+function fallbackTheme() {
+  const list = allThemes();
+  return list.find((x) => x.id === "custom:eldritch") || list[0] || FALLBACK_THEME;
+}
 function resolveTheme(cfg = getAppearance(), cache = false) {
-  let t = allThemes().find((x) => x.id === cfg.theme);
+  const list = allThemes();
+  let t = list.find((x) => x.id === cfg.theme);
   if (t) {
     if (cache) localStorage.setItem("railbot_theme_cache", JSON.stringify(t));
-  } else {
+  } else if (!Array.isArray(STATE?.themes)) {
     try {
       const cached = JSON.parse((localStorage.getItem("railbot_theme_cache") ?? localStorage.getItem("rs_rail_theme_cache")) || "null");
       if (cached && cached.id === cfg.theme) t = cached;
     } catch {}
   }
-  return t || BUILTIN_THEMES[0];
+  return t || fallbackTheme();
 }
 function syncComposerMode(cfg = getAppearance(), t = resolveTheme(cfg)) {
   const userMode = normCc(cfg.compactComposer);
@@ -1157,6 +1169,8 @@ function applyAppearance(next) {
   const t = resolveTheme(cfg, Boolean(next));
   document.body.dataset.botIcon = (cfg.logoStyle || "a") === "a" ? "mono" : "solid";
   document.body.dataset.botAnim = cfg.showDesc === false ? "off" : (["blink","pulse","large","dash","nod","off"].includes(cfg.botAnim) ? cfg.botAnim : "off");
+  const hpUser = normHp(cfg.hudPills);
+  document.body.classList.toggle("hud-pills", hpUser === "auto" ? (t?.hud_pills === true || t?.hud_pills === "on" || t?.hud_pills === "pills") : hpUser === "on");
   const sig = JSON.stringify([cfg, t]);
   if (sig === lastAppearanceSig) {
     renderBrandLogo(cfg);
@@ -3667,9 +3681,10 @@ function renderModalTab() {
                 setTimeout(() => { db.classList.remove("arm"); db.textContent = "✕"; }, 2200);
                 return;
               }
+              const wasActive = getAppearance().theme === customId;
               await api("/api/themes/delete", { id: customId });
-              if (getAppearance().theme === customId) applyAppearance({ theme: "eldritch" });
               await loadState();
+              if (wasActive) applyAppearance({ theme: fallbackTheme().id });
             };
           }
           list.appendChild(row);
@@ -3688,7 +3703,7 @@ function renderModalTab() {
 
     const buildCard = (t) => {
       const card = document.createElement("div");
-      card.className = "theme-card" + (ap.theme === t.id ? " active" : "");
+      card.className = "theme-card" + (resolveTheme(ap).id === t.id ? " active" : "");
       card.setAttribute("role", "button");
       card.tabIndex = 0;
       const tag = t.source === "custom" ? `custom ${t.mode}` : `${t.tag || "core"} ${t.mode}`;
@@ -3705,9 +3720,10 @@ function renderModalTab() {
             setTimeout(() => { db.classList.remove("arm"); db.textContent = "✕"; }, 2200);
             return;
           }
+          const wasActive = getAppearance().theme === t.id;
           await api("/api/themes/delete", { id: t.id });
-          if (getAppearance().theme === t.id) applyAppearance({ theme: "eldritch" });
           await loadState();
+          if (wasActive) applyAppearance({ theme: fallbackTheme().id });
         };
       }
       return card;
@@ -3716,7 +3732,7 @@ function renderModalTab() {
     pane.innerHTML = "";
     const thHead = document.createElement("div");
     thHead.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:8px;";
-    thHead.innerHTML = `<div><div style="font-weight:600">Themes</div><div class="muted">Core + custom <code>themes/*.json</code></div></div><div style="display:flex;gap:6px;"><button class="btn btn-sm" id="btn-browse-noctalia">+ Noctalia</button><button class="btn btn-sm" id="btn-reload-themes">Reload</button></div>`;
+    thHead.innerHTML = `<div><div style="font-weight:600">Themes</div><div class="muted">Custom <code>themes/*.json</code></div></div><div style="display:flex;gap:6px;"><button class="btn btn-sm" id="btn-browse-noctalia">+ Noctalia</button><button class="btn btn-sm" id="btn-reload-themes">Reload</button></div>`;
     pane.appendChild(thHead);
     $("btn-browse-noctalia").onclick = () => { noctaliaBrowse = true; noctaliaSource = "core"; noctaliaWarn = ""; renderModalTab(); };
     $("btn-reload-themes").onclick = async () => { await loadState(); applyAppearance(); renderModalTab(); };
@@ -3742,14 +3758,15 @@ function renderModalTab() {
       && (ap.streamFade !== false) === DEFAULT_APPEARANCE.streamFade
       && (ap.streamResponse !== false) === DEFAULT_APPEARANCE.streamResponse
       && normCc(ap.compactComposer) === DEFAULT_APPEARANCE.compactComposer
+      && normHp(ap.hudPills) === DEFAULT_APPEARANCE.hudPills
       && (ap.diffView || DEFAULT_APPEARANCE.diffView) === DEFAULT_APPEARANCE.diffView;
     const ctrlHead = document.createElement("div");
     ctrlHead.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:2px;";
     ctrlHead.innerHTML = `<div><div style="font-weight:600">Interface &amp; Layout</div><div class="muted">Fonts, logo, RailBot style, and sidebar density</div></div><button class="btn btn-sm" id="btn-reset-appearance" ${isApDef ? "disabled" : ""}>↺ Reset defaults</button>`;
     pane.appendChild(ctrlHead);
     $("btn-reset-appearance").onclick = async () => {
-      const { uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, botAnim, showDesc, showThink, showAttach, showMic, voiceAutoSend, autoHideScroll, streamFade, streamResponse, compactComposer, diffView } = DEFAULT_APPEARANCE;
-      applyAppearance({ uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, botAnim, showDesc, showThink, showAttach, showMic, voiceAutoSend, autoHideScroll, streamFade, streamResponse, compactComposer, diffView });
+      const { uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, botAnim, showDesc, showThink, showAttach, showMic, voiceAutoSend, autoHideScroll, streamFade, streamResponse, compactComposer, hudPills, diffView } = DEFAULT_APPEARANCE;
+      applyAppearance({ uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, botAnim, showDesc, showThink, showAttach, showMic, voiceAutoSend, autoHideScroll, streamFade, streamResponse, compactComposer, hudPills, diffView });
       try { await api("/api/settings/ui", { bot_mode: true }); } catch {}
       await loadState();
     };
@@ -3758,7 +3775,7 @@ function renderModalTab() {
     uiRow.className = "setting-row";
     const uiSz = ap.uiSize || DEFAULT_APPEARANCE.uiSize;
     const curFont = (!ap.uiFont || ap.uiFont === "Theme") ? "Theme" : (ap.uiFont === "Inter") ? "Inter" : ((ap.uiFont === "JetBrains Mono" || ap.uiFont === "Terminal") ? "JetBrains Mono" : "Geist");
-    const curThemeObj = allThemes().find((x) => x.id === ap.theme);
+    const curThemeObj = resolveTheme(ap);
     const fontSub = curFont === "Theme"
       ? (curThemeObj?.font_family ? `Theme: ${curThemeObj.font_family.replace(/["']/g, "")}` : "Theme default (Inter fallback)")
       : "Overrides theme font";
@@ -3933,6 +3950,20 @@ function renderModalTab() {
     $("btn-cc-auto").onclick = () => { applyAppearance({ compactComposer: "auto" }); renderModalTab(); };
     $("btn-cc-full").onclick = () => { applyAppearance({ compactComposer: "off" }); renderModalTab(); };
     $("btn-cc-compact").onclick = () => { applyAppearance({ compactComposer: "on" }); renderModalTab(); };
+
+    const hpRow = document.createElement("div");
+    hpRow.className = "setting-row";
+    const curHp = normHp(ap.hudPills);
+    hpRow.innerHTML = `<div><strong>Topbar Pills</strong><div class="muted">Pill borders on HUD chips and topbar icons (Auto follows theme)</div></div>
+      <div style="display:flex;gap:4px;" class="rs-tabs">
+        <button class="rs-tab ${curHp === "auto" ? "active" : ""}" id="btn-hp-auto">Auto</button>
+        <button class="rs-tab ${curHp === "on" ? "active" : ""}" id="btn-hp-on">On</button>
+        <button class="rs-tab ${curHp === "off" ? "active" : ""}" id="btn-hp-off">Off</button>
+      </div>`;
+    pane.appendChild(hpRow);
+    $("btn-hp-auto").onclick = () => { applyAppearance({ hudPills: "auto" }); renderModalTab(); };
+    $("btn-hp-on").onclick = () => { applyAppearance({ hudPills: "on" }); renderModalTab(); };
+    $("btn-hp-off").onclick = () => { applyAppearance({ hudPills: "off" }); renderModalTab(); };
 
     const dvRow = document.createElement("div");
     dvRow.className = "setting-row";

@@ -1,0 +1,13 @@
+{
+  "name": "Eldritch",
+  "mode": "dark",
+  "bg": "#212337",
+  "panel": "#292b40",
+  "card": "#323449",
+  "border": "#454759",
+  "text": "#ebfafa",
+  "muted": "#a4b1cd",
+  "accent": "#37f499",
+  "cyan": "#04d1f9",
+  "hud_pills": true
+}

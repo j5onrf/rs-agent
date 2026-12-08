@@ -7904,6 +7904,7 @@ mod theme_passthrough_tests {
             "composer_border": "rgba(255, 255, 255, 0.10)",
             "composer_highlight": false,
             "composer_mode": "full",
+            "hud_pills": true,
             "bad_css": "#000; background: url(x)"
         }).to_string()).unwrap();
         let parsed = parse_theme_json_file(&f).unwrap();
@@ -7912,6 +7913,7 @@ mod theme_passthrough_tests {
         assert_eq!(parsed["composer_border"], "rgba(255, 255, 255, 0.10)");
         assert_eq!(parsed["composer_highlight"], false);
         assert_eq!(parsed["composer_mode"], "full");
+        assert_eq!(parsed["hud_pills"], true);
         assert!(parsed.get("bad_css").is_none());
         let _ = fs::remove_dir_all(&dir);
     }
