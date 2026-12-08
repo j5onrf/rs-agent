@@ -45,12 +45,23 @@ if [ ! -f "$BIN" ]; then
     cargo build --release --manifest-path "$PLUGIN_DIR/Cargo.toml"
 fi
 
-if ! curl -sf "http://127.0.0.1:$PORT/api/health" >/dev/null 2>&1; then
-    nohup "$BIN" >"${XDG_RUNTIME_DIR:-/tmp}/railbot-$(id -u).log" 2>&1 &
-    for _ in $(seq 1 20); do
-        curl -sf "http://127.0.0.1:$PORT/api/health" >/dev/null 2>&1 && break
-        sleep 0.1
+LOG_FILE="${XDG_RUNTIME_DIR:-/tmp}/railbot-$(id -u).log"
+if ! curl -sf --noproxy '*' "http://127.0.0.1:$PORT/api/health" >/dev/null 2>&1; then
+    nohup setsid "$BIN" >"$LOG_FILE" 2>&1 </dev/null &
+    SRV_PID=$!
+    ready=0
+    for _ in $(seq 1 100); do
+        if curl -sf --noproxy '*' "http://127.0.0.1:$PORT/api/health" >/dev/null 2>&1; then
+            ready=1
+            break
+        fi
+        kill -0 "$SRV_PID" 2>/dev/null || break
+        sleep 0.05
     done
+    if [ "$ready" -ne 1 ]; then
+        tail -n 20 "$LOG_FILE" >&2 || true
+        exit 1
+    fi
 fi
 
 PROJ=""

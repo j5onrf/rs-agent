@@ -298,7 +298,7 @@
   body.sb-auto .stream:not(:hover), body.sb-auto .proj-list:not(:hover), body.sb-auto .file-list:not(:hover), body.sb-auto .modal-pane:not(:hover), body.sb-auto .dir-list:not(:hover) { scrollbar-color: transparent transparent; }
   body.sb-auto .stream:not(:hover)::-webkit-scrollbar-thumb, body.sb-auto .proj-list:not(:hover)::-webkit-scrollbar-thumb, body.sb-auto .file-list:not(:hover)::-webkit-scrollbar-thumb, body.sb-auto .modal-pane:not(:hover)::-webkit-scrollbar-thumb, body.sb-auto .dir-list:not(:hover)::-webkit-scrollbar-thumb { background: transparent; }
   body.sb-auto .stream { scrollbar-gutter: stable both-edges; padding-inline: 12px; }
-  .turn-wrap { max-width: 820px; width: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+  .turn-wrap { max-width: var(--chat-max-w, 820px); width: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
   .msg-user { position: relative; align-self: flex-end; background: var(--user-bg); border: 1px solid var(--user-border); color: var(--user-text); padding: var(--user-pad, 8px 12px); border-radius: var(--user-radius, 8px); max-width: 85%; width: fit-content; white-space: pre-wrap; overflow-wrap: anywhere; line-height: var(--user-lh, 1.5); }
   .msg-rewind { position: absolute; top: 4px; left: -26px; width: 24px; height: 22px; background: transparent; border: none; color: var(--dim); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; opacity: 0; transition: opacity .12s, color .12s; padding: 0; }
   .msg-user:hover .msg-rewind, .msg-rewind:focus-visible { opacity: 0.85; }
@@ -472,7 +472,7 @@
   .tool-brief { color: var(--muted); }
   .tool-summary { color: var(--dim); font-size: var(--code-size); padding: 0 10px 6px 12px; font-family: var(--mono); }
   .tool-err { color: var(--err-text); }
-  .err-card { max-width: 820px; width: 100%; margin: 0 auto; border: 1px solid rgba(239,68,68,.42); background: var(--del-bg); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+  .err-card { max-width: var(--chat-max-w, 820px); width: 100%; margin: 0 auto; border: 1px solid rgba(239,68,68,.42); background: var(--del-bg); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
   .err-msg { color: var(--err-text); font-family: var(--mono); font-size: var(--code-size); white-space: pre-wrap; word-break: break-word; }
   .err-acts { display: flex; justify-content: flex-end; }
   .rescue-bar { display: flex; align-items: center; gap: 6px; margin: 6px 0 0; flex-wrap: wrap; }
@@ -508,7 +508,7 @@
 
   /* Composer */
   .composer-wrap { position: absolute; left: 0; right: 10px; bottom: 0; z-index: 6; padding: 10px 14px 16px 24px; background: var(--bg); }
-  .composer { position: relative; max-width: 820px; margin: 0 auto; background: var(--card); border: 1px solid var(--comp-border, color-mix(in srgb, var(--border) 82%, transparent)); border-radius: var(--comp-radius, 12px); padding: 11px 13px 10px; display: flex; flex-direction: column; gap: 6px; transition: border-color .15s, box-shadow .15s; }
+  .composer { position: relative; max-width: var(--chat-max-w, 820px); margin: 0 auto; background: var(--card); border: 1px solid var(--comp-border, color-mix(in srgb, var(--border) 82%, transparent)); border-radius: var(--comp-radius, 12px); padding: 11px 13px 10px; display: flex; flex-direction: column; gap: 6px; transition: border-color .15s, box-shadow .15s; }
   .composer:focus-within { border-color: var(--comp-focus-border, color-mix(in srgb, var(--accent) 52%, var(--border))); box-shadow: var(--comp-focus-shadow, 0 0 0 3px color-mix(in srgb, var(--accent) 11%, transparent)); }
   .img-strip { display: none; gap: 6px; flex-wrap: wrap; }
   .img-strip.open { display: flex; }
@@ -1048,6 +1048,7 @@ const DEFAULT_APPEARANCE = {
   streamResponse: true,
   compactComposer: "auto",
   hudPills: "auto",
+  chatWidth: "auto",
   zoom: 100,
   diffView: "sidebar"
 };
@@ -1136,6 +1137,12 @@ function brandMarkSvg(c, ap, size = 17) {
 
 const normCc = (v) => (v === true || v === "compact" || v === "on") ? "on" : (v === "off" || v === "full" ? "off" : "auto");
 const normHp = (v) => (v === true || v === "on" || v === "pills") ? "on" : (v === false || v === "off" || v === "flat" ? "off" : "auto");
+const normCw = (v) => {
+  const s = String(v ?? "").trim().toLowerCase();
+  if (s === "compact" || s === "768" || s === "768px" || s === "narrow") return "compact";
+  if (s === "full" || s === "wide" || s === "none") return "full";
+  return /^\d{3,4}(px)?$/.test(s) ? (s.endsWith("px") ? s : `${s}px`) : "auto";
+};
 function fallbackTheme() {
   const list = allThemes();
   return list.find((x) => x.id === "custom:eldritch") || list[0] || FALLBACK_THEME;
@@ -1249,6 +1256,9 @@ function applyAppearance(next) {
   root.setProperty("--mono", codeMap[cfg.codeFont] || codeMap["JetBrains Mono"]);
   root.setProperty("--ui-size", `${cfg.uiSize || 14}px`);
   root.setProperty("--code-size", `${cfg.codeSize}px`);
+  const cwUser = normCw(cfg.chatWidth);
+  const cwMode = cwUser === "auto" ? normCw(t?.chat_width) : cwUser;
+  root.setProperty("--chat-max-w", cwMode === "full" ? "none" : (cwMode === "compact" ? "768px" : (cwMode === "auto" ? "820px" : cwMode)));
   root.setProperty("--letter-spacing", (useThemeFont && t.letter_spacing) ? t.letter_spacing : (usesInter ? "-0.008em" : "normal"));
   root.setProperty("--font-features", (useThemeFont && t.font_features) ? t.font_features : (usesInter ? '"cv02", "cv03", "cv04", "cv05", "cv11"' : "normal"));
   root.setProperty("--prose-lh", (useThemeFont && t.line_height) ? t.line_height : (usesInter ? "1.6" : "1.55"));
@@ -3764,6 +3774,7 @@ function renderModalTab() {
       && (ap.streamResponse !== false) === DEFAULT_APPEARANCE.streamResponse
       && normCc(ap.compactComposer) === DEFAULT_APPEARANCE.compactComposer
       && normHp(ap.hudPills) === DEFAULT_APPEARANCE.hudPills
+      && normCw(ap.chatWidth) === DEFAULT_APPEARANCE.chatWidth
       && (ap.zoom || 100) === DEFAULT_APPEARANCE.zoom
       && (ap.diffView || DEFAULT_APPEARANCE.diffView) === DEFAULT_APPEARANCE.diffView;
     const ctrlHead = document.createElement("div");
@@ -3771,59 +3782,45 @@ function renderModalTab() {
     ctrlHead.innerHTML = `<div><div style="font-weight:600">Interface &amp; Layout</div><div class="muted">Fonts, logo, RailBot style, and sidebar density</div></div><button class="btn btn-sm" id="btn-reset-appearance" ${isApDef ? "disabled" : ""}>↺ Reset defaults</button>`;
     pane.appendChild(ctrlHead);
     $("btn-reset-appearance").onclick = async () => {
-      const { uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, botAnim, showDesc, showThink, showAttach, showMic, voiceAutoSend, autoHideScroll, streamFade, streamResponse, compactComposer, hudPills, zoom, diffView } = DEFAULT_APPEARANCE;
-      applyAppearance({ uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, botAnim, showDesc, showThink, showAttach, showMic, voiceAutoSend, autoHideScroll, streamFade, streamResponse, compactComposer, hudPills, zoom, diffView });
+      const { uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, botAnim, showDesc, showThink, showAttach, showMic, voiceAutoSend, autoHideScroll, streamFade, streamResponse, compactComposer, hudPills, chatWidth, zoom, diffView } = DEFAULT_APPEARANCE;
+      applyAppearance({ uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, botAnim, showDesc, showThink, showAttach, showMic, voiceAutoSend, autoHideScroll, streamFade, streamResponse, compactComposer, hudPills, chatWidth, zoom, diffView });
       try { await api("/api/settings/ui", { bot_mode: true }); } catch {}
       await loadState();
     };
 
-    const uiRow = document.createElement("div");
-    uiRow.className = "setting-row";
     const uiSz = ap.uiSize || DEFAULT_APPEARANCE.uiSize;
+    const cdSz = ap.codeSize || 12;
     const curFont = (!ap.uiFont || ap.uiFont === "Theme") ? "Theme" : (ap.uiFont === "Inter") ? "Inter" : ((ap.uiFont === "JetBrains Mono" || ap.uiFont === "Terminal") ? "JetBrains Mono" : "Geist");
     const curThemeObj = resolveTheme(ap);
-    const fontSub = curFont === "Theme"
-      ? (curThemeObj?.font_family ? `Theme: ${curThemeObj.font_family.replace(/["']/g, "")}` : "Theme default (Inter fallback)")
-      : "Overrides theme font";
-    uiRow.innerHTML = `<div><strong>Interface Font &amp; Size</strong><div class="muted">${esc(fontSub)}</div></div>
-      <div style="display:flex;gap:6px;align-items:center;">
+    const fontSub = curFont === "Theme" ? (curThemeObj?.font_family ? `Theme: ${curThemeObj.font_family.replace(/["']/g, "")}` : "Theme default (Inter)") : "Overrides theme font";
+    const typoRow = document.createElement("div");
+    typoRow.className = "setting-row";
+    typoRow.innerHTML = `<div><strong>Typography</strong><div class="muted">${esc(fontSub)}</div></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;align-items:center;">
         <select id="ap-ui-font" class="comp-select">
           <option value="Theme" ${curFont==="Theme"?"selected":""}>Theme Default</option>
-          <option value="Geist" ${curFont==="Geist"?"selected":""}>Geist (Modern)</option>
-          <option value="Inter" ${curFont==="Inter"?"selected":""}>Inter (Clean)</option>
+          <option value="Geist" ${curFont==="Geist"?"selected":""}>Geist</option>
+          <option value="Inter" ${curFont==="Inter"?"selected":""}>Inter</option>
           <option value="JetBrains Mono" ${curFont==="JetBrains Mono"?"selected":""}>JetBrains Mono</option>
         </select>
-        <select id="ap-ui-size" class="comp-select">
-          ${[11,12,13,14,15,16].map(n => `<option value="${n}" ${uiSz===n?"selected":""}>${n}px</option>`).join("")}
-        </select>
+        <select id="ap-ui-size" class="comp-select" title="Interface font size">${[11,12,13,14,15,16].map(n => `<option value="${n}" ${uiSz===n?"selected":""}>UI ${n}px</option>`).join("")}</select>
+        <select id="ap-code-size" class="comp-select" title="Code, diffs, thinking, and tools">${[9,10,11,12,13,14,15,16].map(n => `<option value="${n}" ${cdSz===n?"selected":""}>Code ${n}px</option>`).join("")}</select>
       </div>`;
-    pane.appendChild(uiRow);
+    pane.appendChild(typoRow);
     const FONT_DEF_SZ = { "Theme": 14, "Inter": 14, "Geist": 13, "JetBrains Mono": 13 };
     $("ap-ui-font").onchange = (e) => {
-      const nextFont = e.target.value;
-      const cur = getAppearance();
-      const prevDef = FONT_DEF_SZ[cur.uiFont] || 14;
+      const nextFont = e.target.value, cur = getAppearance(), prevDef = FONT_DEF_SZ[cur.uiFont] || 14;
       const patch = { uiFont: nextFont };
       if ((cur.uiSize || prevDef) === prevDef && FONT_DEF_SZ[nextFont]) patch.uiSize = FONT_DEF_SZ[nextFont];
-      applyAppearance(patch);
-      renderModalTab();
+      applyAppearance(patch); renderModalTab();
     };
     $("ap-ui-size").onchange = (e) => applyAppearance({ uiSize: +e.target.value });
-
-    const codeRow = document.createElement("div");
-    codeRow.className = "setting-row";
-    const cdSz = ap.codeSize || 12;
-    codeRow.innerHTML = `<div><strong>Code Font Size</strong><div class="muted">Code blocks, diffs, thinking, and tools (12px = 9pt)</div></div>
-      <select id="ap-code-size" class="comp-select">
-        ${[9,10,11,12,13,14,15,16].map(n => `<option value="${n}" ${cdSz===n?"selected":""}>${n}px</option>`).join("")}
-      </select>`;
-    pane.appendChild(codeRow);
     $("ap-code-size").onchange = (e) => applyAppearance({ codeSize: +e.target.value });
 
+    const curZoom = ap.zoom || 100;
     const zoomRow = document.createElement("div");
     zoomRow.className = "setting-row";
-    const curZoom = ap.zoom || 100;
-    zoomRow.innerHTML = `<div><strong>Display Zoom</strong><div class="muted">Whole-app scale (or press <span style="font-family:var(--mono);">Ctrl +</span> / <span style="font-family:var(--mono);">Ctrl -</span>)</div></div>
+    zoomRow.innerHTML = `<div><strong>Display Zoom</strong><div class="muted">Whole-app scale (70%–160%)</div></div>
       <div style="display:flex;gap:6px;align-items:center;">
         <button type="button" class="btn btn-sm btn-icon" id="btn-zoom-out" style="width:28px;height:28px;font-size:14px;font-weight:600;" aria-label="Zoom out">−</button>
         <button type="button" class="btn btn-sm" id="btn-zoom-reset" style="min-width:54px;font-family:var(--mono);justify-content:center;" title="Click to reset">${curZoom}%</button>
@@ -3834,81 +3831,103 @@ function renderModalTab() {
     $("btn-zoom-in").onclick = () => { applyAppearance({ zoom: Math.min(160, curZoom + 10) }); renderModalTab(); };
     $("btn-zoom-reset").onclick = () => { applyAppearance({ zoom: 100 }); renderModalTab(); };
 
-    const logoRow = document.createElement("div");
-    logoRow.className = "setting-row";
-    const curLogo = ap.logoStyle || "a";
-    logoRow.innerHTML = `<div><strong>Icon Color</strong><div class="muted">Accent brand icon &amp; streaming glow, or monochrome</div></div>
-      <div style="display:flex;gap:4px;" class="rs-tabs">
-        <button class="rs-tab ${curLogo === "d" ? "active" : ""}" id="btn-logo-d">Accent</button>
-        <button class="rs-tab ${curLogo === "a" ? "active" : ""}" id="btn-logo-a">Mono</button>
+    const curCw = normCw(ap.chatWidth), curCc = normCc(ap.compactComposer), curHp = normHp(ap.hudPills);
+    const layRow = document.createElement("div");
+    layRow.className = "setting-row";
+    layRow.innerHTML = `<div><strong>Layout</strong><div class="muted">Chat width, composer bar, and topbar pills (Auto = theme)</div></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;align-items:center;">
+        <select id="ap-chat-width" class="comp-select">
+          <option value="auto" ${curCw==="auto"?"selected":""}>Width: Auto</option>
+          <option value="full" ${curCw==="full"?"selected":""}>Width: Full</option>
+          <option value="compact" ${curCw==="compact"?"selected":""}>Width: 768px</option>
+        </select>
+        <select id="ap-composer" class="comp-select">
+          <option value="auto" ${curCc==="auto"?"selected":""}>Composer: Auto</option>
+          <option value="off" ${curCc==="off"?"selected":""}>Composer: Full</option>
+          <option value="on" ${curCc==="on"?"selected":""}>Composer: Compact</option>
+        </select>
+        <select id="ap-hud-pills" class="comp-select">
+          <option value="auto" ${curHp==="auto"?"selected":""}>Pills: Auto</option>
+          <option value="on" ${curHp==="on"?"selected":""}>Pills: On</option>
+          <option value="off" ${curHp==="off"?"selected":""}>Pills: Off</option>
+        </select>
       </div>`;
-    pane.appendChild(logoRow);
-    $("btn-logo-d").onclick = () => { applyAppearance({ logoStyle: "d" }); renderModalTab(); };
-    $("btn-logo-a").onclick = () => { applyAppearance({ logoStyle: "a" }); renderModalTab(); };
+    pane.appendChild(layRow);
+    $("ap-chat-width").onchange = (e) => { applyAppearance({ chatWidth: e.target.value }); renderModalTab(); };
+    $("ap-composer").onchange = (e) => { applyAppearance({ compactComposer: e.target.value }); renderModalTab(); };
+    $("ap-hud-pills").onchange = (e) => { applyAppearance({ hudPills: e.target.value }); renderModalTab(); };
 
-    const botRow = document.createElement("div");
-    botRow.className = "setting-row";
-    const badgeMode = getBadgeMode(ap);
-    botRow.innerHTML = `<div><strong>RailBot Style</strong><div class="muted">Bot Pack finish (Vector / Plush) or text-only mark (Rail / Bot)</div></div>
-      <div style="display:flex;gap:4px;" class="rs-tabs">
-        <button class="rs-tab ${badgeMode === "vector" ? "active" : ""}" id="btn-bots-vector">Vector</button>
-        <button class="rs-tab ${badgeMode === "plush" ? "active" : ""}" id="btn-bots-plush">Plush</button>
-        <button class="rs-tab ${badgeMode === "rail" ? "active" : ""}" id="btn-bots-rail">Rail</button>
-        <button class="rs-tab ${badgeMode === "bot" ? "active" : ""}" id="btn-bots-bot">Bot</button>
-      </div>`;
-    pane.appendChild(botRow);
-
-    const featRow = document.createElement("div");
-    featRow.className = "setting-row";
-    featRow.innerHTML = `<div><strong>Peer Bot Features (/call)</strong><div class="muted">Enable /call, auto-call collaborators, and peer providers (works without icons)</div></div><button class="btn btn-sm" id="btn-bot-features">${isBotMode() ? "Enabled" : "Disabled"}</button>`;
-    pane.appendChild(featRow);
-
-    const animRow = document.createElement("div");
-    animRow.className = "setting-row";
+    const curLogo = ap.logoStyle || "a", badgeMode = getBadgeMode(ap);
     const curAnim = ["blink","pulse","large","dash","nod","off"].includes(ap.botAnim) ? ap.botAnim : "off";
     const isCompact = ap.showDesc === false;
-    const animOpts = [["blink","Blink"],["pulse","Pulse"],["large","Scan"],["dash","Dash"],["nod","Nod"],["off","Off"]];
-    animRow.innerHTML = `<div><strong>Hover Animation</strong><div class="muted">${isCompact ? "Off in Compact mode (requires Detailed sidebar)" : "Eye blink, wake pulse, scan tilt, micro-dash, nod, or off"}</div></div>
-      <div style="display:flex;gap:4px;" class="rs-tabs">${animOpts.map(([v, l]) => `<button class="rs-tab ${(isCompact ? v === "off" : curAnim === v) ? "active" : ""}" data-anim="${v}" ${isCompact ? "disabled" : ""}>${l}</button>`).join("")}</div>`;
-    pane.appendChild(animRow);
-    animRow.querySelectorAll("[data-anim]").forEach((b) => { b.onclick = () => { applyAppearance({ botAnim: b.dataset.anim }); renderModalTab(); }; });
+    const animOpts = [["off","Hover: Off"],["blink","Hover: Blink"],["pulse","Hover: Pulse"],["large","Hover: Scan"],["dash","Hover: Dash"],["nod","Hover: Nod"]];
+    const botRow = document.createElement("div");
+    botRow.className = "setting-row";
+    botRow.innerHTML = `<div><strong>RailBot &amp; Icons</strong><div class="muted">${isCompact ? "Hover requires Detailed sidebar" : "Icon style, accent/mono, and hover animation"}</div></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;align-items:center;">
+        <div class="rs-tabs">
+          <button class="rs-tab ${badgeMode==="vector"?"active":""}" id="btn-bots-vector">Vector</button>
+          <button class="rs-tab ${badgeMode==="plush"?"active":""}" id="btn-bots-plush">Plush</button>
+          <button class="rs-tab ${badgeMode==="rail"?"active":""}" id="btn-bots-rail">Rail</button>
+          <button class="rs-tab ${badgeMode==="bot"?"active":""}" id="btn-bots-bot">Bot</button>
+        </div>
+        <button class="btn btn-sm" id="btn-logo-toggle">${curLogo === "d" ? "Accent" : "Mono"}</button>
+        <select id="ap-bot-anim" class="comp-select" ${isCompact ? "disabled" : ""}>${animOpts.map(([v, l]) => `<option value="${v}" ${(isCompact ? v==="off" : curAnim===v)?"selected":""}>${l}</option>`).join("")}</select>
+      </div>`;
+    pane.appendChild(botRow);
     const setBotStyle = (microBots) => { applyAppearance({ microBots }); renderAll(); renderModalTab(); };
     $("btn-bots-vector").onclick = () => setBotStyle("vector");
     $("btn-bots-plush").onclick = () => setBotStyle("plush");
     $("btn-bots-rail").onclick = () => setBotStyle("rail");
     $("btn-bots-bot").onclick = () => setBotStyle("bot");
+    $("btn-logo-toggle").onclick = () => { applyAppearance({ logoStyle: curLogo === "d" ? "a" : "d" }); renderModalTab(); };
+    $("ap-bot-anim").onchange = (e) => { applyAppearance({ botAnim: e.target.value }); renderModalTab(); };
+
+    const curDv = (ap.diffView || DEFAULT_APPEARANCE.diffView) === "inline" ? "inline" : "sidebar";
+    const panelRow = document.createElement("div");
+    panelRow.className = "setting-row";
+    panelRow.innerHTML = `<div><strong>Panels &amp; Bots</strong><div class="muted">Sidebar density, diff view, and /call peer bots</div></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
+        <button class="btn btn-sm" id="btn-desc">Sidebar: ${ap.showDesc !== false ? "Detailed" : "Compact"}</button>
+        <button class="btn btn-sm" id="btn-diff">Diffs: ${curDv === "inline" ? "Inline" : "Sidebar"}</button>
+        <button class="btn btn-sm" id="btn-bot-features">/call Bots: ${isBotMode() ? "On" : "Off"}</button>
+      </div>`;
+    pane.appendChild(panelRow);
+    $("btn-desc").onclick = () => { applyAppearance({ showDesc: ap.showDesc === false }); renderAll(); renderModalTab(); };
+    $("btn-diff").onclick = () => { applyAppearance({ diffView: curDv === "inline" ? "sidebar" : "inline" }); renderAll(); renderModalTab(); };
     $("btn-bot-features").onclick = async () => {
-      const next = !isBotMode();
       try {
-        const res = await api("/api/settings/ui", { bot_mode: next });
+        const res = await api("/api/settings/ui", { bot_mode: !isBotMode() });
         if (STATE?.ui_prefs) STATE.ui_prefs.bot_mode = res.bot_mode;
       } catch {}
-      await loadState();
-      renderModalTab();
+      await loadState(); renderModalTab();
     };
 
-    const descRow = document.createElement("div");
-    descRow.className = "setting-row";
-    descRow.innerHTML = `<div><strong>Sidebar Density</strong><div class="muted">Show descriptions with larger sidebar icons (custom notes always show)</div></div><button class="btn btn-sm">${ap.showDesc !== false ? "Detailed" : "Compact"}</button>`;
-    descRow.querySelector("button").onclick = () => { applyAppearance({ showDesc: ap.showDesc === false }); renderAll(); };
-    pane.appendChild(descRow);
-
-    const r = document.createElement("div");
-    r.className = "setting-row";
-    r.innerHTML = `<div><strong>Auto-Expand Steps</strong><div class="muted">Expand reasoning steps by default in RailBot</div></div><button class="btn btn-sm">${ap.showThink === true ? "Expanded" : "Collapsed"}</button>`;
-    r.querySelector("button").onclick = () => { applyAppearance({ showThink: ap.showThink !== true }); renderAll(); };
-    pane.appendChild(r);
-
-    const attRow = document.createElement("div");
-    attRow.className = "setting-row";
-    attRow.innerHTML = `<div><strong>Attach Button (+)</strong><div class="muted">Show composer + button for files and images (paste still works)</div></div><button class="btn btn-sm">${ap.showAttach === true ? "Shown" : "Hidden"}</button>`;
-    attRow.querySelector("button").onclick = () => { applyAppearance({ showAttach: ap.showAttach !== true }); renderModalTab(); };
-    pane.appendChild(attRow);
+    const chatRow = document.createElement("div");
+    chatRow.className = "setting-row";
+    chatRow.innerHTML = `<div><strong>Chat &amp; Scrolling</strong><div class="muted">Streaming, steps, attach (+), scrollbars, and edge fade</div></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
+        <button class="btn btn-sm" id="btn-sr">Stream: ${ap.streamResponse !== false ? "On" : "Off"}</button>
+        <button class="btn btn-sm" id="btn-think">Steps: ${ap.showThink === true ? "Expanded" : "Collapsed"}</button>
+        <button class="btn btn-sm" id="btn-att">Attach +: ${ap.showAttach === true ? "Shown" : "Hidden"}</button>
+        <button class="btn btn-sm" id="btn-sb">Scrollbars: ${ap.autoHideScroll === true ? "Auto-Hide" : "Always"}</button>
+        <button class="btn btn-sm" id="btn-sf">Edge Fade: ${ap.streamFade === true ? "On" : "Off"}</button>
+      </div>`;
+    pane.appendChild(chatRow);
+    $("btn-sr").onclick = () => { applyAppearance({ streamResponse: ap.streamResponse === false }); renderModalTab(); };
+    $("btn-think").onclick = () => { applyAppearance({ showThink: ap.showThink !== true }); renderAll(); renderModalTab(); };
+    $("btn-att").onclick = () => { applyAppearance({ showAttach: ap.showAttach !== true }); renderModalTab(); };
+    $("btn-sb").onclick = () => { applyAppearance({ autoHideScroll: ap.autoHideScroll !== true }); renderModalTab(); };
+    $("btn-sf").onclick = () => { applyAppearance({ streamFade: ap.streamFade !== true }); renderModalTab(); };
 
     const voiceOn = isVoiceEnabled();
     const voiceRow = document.createElement("div");
     voiceRow.className = "setting-row";
-    voiceRow.innerHTML = `<div><strong>Voice Input</strong><div class="muted">Lazy on-demand transcription for phone (/voice) &amp; optional composer mic</div></div><button class="btn btn-sm" id="btn-voice-toggle">${voiceOn ? "Enabled" : "Disabled"}</button>`;
+    voiceRow.innerHTML = `<div><strong>Voice Input</strong><div class="muted">On-demand transcription for phone (/voice) &amp; mic</div></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
+        <button class="btn btn-sm" id="btn-voice-toggle">${voiceOn ? "Enabled" : "Disabled"}</button>
+        ${voiceOn ? `<button class="btn btn-sm" id="btn-voice-mic">Mic: ${ap.showMic === true ? "Shown" : "Hidden"}</button><button class="btn btn-sm" id="btn-voice-auto">Auto-Send: ${ap.voiceAutoSend === true ? "On" : "Off"}</button><button class="btn btn-sm" id="btn-copy-voice">Copy URL</button>` : ""}
+      </div>`;
     pane.appendChild(voiceRow);
     $("btn-voice-toggle").onclick = async () => {
       const next = !isVoiceEnabled();
@@ -3916,86 +3935,22 @@ function renderModalTab() {
         const res = await api("/api/settings/ui", { voice_enabled: next });
         if (!STATE.ui_prefs) STATE.ui_prefs = {};
         STATE.ui_prefs.voice_enabled = res.voice_enabled ?? next;
-        applyAppearance();
-        renderModalTab();
+        applyAppearance(); renderModalTab();
       } catch (e) { alert(e.message); }
     };
     if (voiceOn) {
-      const voiceOpts = document.createElement("div");
-      voiceOpts.className = "setting-row";
-      voiceOpts.innerHTML = `<div><strong>Voice Controls</strong><div class="muted">Phone/tablet Tailscale URL &amp; optional local mic inside ⋯</div></div><div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;"><button class="btn btn-sm" id="btn-voice-mic">Mic: ${ap.showMic === true ? "Shown" : "Hidden"}</button><button class="btn btn-sm" id="btn-voice-auto">Auto-Send: ${ap.voiceAutoSend === true ? "On" : "Off"}</button><button class="btn btn-sm" id="btn-copy-voice">Copy URL</button></div>`;
-      pane.appendChild(voiceOpts);
       $("btn-voice-mic").onclick = () => { applyAppearance({ showMic: ap.showMic !== true }); renderModalTab(); };
       $("btn-voice-auto").onclick = () => { applyAppearance({ voiceAutoSend: ap.voiceAutoSend !== true }); renderModalTab(); };
       $("btn-copy-voice").onclick = async () => {
         const b = $("btn-copy-voice");
         try {
           const r = await api("/api/voice/url");
-          const u = r.tailscale_url || `${location.origin}${r.path}`;
-          await navigator.clipboard.writeText(u);
+          await navigator.clipboard.writeText(r.tailscale_url || `${location.origin}${r.path}`);
           b.textContent = r.tailscale_url ? "Copied Tailscale!" : "Copied Path";
         } catch { b.textContent = "Error"; }
         setTimeout(() => { b.textContent = "Copy URL"; }, 1800);
       };
     }
-
-    const sbRow = document.createElement("div");
-    sbRow.className = "setting-row";
-    sbRow.innerHTML = `<div><strong>Auto-Hide Scrollbars</strong><div class="muted">Hide scrollbars at rest and reveal on hover</div></div><button class="btn btn-sm">${ap.autoHideScroll === true ? "Auto-Hide" : "Always On"}</button>`;
-    sbRow.querySelector("button").onclick = () => { applyAppearance({ autoHideScroll: ap.autoHideScroll !== true }); renderModalTab(); };
-    pane.appendChild(sbRow);
-
-    const sfRow = document.createElement("div");
-    sfRow.className = "setting-row";
-    sfRow.innerHTML = `<div><strong>Edge Fade</strong><div class="muted">Soft fade at scroll edges and above composer (off = zero extra layers)</div></div><button class="btn btn-sm">${ap.streamFade === true ? "On" : "Off"}</button>`;
-    sfRow.querySelector("button").onclick = () => { applyAppearance({ streamFade: ap.streamFade !== true }); renderModalTab(); };
-    pane.appendChild(sfRow);
-
-    const srRow = document.createElement("div");
-    srRow.className = "setting-row";
-    srRow.innerHTML = `<div><strong>Stream Response</strong><div class="muted">Live 60fps token stream (Off paints once per step for max speed)</div></div><button class="btn btn-sm">${ap.streamResponse !== false ? "On" : "Off"}</button>`;
-    srRow.querySelector("button").onclick = () => { applyAppearance({ streamResponse: ap.streamResponse === false }); renderModalTab(); };
-    pane.appendChild(srRow);
-
-    const ccRow = document.createElement("div");
-    ccRow.className = "setting-row";
-    const curCc = normCc(ap.compactComposer);
-    ccRow.innerHTML = `<div><strong>Composer</strong><div class="muted">Full on startup, compact after first turn (or lock Full/Compact)</div></div>
-      <div style="display:flex;gap:4px;" class="rs-tabs">
-        <button class="rs-tab ${curCc === "auto" ? "active" : ""}" id="btn-cc-auto">Auto</button>
-        <button class="rs-tab ${curCc === "off" ? "active" : ""}" id="btn-cc-full">Full</button>
-        <button class="rs-tab ${curCc === "on" ? "active" : ""}" id="btn-cc-compact">Compact</button>
-      </div>`;
-    pane.appendChild(ccRow);
-    $("btn-cc-auto").onclick = () => { applyAppearance({ compactComposer: "auto" }); renderModalTab(); };
-    $("btn-cc-full").onclick = () => { applyAppearance({ compactComposer: "off" }); renderModalTab(); };
-    $("btn-cc-compact").onclick = () => { applyAppearance({ compactComposer: "on" }); renderModalTab(); };
-
-    const hpRow = document.createElement("div");
-    hpRow.className = "setting-row";
-    const curHp = normHp(ap.hudPills);
-    hpRow.innerHTML = `<div><strong>Topbar Pills</strong><div class="muted">Pill borders on HUD chips and topbar icons (Auto follows theme)</div></div>
-      <div style="display:flex;gap:4px;" class="rs-tabs">
-        <button class="rs-tab ${curHp === "auto" ? "active" : ""}" id="btn-hp-auto">Auto</button>
-        <button class="rs-tab ${curHp === "on" ? "active" : ""}" id="btn-hp-on">On</button>
-        <button class="rs-tab ${curHp === "off" ? "active" : ""}" id="btn-hp-off">Off</button>
-      </div>`;
-    pane.appendChild(hpRow);
-    $("btn-hp-auto").onclick = () => { applyAppearance({ hudPills: "auto" }); renderModalTab(); };
-    $("btn-hp-on").onclick = () => { applyAppearance({ hudPills: "on" }); renderModalTab(); };
-    $("btn-hp-off").onclick = () => { applyAppearance({ hudPills: "off" }); renderModalTab(); };
-
-    const dvRow = document.createElement("div");
-    dvRow.className = "setting-row";
-    const curDv = (ap.diffView || DEFAULT_APPEARANCE.diffView) === "inline" ? "inline" : "sidebar";
-    dvRow.innerHTML = `<div><strong>Diff View</strong><div class="muted">Show file diffs inline in chat or compactly in the Diffs sidebar</div></div>
-      <div style="display:flex;gap:4px;" class="rs-tabs">
-        <button class="rs-tab ${curDv === "inline" ? "active" : ""}" id="btn-diff-inline">Inline</button>
-        <button class="rs-tab ${curDv === "sidebar" ? "active" : ""}" id="btn-diff-sidebar">Sidebar</button>
-      </div>`;
-    pane.appendChild(dvRow);
-    $("btn-diff-inline").onclick = () => { applyAppearance({ diffView: "inline" }); renderAll(); renderModalTab(); };
-    $("btn-diff-sidebar").onclick = () => { applyAppearance({ diffView: "sidebar" }); renderAll(); renderModalTab(); };
 
   }
 }
