@@ -8,12 +8,5 @@
   "text": "#e2e2e2",
   "muted": "#c6c6c6",
   "accent": "#ffffff",
-  "cyan": "#c6c6c6",
-  "user_bg": "#1f1f1f",
-  "user_border": "rgba(255, 255, 255, 0.06)",
-  "user_radius": "14px",
-  "user_pad": "8px 14px",
-  "composer_radius": "18px",
-  "icon_color": "#e2e2e2",
-  "chat_bubble": false
+  "cyan": "#c6c6c6"
 }

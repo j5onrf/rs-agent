@@ -59,7 +59,7 @@
   #msg-input::placeholder { opacity: 0.48; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   button:focus-visible, [tabindex]:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 70%, transparent); outline-offset: 2px; }
   button:disabled { opacity: 0.42; cursor: not-allowed; filter: none; }
-  .app { display: flex; flex-direction: column; height: 100vh; }
+  .app { display: flex; flex-direction: column; height: 100%; }
 
   /* Topbar */
   .topbar, .sb-top, .rs-bar { height: 40px; min-height: 40px; background: var(--panel); display: flex; align-items: center; justify-content: space-between; padding: 0 12px; gap: 6px; flex-shrink: 0; }
@@ -88,7 +88,7 @@
   .tb-hud-chip, .tb-peer-chip { cursor: pointer; transition: color .12s ease; }
   .tb-hud-chip:hover, .tb-peer-chip:hover { color: var(--accent); }
   #modal-file { z-index: 55; }
-  .file-edit-ta { width: 100%; min-height: min(65vh, 520px); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; font-family: var(--mono); font-size: 12px; color: var(--text); line-height: 1.5; resize: vertical; outline: none; tab-size: 2; box-sizing: border-box; }
+  .file-edit-ta { width: 100%; min-height: min(calc(65vh / var(--zoom, 1)), 520px); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; font-family: var(--mono); font-size: 12px; color: var(--text); line-height: 1.5; resize: vertical; outline: none; tab-size: 2; box-sizing: border-box; }
   .file-edit-ta:focus { border-color: var(--accent); }
   .bg-dot, .proj-status { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; display: inline-block; }
   .proj-status { display: none; }
@@ -531,7 +531,7 @@
   body.comp-compact .composer .queue-strip, body.comp-compact .composer .img-strip { flex-basis: 100%; }
   body.comp-compact .composer textarea { flex: 1 1 180px; width: auto; min-width: 140px; min-height: 24px; padding: 4px 0; line-height: 1.4; }
   body.comp-compact .comp-bar { flex: 0 1 auto; max-width: 100%; margin-left: auto; min-height: 30px; }
-  body.comp-compact #btn-model-pill { max-width: min(210px, 40vw); }
+  body.comp-compact #btn-model-pill { max-width: min(210px, calc(40vw / var(--zoom, 1))); }
   #skills-bar { display: contents; }
   #btn-model-pill { max-width: min(300px, 100%); gap: 0.75ch; overflow: hidden; }
   .mp-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: color-mix(in srgb, var(--text) 86%, var(--muted)); font-weight: 500; }
@@ -548,7 +548,7 @@
   .roots-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .comp-drawer .pop { left: auto; right: 0; }
   .pop-wrap { position: relative; display: inline-flex; }
-  .pop { position: absolute; bottom: calc(100% + 6px); left: 0; min-width: 168px; max-height: min(320px, 55vh); overflow-y: auto; background: var(--panel); border: 1px solid var(--modal-border, var(--border)); border-radius: 10px; padding: 4px; display: none; flex-direction: column; gap: 1px; box-shadow: 0 12px 28px rgba(0,0,0,.32); z-index: 30; }
+  .pop { position: absolute; bottom: calc(100% + 6px); left: 0; min-width: 168px; max-height: min(320px, calc(55vh / var(--zoom, 1))); overflow-y: auto; background: var(--panel); border: 1px solid var(--modal-border, var(--border)); border-radius: 10px; padding: 4px; display: none; flex-direction: column; gap: 1px; box-shadow: 0 12px 28px rgba(0,0,0,.32); z-index: 30; }
   .pop.open { display: flex; }
   .pop button { background: transparent; border: none; border-radius: 6px; padding: 6px 9px; text-align: left; font: inherit; font-size: 12px; color: var(--muted); cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 12px; white-space: nowrap; }
   .pop button:hover, .pop button.on { background: var(--hover); color: var(--text); }
@@ -567,7 +567,7 @@
   .skill-chip.off:hover { opacity: 1; color: var(--text); background: var(--hover); }
   .chip-x { opacity: .65; font-size: 10px; line-height: 1; padding: 0 1px; }
   .chip-x:hover { opacity: 1; color: var(--err-text); }
-  .ac-pop { position: absolute; bottom: calc(100% + 8px); left: 0; right: 0; max-height: min(220px, 40vh); overflow-y: auto; background: var(--panel); border: 1px solid var(--modal-border, var(--border)); border-radius: 10px; padding: 5px; display: none; flex-direction: column; gap: 2px; box-shadow: 0 14px 32px rgba(0,0,0,.5); z-index: 30; }
+  .ac-pop { position: absolute; bottom: calc(100% + 8px); left: 0; right: 0; max-height: min(220px, calc(40vh / var(--zoom, 1))); overflow-y: auto; background: var(--panel); border: 1px solid var(--modal-border, var(--border)); border-radius: 10px; padding: 5px; display: none; flex-direction: column; gap: 2px; box-shadow: 0 14px 32px rgba(0,0,0,.5); z-index: 30; }
   .ac-pop.open { display: flex; }
   .ac-item { background: transparent; border: 1px solid transparent; border-radius: 6px; padding: 6px 10px; text-align: left; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); }
   .ac-item.hl, .ac-item:hover { background: var(--hover); color: var(--text); }
@@ -578,7 +578,7 @@
   /* Modals */
   .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.68); display: none; align-items: center; justify-content: center; z-index: 50; }
   .modal-backdrop.open { display: flex; }
-  .modal { width: 760px; max-width: 94vw; height: 540px; max-height: 88vh; background: var(--panel); border: 1px solid var(--modal-border, var(--border)); border-radius: 12px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,.6); }
+  .modal { width: 760px; max-width: calc(94vw / var(--zoom, 1)); height: 540px; max-height: calc(88vh / var(--zoom, 1)); background: var(--panel); border: 1px solid var(--modal-border, var(--border)); border-radius: 12px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,.6); }
   .modal-head { padding: 12px 16px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; font-weight: 600; }
   #modal-bot .modal-head, #modal-file .modal-head, #modal-actions .modal-head { border-bottom: none; }
   #modal-settings .modal { flex-direction: row; }
@@ -638,7 +638,7 @@
   .dir-row { background: transparent; border: none; border-radius: 5px; padding: 4px 7px; text-align: left; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 8px; font-family: var(--mono); font-size: 11.5px; color: var(--text); }
   .dir-row:hover { background: var(--hover); }
   .muted { color: var(--muted); font-size: 12px; }
-  .empty-state { margin: auto; padding-bottom: 8vh; text-align: center; color: var(--muted); max-width: 780px; line-height: 1.55; }
+  .empty-state { margin: auto; padding-bottom: calc(8vh / var(--zoom, 1)); text-align: center; color: var(--muted); max-width: 780px; line-height: 1.55; }
   .empty-title { display: inline-flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 14px; font-size: 2.35rem; font-weight: 600; letter-spacing: -0.025em; line-height: 1.2; color: var(--text); text-wrap: balance; }
   .empty-icon { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
   .empty-sub { font-size: 12px; color: var(--muted); opacity: 0.68; margin-top: 6px; text-wrap: balance; }
@@ -656,8 +656,8 @@
       <div class="sec-head">
         <button type="button" class="sec-lbl" id="btn-projects-nav">Projects</button>
         <div style="display:flex;align-items:center;gap:2px;">
-          <button type="button" class="btn btn-sm btn-icon" id="btn-profiles-nav" aria-label="Profiles"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="5.2" r="2.4"/><path d="M3.2 13.2c.7-2.4 2.6-3.6 4.8-3.6s4.1 1.2 4.8 3.6"/></svg></button>
-          <button type="button" class="btn btn-sm btn-icon" id="btn-new-proj" aria-label="New Workspace"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="8" y1="3.5" x2="8" y2="12.5"/><line x1="3.5" y1="8" x2="12.5" y2="8"/></svg></button>
+          <button type="button" class="btn btn-sm btn-icon" id="btn-profiles-nav" aria-label="Profiles"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="5.2" r="2.4"/><path d="M3.2 13.2c.7-2.4 2.6-3.6 4.8-3.6s4.1 1.2 4.8 3.6"/></svg></button>
+          <button type="button" class="btn btn-sm btn-icon" id="btn-new-proj" aria-label="New Workspace"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="8" y1="3.5" x2="8" y2="12.5"/><line x1="3.5" y1="8" x2="12.5" y2="8"/></svg></button>
         </div>
       </div>
       <div class="proj-list" id="proj-list"></div>
@@ -799,7 +799,7 @@
 
 <!-- Actions Manager Modal -->
 <div class="modal-backdrop" id="modal-actions">
-  <div class="modal" style="width:460px;height:auto;max-height:82vh;">
+  <div class="modal" style="width:460px;height:auto;max-height:calc(82vh / var(--zoom, 1));">
     <div class="modal-head">
       <span>Manage Actions</span>
       <button class="btn btn-sm btn-icon" id="btn-close-actions" aria-label="Close">✕</button>
@@ -834,7 +834,7 @@
 
 <!-- New Project Modal -->
 <div class="modal-backdrop" id="modal-new-proj">
-  <div class="modal" style="width:460px;height:auto;max-height:86vh;">
+  <div class="modal" style="width:460px;height:auto;max-height:calc(86vh / var(--zoom, 1));">
     <div class="modal-head">
       <span>New Workspace</span>
       <button class="btn btn-sm btn-icon" id="btn-close-new-proj" aria-label="Close">✕</button>
@@ -875,7 +875,7 @@
 
 <!-- Extra Folder Access Modal -->
 <div class="modal-backdrop" id="modal-roots">
-  <div class="modal" style="width:480px;height:auto;max-height:86vh;">
+  <div class="modal" style="width:480px;height:auto;max-height:calc(86vh / var(--zoom, 1));">
     <div class="modal-head">
       <span>Folder Access — <span id="mr-proj">—</span></span>
       <button class="btn btn-sm btn-icon" id="btn-close-mr" aria-label="Close">✕</button>
@@ -913,7 +913,7 @@
 
 <!-- Micro-Bot Picker Modal -->
 <div class="modal-backdrop" id="modal-bot">
-  <div class="modal" style="width:460px;height:auto;max-height:84vh;">
+  <div class="modal" style="width:460px;height:auto;max-height:calc(84vh / var(--zoom, 1));">
     <div class="modal-head">
       <span id="mb-title">RailBot</span>
       <button class="btn btn-sm btn-icon" id="btn-close-bot" aria-label="Close">✕</button>
@@ -954,7 +954,7 @@
 
 <!-- Peer Call Modal -->
 <div class="modal-backdrop" id="modal-call">
-  <div class="modal" style="width:480px;height:auto;max-height:86vh;">
+  <div class="modal" style="width:480px;height:auto;max-height:calc(86vh / var(--zoom, 1));">
     <div class="modal-head">
       <span>Call Peer Bot</span>
       <button class="btn btn-sm btn-icon" id="btn-close-call" aria-label="Close">✕</button>
@@ -1044,10 +1044,11 @@ const DEFAULT_APPEARANCE = {
   showMic: false,
   voiceAutoSend: false,
   autoHideScroll: false,
-  streamFade: true,
+  streamFade: false,
   streamResponse: true,
   compactComposer: "auto",
   hudPills: "auto",
+  zoom: 100,
   diffView: "sidebar"
 };
 
@@ -1253,10 +1254,13 @@ function applyAppearance(next) {
   root.setProperty("--prose-lh", (useThemeFont && t.line_height) ? t.line_height : (usesInter ? "1.6" : "1.55"));
   root.setProperty("--user-lh", (useThemeFont && t.line_height) ? t.line_height : (usesInter ? "1.6" : "1.5"));
   root.setProperty("--heading-tracking", (useThemeFont && t.heading_tracking) ? t.heading_tracking : (usesInter ? "-0.02em" : "-0.015em"));
+  const curZoom = Math.min(160, Math.max(70, Number(cfg.zoom) || 100));
+  document.documentElement.style.zoom = curZoom === 100 ? "" : `${curZoom}%`;
+  document.documentElement.style.setProperty("--zoom", curZoom === 100 ? "" : String(curZoom / 100));
   document.body.classList.toggle("theme-dark", !isLight);
   document.body.classList.toggle("font-inter", usesInter);
   document.body.classList.toggle("sb-auto", cfg.autoHideScroll === true);
-  document.body.classList.toggle("stream-fade", cfg.streamFade !== false);
+  document.body.classList.toggle("stream-fade", cfg.streamFade === true);
   syncComposerMode(cfg);
   document.body.classList.toggle("diff-sidebar", cfg.diffView === "sidebar");
   const att = $("btn-attach");
@@ -1799,8 +1803,9 @@ function renderAll() {
       }
 
       hc.innerHTML = `<div class="ph-top"><span>${esc(dname)}</span></div><div class="ph-row"><span>Profile</span><span>${esc(p.profile_name)}</span></div><div class="ph-row"><span>Workspace</span><span>${filesTxt}</span></div>${extRow}${botRows}${gitRow}`;
-      hc.style.left = `${r.right + 8}px`;
-      hc.style.top = `${Math.min(r.top, window.innerHeight - 160)}px`;
+      const z = el.currentCSSZoom || (parseFloat(document.documentElement.style.zoom) || 100) / 100;
+      hc.style.left = `${r.right / z + 8}px`;
+      hc.style.top = `${Math.min(r.top / z, window.innerHeight / z - 160)}px`;
       hc.classList.add("open");
     };
     el.onmouseleave = () => hc.classList.remove("open");
@@ -3755,18 +3760,19 @@ function renderModalTab() {
       && (ap.showMic === true) === DEFAULT_APPEARANCE.showMic
       && (ap.voiceAutoSend === true) === DEFAULT_APPEARANCE.voiceAutoSend
       && (ap.autoHideScroll === true) === DEFAULT_APPEARANCE.autoHideScroll
-      && (ap.streamFade !== false) === DEFAULT_APPEARANCE.streamFade
+      && (ap.streamFade === true) === DEFAULT_APPEARANCE.streamFade
       && (ap.streamResponse !== false) === DEFAULT_APPEARANCE.streamResponse
       && normCc(ap.compactComposer) === DEFAULT_APPEARANCE.compactComposer
       && normHp(ap.hudPills) === DEFAULT_APPEARANCE.hudPills
+      && (ap.zoom || 100) === DEFAULT_APPEARANCE.zoom
       && (ap.diffView || DEFAULT_APPEARANCE.diffView) === DEFAULT_APPEARANCE.diffView;
     const ctrlHead = document.createElement("div");
     ctrlHead.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:2px;";
     ctrlHead.innerHTML = `<div><div style="font-weight:600">Interface &amp; Layout</div><div class="muted">Fonts, logo, RailBot style, and sidebar density</div></div><button class="btn btn-sm" id="btn-reset-appearance" ${isApDef ? "disabled" : ""}>↺ Reset defaults</button>`;
     pane.appendChild(ctrlHead);
     $("btn-reset-appearance").onclick = async () => {
-      const { uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, botAnim, showDesc, showThink, showAttach, showMic, voiceAutoSend, autoHideScroll, streamFade, streamResponse, compactComposer, hudPills, diffView } = DEFAULT_APPEARANCE;
-      applyAppearance({ uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, botAnim, showDesc, showThink, showAttach, showMic, voiceAutoSend, autoHideScroll, streamFade, streamResponse, compactComposer, hudPills, diffView });
+      const { uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, botAnim, showDesc, showThink, showAttach, showMic, voiceAutoSend, autoHideScroll, streamFade, streamResponse, compactComposer, hudPills, zoom, diffView } = DEFAULT_APPEARANCE;
+      applyAppearance({ uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, botAnim, showDesc, showThink, showAttach, showMic, voiceAutoSend, autoHideScroll, streamFade, streamResponse, compactComposer, hudPills, zoom, diffView });
       try { await api("/api/settings/ui", { bot_mode: true }); } catch {}
       await loadState();
     };
@@ -3813,6 +3819,20 @@ function renderModalTab() {
       </select>`;
     pane.appendChild(codeRow);
     $("ap-code-size").onchange = (e) => applyAppearance({ codeSize: +e.target.value });
+
+    const zoomRow = document.createElement("div");
+    zoomRow.className = "setting-row";
+    const curZoom = ap.zoom || 100;
+    zoomRow.innerHTML = `<div><strong>Display Zoom</strong><div class="muted">Whole-app scale (or press <span style="font-family:var(--mono);">Ctrl +</span> / <span style="font-family:var(--mono);">Ctrl -</span>)</div></div>
+      <div style="display:flex;gap:6px;align-items:center;">
+        <button type="button" class="btn btn-sm btn-icon" id="btn-zoom-out" style="width:28px;height:28px;font-size:14px;font-weight:600;" aria-label="Zoom out">−</button>
+        <button type="button" class="btn btn-sm" id="btn-zoom-reset" style="min-width:54px;font-family:var(--mono);justify-content:center;" title="Click to reset">${curZoom}%</button>
+        <button type="button" class="btn btn-sm btn-icon" id="btn-zoom-in" style="width:28px;height:28px;font-size:14px;font-weight:600;" aria-label="Zoom in">+</button>
+      </div>`;
+    pane.appendChild(zoomRow);
+    $("btn-zoom-out").onclick = () => { applyAppearance({ zoom: Math.max(70, curZoom - 10) }); renderModalTab(); };
+    $("btn-zoom-in").onclick = () => { applyAppearance({ zoom: Math.min(160, curZoom + 10) }); renderModalTab(); };
+    $("btn-zoom-reset").onclick = () => { applyAppearance({ zoom: 100 }); renderModalTab(); };
 
     const logoRow = document.createElement("div");
     logoRow.className = "setting-row";
@@ -3927,8 +3947,8 @@ function renderModalTab() {
 
     const sfRow = document.createElement("div");
     sfRow.className = "setting-row";
-    sfRow.innerHTML = `<div><strong>Edge Fade</strong><div class="muted">Soft fade at scroll edges and above composer (off = zero extra layers)</div></div><button class="btn btn-sm">${ap.streamFade !== false ? "On" : "Off"}</button>`;
-    sfRow.querySelector("button").onclick = () => { applyAppearance({ streamFade: ap.streamFade === false }); renderModalTab(); };
+    sfRow.innerHTML = `<div><strong>Edge Fade</strong><div class="muted">Soft fade at scroll edges and above composer (off = zero extra layers)</div></div><button class="btn btn-sm">${ap.streamFade === true ? "On" : "Off"}</button>`;
+    sfRow.querySelector("button").onclick = () => { applyAppearance({ streamFade: ap.streamFade !== true }); renderModalTab(); };
     pane.appendChild(sfRow);
 
     const srRow = document.createElement("div");
