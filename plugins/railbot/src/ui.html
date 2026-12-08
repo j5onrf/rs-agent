@@ -632,8 +632,9 @@
   .dir-row { background: transparent; border: none; border-radius: 5px; padding: 4px 7px; text-align: left; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 8px; font-family: var(--mono); font-size: 11.5px; color: var(--text); }
   .dir-row:hover { background: var(--hover); }
   .muted { color: var(--muted); font-size: 12px; }
-  .empty-state { margin: auto; padding-bottom: 8vh; text-align: center; color: var(--muted); max-width: 560px; line-height: 1.55; }
-  .empty-title { font-size: 22px; font-weight: 600; letter-spacing: -0.02em; color: var(--text); text-wrap: balance; }
+  .empty-state { margin: auto; padding-bottom: 8vh; text-align: center; color: var(--muted); max-width: 780px; line-height: 1.55; }
+  .empty-title { display: inline-flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 14px; font-size: 2.35rem; font-weight: 600; letter-spacing: -0.025em; line-height: 1.2; color: var(--text); text-wrap: balance; }
+  .empty-icon { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
   .empty-sub { font-size: 12px; color: var(--muted); opacity: 0.68; margin-top: 6px; text-wrap: balance; }
 </style>
 </head>
@@ -642,27 +643,27 @@
   <div class="main">
     <aside class="sidebar-left" id="sidebar-left">
       <div class="sb-top">
-        <button class="btn btn-sm btn-icon" id="btn-toggle-proj" aria-label="Toggle sidebar"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="11" rx="2"/><line x1="6" y1="2.5" x2="6" y2="13.5"/></svg></button>
+        <button class="btn btn-sm btn-icon" id="btn-toggle-proj" aria-label="Toggle sidebar"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="11" rx="2"/><line x1="6" y1="2.5" x2="6" y2="13.5"/></svg></button>
         <button type="button" class="brand" id="btn-brand-settings"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path id="brand-path" d="M 7.2 3.5 L 12.7 8 L 7.2 12.5 L 3.7 12.5" stroke="currentColor"/></svg></button>
         <span class="tele" id="tb-proj">—</span>
       </div>
       <div class="sec-head">
         <button type="button" class="sec-lbl" id="btn-projects-nav">Projects</button>
         <div style="display:flex;align-items:center;gap:2px;">
-          <button type="button" class="btn btn-sm btn-icon" id="btn-profiles-nav" aria-label="Profiles"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="5.2" r="2.4"/><path d="M3.2 13.2c.7-2.4 2.6-3.6 4.8-3.6s4.1 1.2 4.8 3.6"/></svg></button>
-          <button type="button" class="btn btn-sm btn-icon" id="btn-new-proj" aria-label="New Workspace"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="8" y1="3.5" x2="8" y2="12.5"/><line x1="3.5" y1="8" x2="12.5" y2="8"/></svg></button>
+          <button type="button" class="btn btn-sm btn-icon" id="btn-profiles-nav" aria-label="Profiles"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="5.2" r="2.4"/><path d="M3.2 13.2c.7-2.4 2.6-3.6 4.8-3.6s4.1 1.2 4.8 3.6"/></svg></button>
+          <button type="button" class="btn btn-sm btn-icon" id="btn-new-proj" aria-label="New Workspace"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="8" y1="3.5" x2="8" y2="12.5"/><line x1="3.5" y1="8" x2="12.5" y2="8"/></svg></button>
         </div>
       </div>
       <div class="proj-list" id="proj-list"></div>
       <div class="sb-foot">
-        <button class="btn btn-sm btn-icon" id="btn-settings" aria-label="Settings"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
+        <button class="btn btn-sm btn-icon" id="btn-settings" aria-label="Settings"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
       </div>
     </aside>
 
     <section class="center">
       <header class="topbar">
         <div class="tb-left">
-          <button class="btn btn-sm btn-icon" id="btn-open-proj" aria-label="Show sidebar"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="11" rx="2"/><line x1="6" y1="2.5" x2="6" y2="13.5"/></svg></button>
+          <button class="btn btn-sm btn-icon" id="btn-open-proj" aria-label="Show sidebar"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="11" rx="2"/><line x1="6" y1="2.5" x2="6" y2="13.5"/></svg></button>
           <button class="btn btn-sm btn-icon tb-nav" id="tb-prev" aria-label="Previous project"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3 5 8l5 5"/></svg></button>
           <button class="btn btn-sm btn-icon tb-nav" id="tb-next" aria-label="Next project"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 3 5 5-5 5"/></svg></button>
           <button type="button" class="tele" id="tb-proj-mini">—</button>
@@ -678,7 +679,7 @@
             <span class="ctx-tip" id="tb-ctx-tip"></span>
           </span>
           <button type="button" class="tele diff-pill" id="tb-diffs" title="Toggle session diffs"></button>
-          <button class="btn btn-sm btn-icon" id="btn-open-task" aria-label="Show workspace panel"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="11" rx="2"/><line x1="10" y1="2.5" x2="10" y2="13.5"/></svg></button>
+          <button class="btn btn-sm btn-icon" id="btn-open-task" aria-label="Show workspace panel"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="11" rx="2"/><line x1="10" y1="2.5" x2="10" y2="13.5"/></svg></button>
         </div>
       </header>
       <div class="stream" id="stream">
@@ -723,7 +724,7 @@
     <aside class="sidebar-right hidden" id="sidebar-right">
       <div class="rs-bar">
         <button type="button" class="tele diff-pill" id="rs-diffs-pill" title="Toggle Diffs / Files"></button>
-        <button class="btn btn-sm btn-icon" id="btn-toggle-task" aria-label="Toggle workspace panel"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="11" rx="2"/><line x1="10" y1="2.5" x2="10" y2="13.5"/></svg></button>
+        <button class="btn btn-sm btn-icon" id="btn-toggle-task" aria-label="Toggle workspace panel"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="11" rx="2"/><line x1="10" y1="2.5" x2="10" y2="13.5"/></svg></button>
       </div>
       <div class="rs-top">
         <div class="rs-head">
@@ -732,8 +733,8 @@
             <button type="button" class="rs-tab" id="rs-tab-diffs">0 diffs</button>
           </div>
           <div style="display:flex;gap:3px;align-items:center;">
-            <button class="btn btn-sm btn-icon" id="btn-reset" aria-label="Reset session" style="display:none;"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9L2.5 5.7"/><path d="M2.5 2.5v3.2h3.2"/></svg></button>
-            <button class="btn btn-sm btn-icon" id="btn-export-md" aria-label="Export .md"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v7.5"/><path d="M5 7l3 3 3-3"/><path d="M3 12.5h10"/></svg></button>
+            <button class="btn btn-sm btn-icon" id="btn-reset" aria-label="Reset session" style="display:none;"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9L2.5 5.7"/><path d="M2.5 2.5v3.2h3.2"/></svg></button>
+            <button class="btn btn-sm btn-icon" id="btn-export-md" aria-label="Export .md"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v7.5"/><path d="M5 7l3 3 3-3"/><path d="M3 12.5h10"/></svg></button>
           </div>
         </div>
         <div class="file-list" id="file-list"></div>
@@ -1040,7 +1041,7 @@ const DEFAULT_APPEARANCE = {
   autoHideScroll: false,
   streamFade: true,
   streamResponse: true,
-  compactComposer: false,
+  compactComposer: "auto",
   diffView: "sidebar"
 };
 
@@ -1112,31 +1113,48 @@ function renderBrandLogo(cfg) {
     btn.removeAttribute("title");
     btn.removeAttribute("aria-label");
   }
-  if (ap && iconsOn) {
-    btn.innerHTML = botSvg(ap.name, 17, isMono ? "currentColor" : "var(--accent)");
-  } else {
-    const stroke = isMono ? "currentColor" : "var(--accent)";
-    btn.innerHTML = getBadgeMode(c) === "bot"
-      ? `<svg width="16" height="16" viewBox="0 0 16 16" style="display:block;color:${stroke}" aria-hidden="true"><path d="M4.7 11.9L2.2 9.4V5.0L5.4 1.8H10.6L13.8 5.0V9.4L11.3 11.9" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linejoin="miter"/><path fill="currentColor" d="M4.3 5.5Q5.7 5.9 6.8 6.5Q5.2 6.8 4.3 5.5ZM11.7 5.5Q10.3 5.9 9.2 6.5Q10.8 6.8 11.7 5.5Z"/><rect x="5.4" y="8.2" width="1.4" height="6.2" rx="0.2" fill="currentColor"/><rect x="9.2" y="8.2" width="1.4" height="6.2" rx="0.2" fill="currentColor"/></svg>`
-      : `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path id="brand-path" d="M 7.2 3.5 L 12.7 8 L 7.2 12.5 L 3.7 12.5" stroke="${stroke}"/></svg>`;
-  }
+  btn.innerHTML = brandMarkSvg(c, ap, 17);
 }
 
-let lastAppearanceSig = "";
+function brandMarkSvg(c, ap, size = 17) {
+  const isMono = (c.logoStyle || "a") === "a";
+  const color = isMono ? "currentColor" : "var(--accent)";
+  if (ap && showBotIcons(c)) return botSvg(ap.name, size, color);
+  const s = Math.max(16, size - 1);
+  const pid = size === 17 ? ' id="brand-path"' : "";
+  return getBadgeMode(c) === "bot"
+    ? `<svg width="${s}" height="${s}" viewBox="0 0 16 16" style="display:block;color:${color}" aria-hidden="true"><path d="M4.7 11.9L2.2 9.4V5.0L5.4 1.8H10.6L13.8 5.0V9.4L11.3 11.9" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linejoin="miter"/><path fill="currentColor" d="M4.3 5.5Q5.7 5.9 6.8 6.5Q5.2 6.8 4.3 5.5ZM11.7 5.5Q10.3 5.9 9.2 6.5Q10.8 6.8 11.7 5.5Z"/><rect x="5.4" y="8.2" width="1.4" height="6.2" rx="0.2" fill="currentColor"/><rect x="9.2" y="8.2" width="1.4" height="6.2" rx="0.2" fill="currentColor"/></svg>`
+    : `<svg width="${s}" height="${s}" viewBox="0 0 16 16" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path${pid} d="M 7.2 3.5 L 12.7 8 L 7.2 12.5 L 3.7 12.5" stroke="${color}"/></svg>`;
+}
 
-function applyAppearance(next) {
-  const cfg = next ? { ...getAppearance(), ...next } : getAppearance();
-  if (next) localStorage.setItem("railbot_appearance", JSON.stringify(cfg));
+const normCc = (v) => (v === true || v === "compact" || v === "on") ? "on" : (v === "off" || v === "full" ? "off" : "auto");
+function resolveTheme(cfg = getAppearance(), cache = false) {
   let t = allThemes().find((x) => x.id === cfg.theme);
   if (t) {
-    if (next) localStorage.setItem("railbot_theme_cache", JSON.stringify(t));
+    if (cache) localStorage.setItem("railbot_theme_cache", JSON.stringify(t));
   } else {
     try {
       const cached = JSON.parse((localStorage.getItem("railbot_theme_cache") ?? localStorage.getItem("rs_rail_theme_cache")) || "null");
       if (cached && cached.id === cfg.theme) t = cached;
     } catch {}
   }
-  if (!t) t = BUILTIN_THEMES[0];
+  return t || BUILTIN_THEMES[0];
+}
+function syncComposerMode(cfg = getAppearance(), t = resolveTheme(cfg)) {
+  const userMode = normCc(cfg.compactComposer);
+  // Defer to theme composer_mode ("full" | "compact") only while user setting is "auto".
+  const mode = userMode === "auto" && t?.composer_mode ? normCc(t.composer_mode) : userMode;
+  const compact = mode === "on" || (mode === "auto" && !$("empty-state"));
+  const changed = document.body.classList.contains("comp-compact") !== compact;
+  document.body.classList.toggle("comp-compact", compact);
+  if (changed) { resizeInput(); syncStreamPad(); }
+}
+let lastAppearanceSig = "";
+
+function applyAppearance(next) {
+  const cfg = next ? { ...getAppearance(), ...next } : getAppearance();
+  if (next) localStorage.setItem("railbot_appearance", JSON.stringify(cfg));
+  const t = resolveTheme(cfg, Boolean(next));
   document.body.dataset.botIcon = (cfg.logoStyle || "a") === "a" ? "mono" : "solid";
   document.body.dataset.botAnim = cfg.showDesc === false ? "off" : (["blink","pulse","large","dash","nod","off"].includes(cfg.botAnim) ? cfg.botAnim : "off");
   const sig = JSON.stringify([cfg, t]);
@@ -1225,13 +1243,15 @@ function applyAppearance(next) {
   document.body.classList.toggle("font-inter", usesInter);
   document.body.classList.toggle("sb-auto", cfg.autoHideScroll === true);
   document.body.classList.toggle("stream-fade", cfg.streamFade !== false);
-  document.body.classList.toggle("comp-compact", cfg.compactComposer === true);
+  syncComposerMode(cfg);
   document.body.classList.toggle("diff-sidebar", cfg.diffView === "sidebar");
   const att = $("btn-attach");
   if (att) att.style.display = cfg.showAttach === true ? "inline-flex" : "none";
   const mic = $("btn-mic");
   if (mic) mic.style.display = (isVoiceEnabled() && cfg.showMic === true) ? "inline-flex" : "none";
   renderBrandLogo(cfg);
+  const es = $("empty-state");
+  if (es && STATE?.active_project) es.replaceWith(createEmpty());
   resizeInput();
   syncStreamPad();
 }
@@ -1323,7 +1343,7 @@ function renderMarkdown(text) {
   const src = String(text || "");
   const re = /```([^\n`]*)\r?\n([\s\S]*?)```/g;
   const codeBlock = (lang, code) =>
-    `<div class="code-wrap"><div class="code-head"><span class="code-head-lang"><span class="code-head-ico">&lt;&gt;</span><span>${esc(lang.trim() || "text")}</span></span><span class="code-head-actions"><button type="button" class="code-act-btn" title="Collapse" onclick="this.closest('.code-wrap').classList.toggle('collapsed')"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></button><button type="button" class="code-act-btn" title="Copy" onclick="navigator.clipboard.writeText(this.closest('.code-wrap').querySelector('pre').innerText);const b=this;b.dataset.copied='1';setTimeout(()=>delete b.dataset.copied,1200)"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></span></div><pre>${highlightCode(code)}</pre></div>`;
+    `<div class="code-wrap"><div class="code-head"><span class="code-head-lang"><span class="code-head-ico">&lt;&gt;</span><span>${esc(lang.trim() || "text")}</span></span><span class="code-head-actions"><button type="button" class="code-act-btn" title="Collapse" onclick="this.closest('.code-wrap').classList.toggle('collapsed')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></button><button type="button" class="code-act-btn" title="Copy" onclick="navigator.clipboard.writeText(this.closest('.code-wrap').querySelector('pre').innerText);const b=this;b.dataset.copied='1';setTimeout(()=>delete b.dataset.copied,1200)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="14" height="14" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></span></div><pre>${highlightCode(code)}</pre></div>`;
   let html = "", last = 0, m;
   while ((m = re.exec(src)) !== null) {
     if (m.index > last) html += renderProseBlock(src.slice(last, m.index));
@@ -1913,7 +1933,7 @@ function renderAll() {
     const on = activeSk.length > 0;
     const chip = document.createElement("button");
     chip.className = "skill-chip" + (on ? "" : " off");
-    chip.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>`;
+    chip.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>`;
     chip.title = on ? `Skills ON: ${activeSk.join(", ")} (click to pause)` : `Skills OFF: ${pinned.join(", ")} (click to enable)`;
     chip.onclick = async () => {
       await api("/api/settings/profile", { skills_set: on ? [] : pinned });
@@ -2083,6 +2103,7 @@ function renderHistory(keepScroll = false) {
   if (!msgs.length && !live && !bgErr) {
     stream.innerHTML = "";
     stream.appendChild(createEmpty());
+    syncComposerMode();
     return;
   }
   const prevBottom = keepScroll ? (stream.scrollHeight - stream.scrollTop) : 0;
@@ -2091,6 +2112,7 @@ function renderHistory(keepScroll = false) {
   if (start >= msgs.length) start = 0;
 
   stream.innerHTML = "";
+  syncComposerMode();
   const wrap = document.createElement("div");
   wrap.className = "turn-wrap";
   if (start > 0) {
@@ -2209,7 +2231,8 @@ function createEmpty() {
   const verb = ap.is_agent ? "build" : "explore";
   const tagTxt = STATE?.ui_prefs?.project_descriptions?.[ap.name] || ap.tagline;
   const sub = tagTxt ? `<div class="empty-sub">${esc(tagTxt)}</div>` : "";
-  d.innerHTML = `<div class="empty-title">What should we ${verb} in ${esc(projDisplay(ap.name))}?</div>${sub}`;
+  const icon = `<span class="empty-icon">${brandMarkSvg(getAppearance(), ap, 36)}</span>`;
+  d.innerHTML = `<div class="empty-title">${icon}<span>What should we ${verb} in ${esc(projDisplay(ap.name))}?</span></div>${sub}`;
   return d;
 }
 
@@ -2760,6 +2783,7 @@ function createLiveAsstDom(wrap, live, block) {
 }
 
 function attachLiveStreamDom(wrap, live, skipUser = false) {
+  syncComposerMode();
   if (live.kind === "call") {
     const pending = document.createElement("div");
     pending.className = "peer-card";
@@ -3717,7 +3741,7 @@ function renderModalTab() {
       && (ap.autoHideScroll === true) === DEFAULT_APPEARANCE.autoHideScroll
       && (ap.streamFade !== false) === DEFAULT_APPEARANCE.streamFade
       && (ap.streamResponse !== false) === DEFAULT_APPEARANCE.streamResponse
-      && (ap.compactComposer === true) === DEFAULT_APPEARANCE.compactComposer
+      && normCc(ap.compactComposer) === DEFAULT_APPEARANCE.compactComposer
       && (ap.diffView || DEFAULT_APPEARANCE.diffView) === DEFAULT_APPEARANCE.diffView;
     const ctrlHead = document.createElement("div");
     ctrlHead.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:2px;";
@@ -3898,9 +3922,17 @@ function renderModalTab() {
 
     const ccRow = document.createElement("div");
     ccRow.className = "setting-row";
-    ccRow.innerHTML = `<div><strong>Compact Composer</strong><div class="muted">Single-row pill composer with inline controls</div></div><button class="btn btn-sm">${ap.compactComposer === true ? "On" : "Off"}</button>`;
-    ccRow.querySelector("button").onclick = () => { applyAppearance({ compactComposer: ap.compactComposer !== true }); renderModalTab(); };
+    const curCc = normCc(ap.compactComposer);
+    ccRow.innerHTML = `<div><strong>Composer</strong><div class="muted">Full on startup, compact after first turn (or lock Full/Compact)</div></div>
+      <div style="display:flex;gap:4px;" class="rs-tabs">
+        <button class="rs-tab ${curCc === "auto" ? "active" : ""}" id="btn-cc-auto">Auto</button>
+        <button class="rs-tab ${curCc === "off" ? "active" : ""}" id="btn-cc-full">Full</button>
+        <button class="rs-tab ${curCc === "on" ? "active" : ""}" id="btn-cc-compact">Compact</button>
+      </div>`;
     pane.appendChild(ccRow);
+    $("btn-cc-auto").onclick = () => { applyAppearance({ compactComposer: "auto" }); renderModalTab(); };
+    $("btn-cc-full").onclick = () => { applyAppearance({ compactComposer: "off" }); renderModalTab(); };
+    $("btn-cc-compact").onclick = () => { applyAppearance({ compactComposer: "on" }); renderModalTab(); };
 
     const dvRow = document.createElement("div");
     dvRow.className = "setting-row";
@@ -4043,7 +4075,7 @@ $("btn-stop").onclick = () => {
   renderQueueStrip();
   api("/api/stop", { project: apName });
 };
-const RESET_SVG = `<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9L2.5 5.7"/><path d="M2.5 2.5v3.2h3.2"/></svg>`;
+const RESET_SVG = `<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9L2.5 5.7"/><path d="M2.5 2.5v3.2h3.2"/></svg>`;
 function disarmReset() {
   const b = $("btn-reset");
   if (!b) return;

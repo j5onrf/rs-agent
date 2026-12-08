@@ -21,5 +21,6 @@
   "font_features": "\"cv02\", \"cv03\", \"cv04\", \"cv05\", \"cv08\", \"cv11\"",
   "letter_spacing": "-0.011em",
   "heading_tracking": "-0.02em",
-  "line_height": "1.6"
+  "line_height": "1.6",
+  "composer_mode": "full"
 }

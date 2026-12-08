@@ -852,18 +852,20 @@ def show_compare(limit: int = 8):
         t.add_column("Index", justify="right", style="yellow")
         t.add_column("Wall Time", justify="right")
         t.add_column("Ctx/Turn", justify="right", style="dim")
+        t.add_column("Gen t/s", justify="right", style="green")
         for d in rows:
             ts = time.strftime("%m-%d %H:%M", time.localtime(d.get("timestamp", 0)))
             acc = d.get("accuracy", 0)
             t.add_row(
                 ts,
-                str(d.get("model", "?"))[:28],
+                str(d.get("model", "?"))[:20] + (f" #{d['tag']}" if d.get("tag") else ""),
                 str(d.get("profile", "?")),
                 f"{acc:.0f}%",
                 f"{d.get('par_efficiency', 0):.0f}%",
                 f"{d.get('agent_index', 0):.1f} ({d.get('grade', '?')})",
                 f"{d.get('total_time', 0):.1f}s",
                 f"{d.get('tokens_per_turn', 0):.0f}",
+                f"{d['gen_tps']:.1f}" if d.get("gen_tps") else "-",
             )
         console.print(t)
     else:
@@ -938,6 +940,9 @@ def run_single_agentic_test(
                 with contextlib.suppress(Exception):
                     total_tokens = int(float(tok_matches[-1]) * 1000)
 
+        tps_vals = [float(x) for x in re.findall(r"@\s*([\d.]+)\s*t/s", captured_stdout)]
+        gen_tps = round(sum(tps_vals) / len(tps_vals), 2) if tps_vals else 0.0
+
         passed = False
         if not timed_out:
             try:
@@ -965,6 +970,7 @@ def run_single_agentic_test(
             "turns": turns,
             "par_turns": par_val,
             "tokens": total_tokens,
+            "gen_tps": gen_tps,
             "trace": sanitize_terminal_output(captured_stdout),
         })
 
@@ -980,6 +986,7 @@ def main():
     parser.add_argument("--core-only", action="store_true", help="Run only the original 5 core tests")
     parser.add_argument("--timeout", type=int, default=180, help="Per-test timeout in seconds (default: 180)")
     parser.add_argument("--compare", nargs="?", const=8, type=int, help="Compare recent saved trace JSON runs")
+    parser.add_argument("--tag", default="", help="Label for this run (e.g. mtp1, mtp2, nomtp)")
     args = parser.parse_args()
 
     if args.compare is not None:
@@ -1121,6 +1128,8 @@ def main():
     par_eff = (total_par_turns / total_actual_turns * 100) if total_actual_turns > 0 else 0
     avg_ctx_ps = (total_tokens / total_time) if total_time > 0 else 0
     toks_per_turn = (total_tokens / total_actual_turns) if total_actual_turns > 0 else 0
+    _g = [t["gen_tps"] for t in RUN_TRACES if t.get("gen_tps")]
+    gen_tps_avg = (sum(_g) / len(_g)) if _g else 0.0
 
     agent_index = (sum(task_scores) / len(task_scores)) if task_scores else 0.0
     grade = "A+" if agent_index >= 95 else "A" if agent_index >= 88 else "B" if agent_index >= 75 else "C" if agent_index >= 60 else "F"
@@ -1144,6 +1153,7 @@ def main():
         summary.append(f"Par Efficiency:   {par_eff:.1f}% ({total_actual_turns} actual turns / {total_par_turns} par target)\n", style="cyan")
         summary.append(f"Context Economy:  {total_tokens:,} sum final ctx (~{toks_per_turn:.0f} ctx/turn)\n", style="dim")
         summary.append(f"Wall Time:        {total_time:.2f}s total (~{avg_ctx_ps:.1f} ctx-tok/s)\n", style="dim")
+        summary.append(f"Gen Speed:        {gen_tps_avg:.1f} t/s avg (from rs-agent footer)" + (f"  [{args.tag}]" if args.tag else "") + "\n", style="cyan")
         summary.append(f"\nAgent Performance Index: {agent_index:.1f}/100 [Grade: {grade}]", style="bold yellow")
         console.print(Panel(summary, title="Conclusive Benchmark Evaluation", border_style="green" if accuracy == 100 else "yellow", box=ROUNDED, expand=False))
     else:
@@ -1170,6 +1180,8 @@ def main():
             "total_tokens": total_tokens,
             "tokens_per_turn": round(toks_per_turn, 1),
             "avg_tps": round(avg_ctx_ps, 1),
+            "gen_tps": round(gen_tps_avg, 2),
+            "tag": args.tag,
             "total_time": round(total_time, 2),
             "agent_index": round(agent_index, 1),
             "grade": grade,

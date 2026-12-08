@@ -1241,11 +1241,9 @@ struct TurnStats {
 fn rail_hud_summary(prof: &Profile, is_agent: bool) -> String {
     let mut p = prof.clone();
     p.reasoning_budget = None;
-    let s = p.hud_summary(is_agent);
-    if !is_agent && s == "no tools · pure chat" {
-        return "no tools".to_string();
-    }
-    s.split(" · ")
+    p.hud_summary(is_agent)
+        .split(" · ")
+        .filter(|part| is_agent || (*part != "no tools" && *part != "pure chat"))
         .map(|part| if part.starts_with("mcp:") { "mcp" } else { part })
         .collect::<Vec<_>>()
         .join(" · ")
@@ -7081,7 +7079,9 @@ mod tests {
         let mcp = Profile::parse("---\nmcp: browser, web\nmemory: true\n---\nhi");
         assert_eq!(rail_hud_summary(&mcp, true), "mem · mcp");
         let chat = Profile::parse("---\nreasoning_budget: 250\n---\nhi");
-        assert_eq!(rail_hud_summary(&chat, false), "no tools");
+        assert_eq!(rail_hud_summary(&chat, false), "");
+        let chat_mem = Profile::parse("---\nmemory: true\n---\nhi");
+        assert_eq!(rail_hud_summary(&chat_mem, false), "mem");
     }
     #[test]
     fn test_active_project_collabs_drops_deleted_and_hidden_projects() {
@@ -7775,6 +7775,17 @@ fn is_safe_profile_name(name: &str) -> bool {
         && !name.split('/').any(|c| c.is_empty() || c == "." || c == "..")
 }
 
+fn norm_profile_key(s: &str) -> String {
+    s.chars().filter(|c| *c != '-' && *c != '_').flat_map(|c| c.to_lowercase()).collect()
+}
+
+fn find_md_norm(dir: &Path, norm: &str) -> Option<PathBuf> {
+    fs::read_dir(dir).ok()?.flatten().map(|e| e.path()).find(|p| {
+        p.extension().and_then(|e| e.to_str()) == Some("md")
+            && p.file_stem().and_then(|s| s.to_str()).is_some_and(|s| norm_profile_key(s) == norm)
+    })
+}
+
 fn resolve_profile_file(profiles_dir: &Path, name: &str) -> Option<PathBuf> {
     if !is_safe_profile_name(name) {
         return None;
@@ -7783,20 +7794,28 @@ fn resolve_profile_file(profiles_dir: &Path, name: &str) -> Option<PathBuf> {
     if direct.is_file() {
         return Some(direct);
     }
-    if !name.contains('/') {
-        if let Ok(rd) = fs::read_dir(profiles_dir) {
-            for ent in rd.flatten() {
-                let p = ent.path();
-                if p.is_dir() && !ent.file_name().to_string_lossy().starts_with('.') {
-                    let sub = p.join(format!("{name}.md"));
-                    if sub.is_file() {
-                        return Some(sub);
-                    }
-                }
-            }
+    if let Some((cat, stem_req)) = name.split_once('/') {
+        if stem_req.contains('/') {
+            return None;
         }
+        let cat_dir = fs::read_dir(profiles_dir).ok()?.flatten().map(|e| e.path()).find(|p| {
+            p.is_dir() && p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.eq_ignore_ascii_case(cat))
+        })?;
+        return find_md_norm(&cat_dir, &norm_profile_key(stem_req));
     }
-    None
+    let subdirs: Vec<PathBuf> = fs::read_dir(profiles_dir)
+        .ok()
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.is_dir() && !p.file_name().is_some_and(|n| n.to_string_lossy().starts_with('.')))
+        .collect();
+    if let Some(exact_sub) = subdirs.iter().map(|d| d.join(format!("{name}.md"))).find(|p| p.is_file()) {
+        return Some(exact_sub);
+    }
+    let norm = norm_profile_key(name);
+    find_md_norm(profiles_dir, &norm).or_else(|| subdirs.iter().find_map(|d| find_md_norm(d, &norm)))
 }
 
 #[cfg(test)]
@@ -7822,11 +7841,15 @@ mod profile_route_tests {
         fs::create_dir_all(root.join("artcraft")).unwrap();
         fs::write(root.join("qwen4.md"), "flat").unwrap();
         fs::write(root.join("artcraft/photocraft-l.md"), "sub").unwrap();
+        fs::write(root.join("lingtiny.md"), "norm").unwrap();
 
         assert_eq!(resolve_profile_file(&root, "qwen4").unwrap(), root.join("qwen4.md"));
         assert_eq!(resolve_profile_file(&root, "photocraft-l").unwrap(), root.join("artcraft/photocraft-l.md"));
         assert_eq!(resolve_profile_file(&root, "artcraft/photocraft-l").unwrap(), root.join("artcraft/photocraft-l.md"));
         assert!(resolve_profile_file(&root, "other/photocraft-l").is_none());
+        assert_eq!(resolve_profile_file(&root, "ling-tiny").unwrap(), root.join("lingtiny.md"));
+        assert_eq!(resolve_profile_file(&root, "photocraftl").unwrap(), root.join("artcraft/photocraft-l.md"));
+        assert_eq!(resolve_profile_file(&root, "artcraft/photocraftl").unwrap(), root.join("artcraft/photocraft-l.md"));
         assert!(resolve_profile_file(&root, "/etc/passwd").is_none());
 
         let _ = fs::remove_dir_all(&root);
@@ -7880,6 +7903,7 @@ mod theme_passthrough_tests {
             "hover": "#303030",
             "composer_border": "rgba(255, 255, 255, 0.10)",
             "composer_highlight": false,
+            "composer_mode": "full",
             "bad_css": "#000; background: url(x)"
         }).to_string()).unwrap();
         let parsed = parse_theme_json_file(&f).unwrap();
@@ -7887,6 +7911,7 @@ mod theme_passthrough_tests {
         assert_eq!(parsed["hover"], "#303030");
         assert_eq!(parsed["composer_border"], "rgba(255, 255, 255, 0.10)");
         assert_eq!(parsed["composer_highlight"], false);
+        assert_eq!(parsed["composer_mode"], "full");
         assert!(parsed.get("bad_css").is_none());
         let _ = fs::remove_dir_all(&dir);
     }
