@@ -59,12 +59,12 @@ Input (CLI / RailBot HTTP+SSE / T3 ACP)
 
 ---
 
-## <img alt="" src="assets/railbot-button-e.svg" width="25" height="25" /> RailBot Surface
+## <img alt="" src="assets/railbot-button-e.svg" width="25" height="25" /> RailBot, Plugin & Standalone App
 
 [<img alt="RailBot — Local-First Desktop & Web UI" src="assets/railbot-demo2.png" />](https://j5onrf.github.io/railbot)
 
-* **Multi-Project & Peer Calls:** Run independent workspaces concurrently with background streaming, `/sub <goal>` delegation, and `/call` read-only peer consultations (`→`/`←`/`⇄` links in the topbar, per-bot providers in **Settings → Projects**).
-* **Themes & Bot Packs:** Built-in `Eldritch`, curated presets (`Claude`, `Claude Light`, `Gemini`, `ChatGPT`, `Perplexity`, `Aistudio`, `T3dark`), live `+ Noctalia` catalog (`Dark`/`Light`), `Geist`/`Inter`/`JetBrains Mono` fonts, and installable Bot Packs (`Vector` default / `Plush` / `Rail` / `Bot`, with `Off` default or `Blink`/`Pulse`/`Scan`/`Dash`/`Nod` hover animations).
+* **Multi-Project & Peer Calls:** Run independent workspaces concurrently with background streaming, `/sub <goal>` delegation, and `/call` read-only peer consultations, Rescue on Stall, (`→`/`←`/`⇄` links in the topbar, per-bot providers in **Settings → Projects**).
+* **Themes & Bot Packs:** Featured `Eldritch`, curated theme presets (`Claude`, `Claude Light`, `Gemini`, `ChatGPT`, `Perplexity`, `Aistudio`, `T3dark`), live `+ Noctalia` catalog, fonts, and installable Bot Packs.
 
 ---
 
