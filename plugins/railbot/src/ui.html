@@ -149,10 +149,26 @@
   .rs-head .btn-icon:hover { background: var(--topbar-hover, var(--hover)); color: var(--text); }
   .rs-head .btn-icon.btn-danger { width: auto; background: var(--del-bg); border-color: rgba(239,68,68,.4); color: var(--err-text); padding: 2px 9px; }
   .proj-list { flex: 1; overflow-y: auto; padding: 6px 6px 8px; }
-  .sb-foot { padding: 6px 8px 8px; display: flex; align-items: center; }
+  .sb-foot { padding: 6px 8px 8px; display: flex; align-items: center; justify-content: space-between; gap: 6px; position: relative; }
   .sb-foot .btn-icon { background: transparent; border-color: transparent; border-radius: 999px; color: var(--muted); opacity: 0; transition: opacity .15s, background .12s, color .12s; }
   .sidebar-left:hover .sb-foot .btn-icon, .sb-foot .btn-icon:focus-visible { opacity: 1; }
   .sb-foot .btn-icon:hover { opacity: 1; background: var(--topbar-hover, var(--hover)); color: var(--text); }
+  .upd-wrap { display: none; align-items: center; min-width: 0; flex: 1; justify-content: flex-end; }
+  .upd-wrap.visible { display: flex; }
+  .upd-btn { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 4px 10px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--accent) 42%, var(--border)); background: var(--accent-bg); color: var(--accent); font: inherit; font-size: 11px; font-weight: 500; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: background .12s, border-color .12s, color .12s, opacity .12s; }
+  .upd-btn:hover:not(:disabled) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 22%, var(--panel)); }
+  .upd-btn:disabled { cursor: wait; opacity: 0.85; }
+  .upd-btn.busy { border-color: var(--border); background: var(--card); color: var(--text); }
+  .upd-btn.err { border-color: rgba(239, 68, 68, .5); background: var(--del-bg); color: var(--err-text); }
+  .upd-btn.muted { border-color: var(--border); background: var(--card); color: var(--muted); cursor: default; }
+  .upd-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
+  .upd-btn.busy .upd-dot { animation: upd-pulse 1s ease-in-out infinite; }
+  @keyframes upd-pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.75); } }
+  .upd-tip { display: none; position: absolute; left: 8px; right: 8px; bottom: calc(100% + 6px); padding: 9px 10px; border-radius: 10px; background: var(--card); border: 1px solid var(--border); box-shadow: 0 10px 26px rgba(0, 0, 0, .42); font-size: 11px; line-height: 1.4; color: var(--text); z-index: 60; pointer-events: none; }
+  .upd-wrap:hover .upd-tip.ready, .upd-wrap:focus-within .upd-tip.ready { display: block; }
+  .upd-tip-title { font-weight: 600; margin-bottom: 3px; color: var(--text); }
+  .upd-tip-sub { color: var(--muted); white-space: pre-wrap; word-break: break-word; max-height: 110px; overflow: hidden; }
+  .upd-tip-warn { margin-top: 5px; color: var(--err-text); font-weight: 500; }
   .proj-item { padding: 5px 8px; border-radius: 6px; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 3px; border: 1px solid transparent; }
   .proj-item:hover { background: var(--hover); }
   .proj-item.active { background: var(--active-bg, var(--user-bg)); border-color: var(--active-border, var(--user-border)); }
@@ -663,6 +679,10 @@
       <div class="proj-list" id="proj-list"></div>
       <div class="sb-foot">
         <button class="btn btn-sm btn-icon" id="btn-settings" aria-label="Settings"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
+        <div class="upd-wrap" id="upd-wrap">
+          <div class="upd-tip" id="upd-tip" role="tooltip"></div>
+          <button type="button" class="upd-btn" id="btn-update" aria-describedby="upd-tip"></button>
+        </div>
       </div>
     </aside>
 
@@ -1049,6 +1069,7 @@ const DEFAULT_APPEARANCE = {
   compactComposer: "auto",
   hudPills: "auto",
   chatWidth: "auto",
+  greeting: "off",
   zoom: 100,
   diffView: "sidebar"
 };
@@ -1137,6 +1158,7 @@ function brandMarkSvg(c, ap, size = 17) {
 
 const normCc = (v) => (v === true || v === "compact" || v === "on") ? "on" : (v === "off" || v === "full" ? "off" : "auto");
 const normHp = (v) => (v === true || v === "on" || v === "pills") ? "on" : (v === false || v === "off" || v === "flat" ? "off" : "auto");
+const normGr = (v) => (v === "dots" || v === "ascii" || v === "off") ? v : "off";
 const normCw = (v) => {
   const s = String(v ?? "").trim().toLowerCase();
   if (s === "compact" || s === "768" || s === "768px" || s === "narrow") return "compact";
@@ -1446,6 +1468,16 @@ function openSettings(tab) {
   if (verEl && STATE?.version) {
     verEl.textContent = `v${STATE.version}`;
     verEl.style.display = "inline-flex";
+    verEl.style.cursor = "pointer";
+    verEl.title = "Click to check for updates";
+    verEl.onclick = async () => {
+      verEl.textContent = `v${STATE.version} · checking…`;
+      const info = await checkForUpdates(true);
+      if (!info) { verEl.textContent = `v${STATE.version}`; return; }
+      verEl.textContent = info.available
+        ? `v${STATE.version} → ${info.latest_version ? "v" + info.latest_version : info.ahead + " new"}`
+        : `v${STATE.version} · up to date`;
+    };
   }
   $("modal-settings").classList.add("open");
   renderModalTab();
@@ -2248,6 +2280,110 @@ function buildUserEl(text, images, uiIdx) {
   return u;
 }
 
+function mountEmptyGreeting(target, grMode, apName = "", isHalo = false) {
+  const c = document.createElement("canvas");
+  c.width = isHalo ? 76 : 170;
+  c.height = isHalo ? 76 : 170;
+  if (!isHalo) c.style.cssText = "display:block;margin:0 auto 10px;border-radius:16px;cursor:pointer;";
+  target.prepend(c);
+
+  const ctx = c.getContext("2d");
+  const GRID = isHalo ? 16 : 24, CELL = c.width / GRID;
+  let t = 0, rip = 0;
+  const RAMP = " .·:•*#%@█";
+
+  const seed = (apName || "chat").split("").reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+  const wSpd = 1.9 + (seed % 4) * 0.18;
+  const wFreq = 2.9 + (seed % 3) * 0.35;
+
+  (isHalo ? target : c).onclick = () => { rip = 1.0; };
+
+  function sdf(x, y, z, time) {
+    const r = Math.hypot(x, y, z);
+    const wave = 0.17 * (Math.sin(wFreq * x + time * wSpd) * Math.sin(wFreq * y + time * wSpd) + Math.cos(wFreq * z + time * 1.5));
+    const rWave = rip > 0.01 ? Math.sin(r * 12 - time * 8) * (rip * (isHalo ? 0.22 : 0.18)) : 0;
+    return r - 1.15 - wave - rWave;
+  }
+
+  function frame() {
+    if (!c.isConnected) return;
+    t += 0.038;
+    if (rip > 0.005) rip *= 0.94; else rip = 0;
+
+    ctx.clearRect(0, 0, c.width, c.height);
+
+    const cs = getComputedStyle(document.body);
+    const cAcc = cs.getPropertyValue("--accent").trim() || "#37f499";
+    const cCyan = cs.getPropertyValue("--cyan").trim() || "#04d1f9";
+    const cMut = cs.getPropertyValue("--muted").trim() || "#8e95a3";
+    const cDim = "rgba(56, 58, 69, 0.22)";
+
+    const cosY = Math.cos(t * 0.65), sinY = Math.sin(t * 0.65);
+    const cosX = Math.cos(t * 0.45), sinX = Math.sin(t * 0.45);
+    const lx = 0.57, ly = -0.7, lz = -0.42;
+
+    for (let gy = 0; gy < GRID; gy++) {
+      const vy = (gy / (GRID - 1) - 0.5) * 2.3;
+      for (let gx = 0; gx < GRID; gx++) {
+        const vx = (gx / (GRID - 1) - 0.5) * 2.3;
+        let ro = [0, 0, -3.2], rd = [vx, vy, 1.6];
+        const len = Math.hypot(rd[0], rd[1], rd[2]);
+        rd[0] /= len; rd[1] /= len; rd[2] /= len;
+
+        let dist = 0, hit = false, ox = 0, oy = 0, oz = 0;
+        for (let s = 0; s < (isHalo ? 22 : 24); s++) {
+          const px = ro[0] + rd[0] * dist, py = ro[1] + rd[1] * dist, pz = ro[2] + rd[2] * dist;
+          const x1 = px * cosY + pz * sinY;
+          ox = x1;
+          oy = py * cosX - (-px * sinY + pz * cosY) * sinX;
+          oz = py * sinX + (-px * sinY + pz * cosY) * cosX;
+          const d = sdf(ox, oy, oz, t);
+          if (d < 0.015) { hit = true; break; }
+          dist += d;
+          if (dist > 4.8) break;
+        }
+
+        const cx = gx * CELL + CELL / 2, cy = gy * CELL + CELL / 2;
+        if (hit) {
+          const eps = 0.02;
+          const nx = sdf(ox + eps, oy, oz, t) - sdf(ox - eps, oy, oz, t);
+          const ny = sdf(ox, oy + eps, oz, t) - sdf(ox, oy - eps, oz, t);
+          const nz = sdf(ox, oy, oz + eps, t) - sdf(ox, oy - eps, oz, t);
+          const nlen = Math.hypot(nx, ny, nz) || 1;
+          const diff = Math.max(0, -((nx/nlen)*lx + (ny/nlen)*ly + (nz/nlen)*lz));
+          const bri = Math.min(1.0, diff * 1.35);
+
+          let col = cDim;
+          if (bri > (isHalo ? 0.68 : 0.70)) col = cAcc;
+          else if (bri > (isHalo ? 0.36 : 0.38)) col = cCyan;
+          else if (bri > 0.15) col = cMut;
+
+          if (grMode === "dots" || grMode === "halo") {
+            ctx.fillStyle = col;
+            ctx.beginPath();
+            ctx.arc(cx, cy, Math.max(0.9, bri * (CELL * 0.44)), 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            const idx = Math.min(RAMP.length - 1, Math.floor(bri * (RAMP.length - 1)));
+            ctx.fillStyle = col;
+            ctx.font = `bold ${isHalo ? "8.5px" : "9px"} 'JetBrains Mono', monospace`;
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(RAMP[idx], cx, cy);
+          }
+        } else {
+          ctx.fillStyle = cDim;
+          ctx.beginPath();
+          ctx.arc(cx, cy, isHalo ? 0.65 : 0.75, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+
 function createEmpty() {
   const d = document.createElement("div");
   d.id = "empty-state";
@@ -2260,8 +2396,12 @@ function createEmpty() {
   const verb = ap.is_agent ? "build" : "explore";
   const tagTxt = STATE?.ui_prefs?.project_descriptions?.[ap.name] || ap.tagline;
   const sub = tagTxt ? `<div class="empty-sub">${esc(tagTxt)}</div>` : "";
-  const icon = `<span class="empty-icon">${brandMarkSvg(getAppearance(), ap, 36)}</span>`;
-  d.innerHTML = `<div class="empty-title">${icon}<span>What should we ${verb} in ${esc(projDisplay(ap.name))}?</span></div>${sub}`;
+  const grMode = normGr(getAppearance().greeting);
+  const iconRaw = `<span class="empty-icon">${brandMarkSvg(getAppearance(), ap, 36)}</span>`;
+
+  d.innerHTML = `<div class="empty-title">${iconRaw}<span>What should we ${verb} in ${esc(projDisplay(ap.name))}?</span></div>${sub}`;
+  if (grMode !== "off") mountEmptyGreeting(d, grMode, ap.name, false);
+
   return d;
 }
 
@@ -3775,6 +3915,7 @@ function renderModalTab() {
       && normCc(ap.compactComposer) === DEFAULT_APPEARANCE.compactComposer
       && normHp(ap.hudPills) === DEFAULT_APPEARANCE.hudPills
       && normCw(ap.chatWidth) === DEFAULT_APPEARANCE.chatWidth
+      && normGr(ap.greeting) === DEFAULT_APPEARANCE.greeting
       && (ap.zoom || 100) === DEFAULT_APPEARANCE.zoom
       && (ap.diffView || DEFAULT_APPEARANCE.diffView) === DEFAULT_APPEARANCE.diffView;
     const ctrlHead = document.createElement("div");
@@ -3782,8 +3923,8 @@ function renderModalTab() {
     ctrlHead.innerHTML = `<div><div style="font-weight:600">Interface &amp; Layout</div><div class="muted">Fonts, logo, RailBot style, and sidebar density</div></div><button class="btn btn-sm" id="btn-reset-appearance" ${isApDef ? "disabled" : ""}>↺ Reset defaults</button>`;
     pane.appendChild(ctrlHead);
     $("btn-reset-appearance").onclick = async () => {
-      const { uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, botAnim, showDesc, showThink, showAttach, showMic, voiceAutoSend, autoHideScroll, streamFade, streamResponse, compactComposer, hudPills, chatWidth, zoom, diffView } = DEFAULT_APPEARANCE;
-      applyAppearance({ uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, botAnim, showDesc, showThink, showAttach, showMic, voiceAutoSend, autoHideScroll, streamFade, streamResponse, compactComposer, hudPills, chatWidth, zoom, diffView });
+      const { uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, botAnim, showDesc, showThink, showAttach, showMic, voiceAutoSend, autoHideScroll, streamFade, streamResponse, compactComposer, hudPills, chatWidth, greeting, zoom, diffView } = DEFAULT_APPEARANCE;
+      applyAppearance({ uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, botAnim, showDesc, showThink, showAttach, showMic, voiceAutoSend, autoHideScroll, streamFade, streamResponse, compactComposer, hudPills, chatWidth, greeting, zoom, diffView });
       try { await api("/api/settings/ui", { bot_mode: true }); } catch {}
       await loadState();
     };
@@ -3831,11 +3972,16 @@ function renderModalTab() {
     $("btn-zoom-in").onclick = () => { applyAppearance({ zoom: Math.min(160, curZoom + 10) }); renderModalTab(); };
     $("btn-zoom-reset").onclick = () => { applyAppearance({ zoom: 100 }); renderModalTab(); };
 
-    const curCw = normCw(ap.chatWidth), curCc = normCc(ap.compactComposer), curHp = normHp(ap.hudPills);
+    const curCw = normCw(ap.chatWidth), curCc = normCc(ap.compactComposer), curHp = normHp(ap.hudPills), curGr = normGr(ap.greeting);
     const layRow = document.createElement("div");
     layRow.className = "setting-row";
-    layRow.innerHTML = `<div><strong>Layout</strong><div class="muted">Chat width, composer bar, and topbar pills (Auto = theme)</div></div>
+    layRow.innerHTML = `<div><strong>Layout</strong><div class="muted">Chat width, composer bar, pills, and greeting</div></div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;align-items:center;">
+        <select id="ap-greeting" class="comp-select">
+          <option value="dots" ${curGr==="dots"?"selected":""}>Greeting: Floating</option>
+          <option value="ascii" ${curGr==="ascii"?"selected":""}>Greeting: ASCII</option>
+          <option value="off" ${curGr==="off"?"selected":""}>Greeting: Off</option>
+        </select>
         <select id="ap-chat-width" class="comp-select">
           <option value="auto" ${curCw==="auto"?"selected":""}>Width: Auto</option>
           <option value="full" ${curCw==="full"?"selected":""}>Width: Full</option>
@@ -3853,6 +3999,7 @@ function renderModalTab() {
         </select>
       </div>`;
     pane.appendChild(layRow);
+    $("ap-greeting").onchange = (e) => { applyAppearance({ greeting: e.target.value }); renderModalTab(); };
     $("ap-chat-width").onchange = (e) => { applyAppearance({ chatWidth: e.target.value }); renderModalTab(); };
     $("ap-composer").onchange = (e) => { applyAppearance({ compactComposer: e.target.value }); renderModalTab(); };
     $("ap-hud-pills").onchange = (e) => { applyAppearance({ hudPills: e.target.value }); renderModalTab(); };
@@ -5225,6 +5372,177 @@ if ($("btn-mic")) $("btn-mic").onclick = async () => {
 const liveEs = new EventSource("/api/live");
 liveEs.addEventListener("voice", (e) => { try { const d = JSON.parse(e.data); if (isVoiceEnabled() && d.text) insertVoiceTranscript(d.text); } catch {} });
 window.addEventListener("pagehide", () => liveEs.close());
+let UPD_INFO = null;
+let UPD_BUSY = false;
+let UPD_BOOT_PID = null;
+
+function escUpd(s) {
+  return String(s || "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+}
+
+function renderUpdateButton(statusObj) {
+  const wrap = $("upd-wrap");
+  const btn = $("btn-update");
+  const tip = $("upd-tip");
+  if (!wrap || !btn || !tip) return;
+
+  if (statusObj && statusObj.phase && statusObj.phase !== "idle") {
+    wrap.classList.add("visible");
+    if (statusObj.phase === "error") {
+      btn.disabled = false;
+      btn.className = "upd-btn err";
+      btn.innerHTML = '<span class="upd-dot"></span><span>Retry update</span>';
+      tip.className = "upd-tip ready";
+      tip.innerHTML = `<div class="upd-tip-title">Update failed</div><div class="upd-tip-sub">${escUpd(statusObj.error || statusObj.detail || "Unknown error")}</div>`;
+      return;
+    }
+    btn.disabled = true;
+    btn.className = "upd-btn busy";
+    const labels = {
+      checking: "Checking…",
+      downloading: "Downloading…",
+      verifying: "Verifying…",
+      building: "Building…",
+      swapping: "Installing…",
+      restarting: "Restarting…",
+    };
+    btn.innerHTML = `<span class="upd-dot"></span><span>${escUpd(labels[statusObj.phase] || "Updating…")}</span>`;
+    tip.className = "upd-tip ready";
+    tip.innerHTML = `<div class="upd-tip-title">Updating RailBot</div><div class="upd-tip-sub">${escUpd(statusObj.detail || "")}</div>`;
+    return;
+  }
+
+  if (!UPD_INFO || !UPD_INFO.supported || !UPD_INFO.available || !UPD_INFO.latest_version) {
+    wrap.classList.remove("visible");
+    tip.className = "upd-tip";
+    return;
+  }
+
+  wrap.classList.add("visible");
+  btn.disabled = !UPD_INFO.can_apply;
+  btn.className = UPD_INFO.can_apply ? "upd-btn" : "upd-btn muted";
+  btn.innerHTML = `<span class="upd-dot"></span><span>Update v${escUpd(UPD_INFO.latest_version)}</span>`;
+
+  const title = `Update v${UPD_INFO.current_version} → v${UPD_INFO.latest_version}`;
+  const sub = UPD_INFO.summary || (UPD_INFO.mode === "release" ? "Prebuilt release ready to install." : `Builds release v${UPD_INFO.latest_version} and restarts.`);
+  let warn = "";
+  if (UPD_INFO.package_managed) {
+    warn = "Managed by system package manager (yay/brew). Update there.";
+  } else if ((UPD_INFO.active_runs || 0) > 0 || LIVE_STREAMS.size > 0) {
+    const n = Math.max(UPD_INFO.active_runs || 0, LIVE_STREAMS.size);
+    warn = `${n} active chat${n === 1 ? "" : "s"} will be stopped on restart.`;
+  }
+  tip.className = "upd-tip ready";
+  tip.innerHTML = `<div class="upd-tip-title">${escUpd(title)}</div><div class="upd-tip-sub">${escUpd(sub)}</div>${warn ? `<div class="upd-tip-warn">${escUpd(warn)}</div>` : ""}`;
+}
+
+async function checkForUpdates(force = false) {
+  try {
+    const h = await fetch("/api/health", { cache: "no-store" });
+    if (h.ok) {
+      const hj = await h.json();
+      if (hj && hj.pid) UPD_BOOT_PID = hj.pid;
+    }
+  } catch {}
+  try {
+    const res = await fetch(force ? "/api/update/check?force=1" : "/api/update/check", { cache: "no-store" });
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (!data || !data.supported) return null;
+    UPD_INFO = data;
+    renderUpdateButton(null);
+    return data;
+  } catch {}
+  return null;
+}
+
+async function waitForRestartAndReload(prevPid) {
+  renderUpdateButton({ phase: "restarting", detail: "Waiting for new server…" });
+  const deadline = Date.now() + 45000;
+  let sawDown = false;
+  while (Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, 300));
+    try {
+      const r = await fetch("/api/health", { cache: "no-store" });
+      if (!r.ok) { sawDown = true; continue; }
+      const j = await r.json();
+      if (j && j.status === "ok" && (sawDown || (prevPid && j.pid && j.pid !== prevPid))) {
+        window.location.reload();
+        return;
+      }
+    } catch {
+      sawDown = true;
+    }
+  }
+  UPD_BUSY = false;
+  renderUpdateButton({ phase: "error", error: "Timed out waiting for RailBot to restart. Refresh the page." });
+}
+
+if ($("btn-update")) $("btn-update").onclick = async () => {
+  if (UPD_BUSY || !UPD_INFO || !UPD_INFO.can_apply) return;
+  const activeCount = Math.max(UPD_INFO.active_runs || 0, LIVE_STREAMS.size);
+  if (activeCount > 0 && !confirm(`${activeCount} active chat${activeCount === 1 ? "" : "s"} will be interrupted and RailBot will restart. Update now?`)) {
+    return;
+  }
+  UPD_BUSY = true;
+  let prevPid = UPD_BOOT_PID;
+  try {
+    const hr = await fetch("/api/health", { cache: "no-store" });
+    if (hr.ok) { const hj = await hr.json(); if (hj?.pid) prevPid = hj.pid; }
+  } catch {}
+
+  renderUpdateButton({ phase: "checking", detail: "Starting update…" });
+  try {
+    const res = await fetch("/api/update/apply", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ force: activeCount > 0 }),
+    });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      if (j.needs_force && confirm(`${j.active_runs || 1} active chat(s) running. Stop and update now?`)) {
+        const res2 = await fetch("/api/update/apply", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ force: true }),
+        });
+        if (!res2.ok) throw new Error((await res2.json().catch(() => ({}))).error || "Failed to start update");
+      } else {
+        throw new Error(j.error || "Failed to start update");
+      }
+    }
+  } catch (e) {
+    UPD_BUSY = false;
+    renderUpdateButton({ phase: "error", error: e.message || "Update request failed" });
+    return;
+  }
+
+  for (;;) {
+    await new Promise((r) => setTimeout(r, 400));
+    try {
+      const sr = await fetch("/api/update/status", { cache: "no-store" });
+      if (!sr.ok) throw new Error("Status unavailable");
+      const st = await sr.json();
+      renderUpdateButton(st);
+      if (st.restarting || st.phase === "restarting") {
+        await waitForRestartAndReload(prevPid);
+        return;
+      }
+      if (st.phase === "error") {
+        UPD_BUSY = false;
+        return;
+      }
+      if (st.phase === "idle") {
+        UPD_BUSY = false;
+        await checkForUpdates(true);
+        return;
+      }
+    } catch {
+      await waitForRestartAndReload(prevPid);
+      return;
+    }
+  }
+};
 loadState(params.get("project") || "").then(async () => {
   if (STATE?.ui_prefs && STATE.ui_prefs.bot_mode !== isBotMode()) {
     try {
@@ -5233,6 +5551,8 @@ loadState(params.get("project") || "").then(async () => {
     } catch {}
   }
   const curId = getAppearance().theme;
+  checkForUpdates(false);
+  setInterval(() => { if (!UPD_BUSY) checkForUpdates(false); }, 3600 * 1000);
 });
 
 let lastThemeSig = "", lastThemeSync = 0;

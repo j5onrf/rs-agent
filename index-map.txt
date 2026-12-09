@@ -1,13 +1,13 @@
 # CODEBASE ARCHITECTURE MAP
 # Root: /home/j5/.config/rs-agent
 # Target: /home/j5/.config/rs-agent
-# Purpose: Sub-millisecond native Rust AI harness for local llama-server GGUF backends and frontier cloud endpoints.
+# Purpose: Sub-millisecond native Rust AI harness and shared core behind RailBot.
 # Dependencies: model-select, mimalloc, anyhow, clap, crossterm, dirs, eventsource-stream, futures-util, regex, reqwest, serde, serde_json, tokio
 # --------------------------------------------------
 
 # Active Architecture Tree:
 #   ├── Cargo.toml                       - name = "rs-agent"
-#   ├── README.md                        - Sub-millisecond native Rust AI harness for local llama-server GGUF backends and 
+#   ├── README.md                        - Sub-millisecond native Rust AI harness and shared core behind RailBot.
 #   ├── bin/ai
 #   ├── bin/git-backup                   - #!/usr/bin/env bash
 #   ├── bin/ms
@@ -30,12 +30,15 @@
 #   ├── plugins/railbot/railbot.desktop  - [Desktop Entry]
 #   ├── plugins/railbot/src/main.rs      - CLI Entrypoint & Runtime Loop
 #   ├── plugins/railbot/src/ui.html      - --bg: #0c0c0e;
-#   ├── plugins/railbot/themes/abyss.json - "name": "Abyss",
+#   ├── plugins/railbot/themes/aistudio.json - "name": "Aistudio",
+#   ├── plugins/railbot/themes/chatgpt.json - "name": "ChatGPT",
 #   ├── plugins/railbot/themes/claude.json - "name": "Claude",
-#   ├── plugins/railbot/themes/dark-default.json - "name": "Dark Default",
-#   ├── plugins/railbot/themes/darkbot.json - "name": "DarkBot",
-#   ├── plugins/railbot/themes/hydro.json - "name": "Hydro",
+#   ├── plugins/railbot/themes/claudelight.json - "name": "Claude Light",
+#   ├── plugins/railbot/themes/eldritch.json - "name": "Eldritch",
+#   ├── plugins/railbot/themes/gemini.json - "name": "Gemini",
 #   ├── plugins/railbot/themes/noctalia.json - "name": "Noctalia",
+#   ├── plugins/railbot/themes/perplexity.json - "name": "Perplexity",
+#   ├── plugins/railbot/themes/t3dark.json - "name": "T3dark",
 #   ├── plugins/t3code/Cargo.toml        - name = "t3code-bridge"
 #   ├── plugins/t3code/Readme.md         - A native Rust Agent Client Protocol (ACP) stdio bridge connecting the `rs-agent`
 #   ├── plugins/t3code/launch.sh         - #!/usr/bin/env bash
@@ -95,8 +98,6 @@
 #   ├── src/ui.rs                        - types: InputResult
 #   ├── system_instructions.md           - Global System Instructions (identical to .cursorrules or CLAUDE.md):
 #   ├── tools/eval-stack/eval-stack      - #!/usr/bin/env python3
-#   ├── tools/eval-stack/eval-stack-5-legacy - #!/usr/bin/env python3
-#   ├── tools/eval-stack/eval_trace_Qwen4-35B-A3B_qwen4_20261204_214929.json - "timestamp": 1796442569,
 #   ├── tools/git-backup/Readme.md       - # Git Snapshot Backup (`git-backup`)
 #   ├── tools/git-backup/git-backup      - #!/usr/bin/env bash
 #   ├── tools/model-select/Cargo.toml    - name = "model-select"
@@ -118,14 +119,14 @@
   L197: impl Drop for BrowserSession {
     L198: fn drop(&mut self);
   }
-  L544: async fn main();
-  L600: mod tests;
+  L546: async fn main();
+  L602: mod tests;
 ```
 
 ### `plugins/mcp/web/src/main.rs`
 ```rust
-  L301: async fn main();
-  L389: mod tests;
+  L309: async fn main();
+  L397: mod tests;
 ```
 
 ### `plugins/railbot/src/main.rs`
@@ -133,9 +134,15 @@
   L089: impl Default for RailConfig {
     L090: fn default() -> Self;
   }
-  L6189: async fn main() -> Result<()>;
-  L6210: mod tests;
-  L7312: mod voice_tests;
+  L6363: async fn main() -> Result<()>;
+  L6384: mod tests;
+  L7540: mod voice_tests;
+  L7698: mod reasoning_resolve_tests;
+  L7711: mod chat_cfg_tests;
+  L7754: mod atomic_perm_tests;
+  L7821: mod profile_route_tests;
+  L7860: mod noctalia_theme_tests;
+  L7888: mod theme_passthrough_tests;
 ```
 
 ### `plugins/t3code/src/main.rs`
@@ -175,7 +182,7 @@
   }
   L146: /* CLI */ struct Cli { command: Option<Commands>, bridge: bool }
   L163: /* CLI */ enum Commands { Init { .. }, Match { .. }, New { .. }, Handoff, Mcp { .. } }
-  L1201: async fn main() -> anyhow :: Result<()>;
+  L1199: async fn main() -> anyhow :: Result<()>;
 ```
 
 ### `tools/model-select/src/lib.rs`
@@ -240,7 +247,7 @@
     L1300: pub async fn stream_chat_raw<F>(&self, messages: &[ChatMessage], tools: Option<Value>, cancel_flag: Option<Arc<AtomicBool>>, on_chunk: F ,) -> Result<(String, Option<String>, Option<Vec<Value>>, UsageStats)>where F: FnMut(&str, bool) + Send ,;
     L1313: pub async fn stream_chat(&self, messages: &[ChatMessage], tools: Option<Value>, renderer: &mut StreamRenderer, spinner: &mut InlineSpinner ,) -> Result<(String, Option<String>, Option<Vec<Value>>, UsageStats)>;
   }
-  L1443: mod tests;
+  L1477: mod tests;
 ```
 
 ### `src/config.rs`
@@ -255,21 +262,21 @@
     L074: pub fn load_or_default<P: AsRef<Path>>(workspace: P) -> Self;
     L084: pub fn save<P: AsRef<Path>>(&self, workspace: P) -> Result<()>;
   }
-  L096: pub struct ContextCeilings { pub max_tokens: usize, pub line_ceiling: usize, pub char_cap: usize, ... (5 fields) }
-  L105: pub fn get_env_path() -> PathBuf;
-  L109: pub fn parse_local_port(env_content: &str) -> Option<u16>;
-  L113: pub fn get_local_port() -> u16;
-  L122: pub fn pick_active_model_from_list(json: &serde_json :: Value) -> Option<String>;
-  L134: pub fn set_profile_max_tokens(val: Option<usize>);
-  L138: pub fn get_max_tokens() -> usize;
-  L160: pub fn get_max_rounds() -> usize;
-  L169: pub fn get_context_ceilings() -> ContextCeilings;
-  L182: pub struct ProviderConfig { pub base_url: String, pub api_key: String, pub model: String, ... (5 fields) }
-  L222: impl ProviderConfig {
-    L223: pub async fn load() -> Self;
+  L098: pub struct ContextCeilings { pub max_tokens: usize, pub line_ceiling: usize, pub char_cap: usize, ... (5 fields) }
+  L107: pub fn get_env_path() -> PathBuf;
+  L111: pub fn parse_local_port(env_content: &str) -> Option<u16>;
+  L115: pub fn get_local_port() -> u16;
+  L124: pub fn pick_active_model_from_list(json: &serde_json :: Value) -> Option<String>;
+  L136: pub fn set_profile_max_tokens(val: Option<usize>);
+  L140: pub fn get_max_tokens() -> usize;
+  L162: pub fn get_max_rounds() -> usize;
+  L171: pub fn get_context_ceilings() -> ContextCeilings;
+  L184: pub struct ProviderConfig { pub base_url: String, pub api_key: String, pub model: String, ... (5 fields) }
+  L224: impl ProviderConfig {
+    L225: pub async fn load() -> Self;
   }
-  L304: pub fn load_global_instructions() -> Option<String>;
-  L326: mod tests;
+  L306: pub fn load_global_instructions() -> Option<String>;
+  L328: mod tests;
 ```
 
 ### `src/matcher.rs`
@@ -314,40 +321,42 @@
   L096: impl Drop for RawModeGuard {
     L097: fn drop(&mut self);
   }
-  L121: impl Profile {
-    L122: pub fn parse(raw_content: &str) -> Self;
-    L228: pub fn hud_summary(&self, is_agent: bool) -> String;
-    L268: pub fn profile_dirs() -> Vec<PathBuf>;
-    L277: pub fn load(profile_name: &str) -> Option<Self>;
-    L348: pub fn list_available() -> Vec<String>;
-    L406: pub fn find_workspace_candidates(ws_name: &str, available: &[String]) -> Vec<String>;
-    L433: pub fn find_model_candidates(model_name: &str, available: &[String]) -> Vec<String>;
-    L475: pub fn resolve_for_workspace(ws_name: &str, model_name: &str, base_url: Option<&str>) -> String;
-    L518: pub fn select_interactive(target_workspace: &Path, current_profile: &str) -> Option<String>;
-    L751: pub fn ensure_model_workspace(provider: &crate :: config :: ProviderConfig) -> Option<String>;
+  L129: impl Profile {
+    L130: pub fn parse(raw_content: &str) -> Self;
+    L220: pub fn hud_summary(&self, is_agent: bool) -> String;
+    L260: pub fn profile_dirs() -> Vec<PathBuf>;
+    L269: pub fn load(profile_name: &str) -> Option<Self>;
+    L343: pub fn list_available() -> Vec<String>;
+    L401: pub fn find_workspace_candidates(ws_name: &str, available: &[String]) -> Vec<String>;
+    L428: pub fn find_model_candidates(model_name: &str, available: &[String]) -> Vec<String>;
+    L470: pub fn resolve_for_workspace(ws_name: &str, model_name: &str, base_url: Option<&str>) -> String;
+    L513: pub fn select_interactive(target_workspace: &Path, current_profile: &str) -> Option<String>;
+    L746: pub fn ensure_model_workspace(provider: &crate :: config :: ProviderConfig) -> Option<String>;
   }
-  L799: pub fn model_slug(raw: &str) -> String;
-  L875: pub fn pick_short_alias(slug: &str, used_aliases: &HashSet<String>, check_path: bool) -> Option<String>;
-  L889: pub fn build_auto_profile_content(model: &str, is_local: bool) -> String;
-  L994: pub fn ensure_workspace_in_root(root: &Path, raw_model: &str, is_local: bool, check_path: bool ,) -> Option<String>;
-  L1102: pub fn build_system_prompt(profile: &Profile, workspace: &Path, is_agent: bool, active_skills: &[String]) -> String;
-  L1132: mod tests;
+  L794: pub fn model_slug(raw: &str) -> String;
+  L870: pub fn pick_short_alias(slug: &str, used_aliases: &HashSet<String>, check_path: bool) -> Option<String>;
+  L884: pub fn build_auto_profile_content(model: &str, is_local: bool) -> String;
+  L989: pub fn ensure_workspace_in_root(root: &Path, raw_model: &str, is_local: bool, check_path: bool ,) -> Option<String>;
+  L1097: pub fn build_system_prompt(profile: &Profile, workspace: &Path, is_agent: bool, active_skills: &[String]) -> String;
+  L1127: mod tests;
+  L1265: mod list_parse_tests;
 ```
 
 ### `src/security.rs`
 ```rust
-  L162: pub struct SecurityBoundary { pub root: PathBuf, pub extra_roots: Vec<PathBuf>, pub headless: bool }
-  L168: impl SecurityBoundary {
-    L169: pub fn new<P: AsRef<Path>>(workspace: P) -> Self;
-    L174: pub fn new_headless<P: AsRef<Path>>(workspace: P) -> Self;
-    L180: pub fn child<P: AsRef<Path>>(&self, workspace: P) -> Self;
-    L187: pub fn with_extra_roots(mut self, roots: Vec<PathBuf>) -> Self;
-    L199: pub fn resolve_path(&self, target: &str) -> PathBuf;
-    L210: pub fn is_outside(&self, path: &Path) -> bool; // Walk up to closest existing ancestor to canonicalize.
-    L312: pub fn check_command(&self, cmd: &str) -> Option<&'static str>;
-    L394: pub fn authorize(&self, violation: &str) -> bool;
+  L166: pub struct SecurityBoundary { pub root: PathBuf, pub extra_roots: Vec<PathBuf>, pub headless: bool }
+  L172: impl SecurityBoundary {
+    L173: pub fn new<P: AsRef<Path>>(workspace: P) -> Self;
+    L178: pub fn new_headless<P: AsRef<Path>>(workspace: P) -> Self;
+    L184: pub fn child<P: AsRef<Path>>(&self, workspace: P) -> Self;
+    L191: pub fn with_extra_roots(mut self, roots: Vec<PathBuf>) -> Self;
+    L203: pub fn resolve_path(&self, target: &str) -> PathBuf;
+    L214: pub fn is_outside(&self, path: &Path) -> bool; // Walk up to closest existing ancestor to canonicalize.
+    L316: pub fn check_command(&self, cmd: &str) -> Option<&'static str>;
+    L398: pub fn authorize(&self, violation: &str) -> bool;
   }
-  L417: mod tests;
+  L421: mod tests;
+  L495: mod hardening_tests;
 ```
 
 ### `src/skill.rs`
@@ -357,13 +366,14 @@
   L022: impl Drop for RawModeGuard {
     L023: fn drop(&mut self);
   }
-  L030: impl Skill {
-    L031: pub fn parse(name: &str, raw_content: &str) -> Self;
-    L045: pub fn skill_dirs() -> Vec<PathBuf>;
-    L054: pub fn list_available() -> Vec<String>;
-    L081: pub fn load(skill_name: &str) -> Option<Self>;
-    L107: pub fn select_interactive(active_skills: &[String]) -> Option<SkillAction>;
+  L054: impl Skill {
+    L055: pub fn parse(name: &str, raw_content: &str) -> Self;
+    L069: pub fn skill_dirs() -> Vec<PathBuf>;
+    L094: pub fn list_available() -> Vec<String>;
+    L138: pub fn load(skill_name: &str) -> Option<Self>;
+    L142: pub fn select_interactive(active_skills: &[String]) -> Option<SkillAction>;
   }
+  L291: mod nested_skill_tests;
 ```
 
 ### `src/spinner.rs`
@@ -403,9 +413,10 @@
   L169: pub fn get_auto_compact() -> bool;
   L173: pub fn set_auto_compact(enabled: bool);
   L179: pub fn parse_compact_cmd(raw: &str) -> Option<CompactCmd>;
-  L502: pub fn compact_messages(workspace: Option<&Path>, history: &mut Vec<ChatMessage>, keep_turns: usize) -> usize; // Deterministically keeps `history[0]` (KV prefix) + last `keep_turns` turn groups; archives dropped turns to `.rs/history.md`.
-  L628: pub fn auto_compact_if_needed(workspace: &Path, history: &mut Vec<ChatMessage>, used_tokens: usize, max_ctx: usize ,) -> usize;
-  L640: mod tests;
+  L509: pub fn compact_messages(workspace: Option<&Path>, history: &mut Vec<ChatMessage>, keep_turns: usize) -> usize; // Deterministically keeps `history[0]` (KV prefix) + last `keep_turns` turn groups; archives dropped turns to `.rs/history.md`.
+  L635: pub fn auto_compact_if_needed(workspace: &Path, history: &mut Vec<ChatMessage>, used_tokens: usize, max_ctx: usize ,) -> usize;
+  L647: mod tests;
+  L830: mod history_perm_tests;
 ```
 
 ### `src/stream.rs`
@@ -433,10 +444,11 @@
   }
   L313: pub fn read_task_spec(target_dir: &Path) -> Option<String>;
   L328: pub fn is_task_complete(text: &str) -> bool;
-  L366: pub fn resilient_replace(original: &str, old_str: &str, new_str: &str) -> Result<String, String>; // 3-Stage Resilient Replacer (Exact -> Indent-Delta Whitespace -> Fuzzy)
+  L362: pub fn resilient_replace(original: &str, old_str: &str, new_str: &str) -> Result<String, String>; // 3-Stage Resilient Replacer (Exact -> Indent-Delta Whitespace -> Fuzzy)
   L506: pub async fn execute_tool(name: &str, raw_args: &str, workspace: &Path, boundary: &SecurityBoundary ,) -> Result<String, String>;
   L515: pub async fn execute_tool_with_auth(name: &str, raw_args: &str, workspace: &Path, boundary: &SecurityBoundary, preauthorized_cmd: bool ,) -> Result<String, String>;
-  L1070: mod tests;
+  L1068: mod tests;
+  L1241: mod hardening_tests;
 ```
 
 ### `src/ui.rs`
@@ -447,13 +459,13 @@
   L232: pub fn format_endpoint(base_url: &str) -> String;
   L245: pub fn set_endpoint(base_url: &str);
   L251: pub fn render_frame(model: &str, profile: &str, style: usize, progress: f64) ->(Vec<String>, usize);
-  L921: pub fn draw_box(model: &str, profile: &str, style: usize, animate: bool) -> Option<char>;
-  L925: pub fn draw_box_with_meta(model: &str, profile: &str, meta: Option<&str>, style: usize, animate: bool) -> Option<char>;
-  L1059: pub enum InputResult { Line(String), Eof }
-  L1066: impl Drop for InputGuard {
-    L1067: fn drop(&mut self);
+  L811: pub fn draw_box(model: &str, profile: &str, style: usize, animate: bool) -> Option<char>;
+  L815: pub fn draw_box_with_meta(model: &str, profile: &str, meta: Option<&str>, style: usize, animate: bool) -> Option<char>;
+  L949: pub enum InputResult { Line(String), Eof }
+  L956: impl Drop for InputGuard {
+    L957: fn drop(&mut self);
   }
-  L1075: pub fn read_ruled_input(status_line: &str, history: &[String], initial_char: Option<char>, minimal: bool ,) -> io :: Result<InputResult>;
-  L1340: pub fn authorize_prompt(violation: &str) -> bool;
-  L1423: mod tests;
+  L965: pub fn read_ruled_input(status_line: &str, history: &[String], initial_char: Option<char>, minimal: bool ,) -> io :: Result<InputResult>;
+  L1230: pub fn authorize_prompt(violation: &str) -> bool;
+  L1313: mod tests;
 ```

@@ -15,6 +15,7 @@
   "user_radius": "14px",
   "user_pad": "8px 14px",
   "composer_radius": "14px",
+  "composer_mode": "compact",
   "composer_border": "rgba(255, 255, 255, 0.10)",
   "composer_highlight": false,
   "code_bg": "#141414",
