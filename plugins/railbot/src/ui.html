@@ -303,7 +303,13 @@
 
   /* Center Chat */
   .center { position: relative; flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  /* Hide Topbar: bar leaves layout; the 8px ::after strip at the top edge is the hover zone */
+  body.topbar-hover .topbar { position: absolute; top: 0; left: 0; right: 0; z-index: 30; transform: translateY(-100%); transition: transform .15s ease .25s; }
+  body.topbar-hover .topbar::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 8px; }
+  body.topbar-hover .topbar:hover, body.topbar-hover .topbar:focus-within, body.topbar-hover .topbar.peek { transform: translateY(0); transition-delay: .12s; box-shadow: 0 6px 18px rgba(0, 0, 0, .35); }
+  @media (prefers-reduced-motion: reduce) { body.topbar-hover .topbar { transition-duration: 0s; } }
   body.stream-fade .center::before { content: ""; position: absolute; top: 40px; left: 0; right: 10px; height: 22px; background: linear-gradient(to bottom, var(--bg) 0%, color-mix(in srgb, var(--bg) 65%, transparent) 45%, transparent 100%); pointer-events: none; z-index: 5; }
+  body.stream-fade.topbar-hover .center::before { top: 0; }
   body.stream-fade .composer-wrap::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 22px; background: linear-gradient(to top, var(--bg) 0%, color-mix(in srgb, var(--bg) 65%, transparent) 45%, transparent 100%); pointer-events: none; z-index: 5; }
   .stream { flex: 1; overflow-y: auto; padding: 18px 24px 144px; scroll-padding-bottom: 144px; display: flex; flex-direction: column; gap: 14px; scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--muted) 35%, transparent) transparent; }
   .proj-list, .file-list, .modal-pane, .diff-box { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--muted) 35%, transparent) transparent; }
@@ -659,6 +665,10 @@
   .empty-state { margin: auto; padding-bottom: calc(8vh / var(--zoom, 1)); text-align: center; color: var(--muted); max-width: 780px; line-height: 1.55; }
   .empty-title { display: inline-flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 14px; font-size: 2.35rem; font-weight: 600; letter-spacing: -0.025em; line-height: 1.2; color: var(--text); text-wrap: balance; }
   .empty-icon { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .hg3d { --a0: var(--accent); width: 170px; height: 170px; margin: 0 auto 10px; perspective: 800px; user-select: none; }
+  .hg3d-stack { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; will-change: transform; }
+  .hg3d-stack > div { position: absolute; inset: 0; }
+  .hg3d svg { display: block; width: 100%; height: 100%; }
   .empty-sub { font-size: 12px; color: var(--muted); opacity: 0.68; margin-top: 6px; text-wrap: balance; }
 </style>
 </head>
@@ -668,7 +678,7 @@
     <aside class="sidebar-left" id="sidebar-left">
       <div class="sb-top">
         <button class="btn btn-sm btn-icon" id="btn-toggle-proj" aria-label="Toggle sidebar"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="11" rx="2"/><line x1="6" y1="2.5" x2="6" y2="13.5"/></svg></button>
-        <button type="button" class="brand" id="btn-brand-settings"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path id="brand-path" d="M 7.2 3.5 L 12.7 8 L 7.2 12.5 L 3.7 12.5" stroke="currentColor"/></svg></button>
+        <button type="button" class="brand" id="btn-brand-settings"><svg width="16" height="16" viewBox="0 0 16 16" style="display:block;color:currentColor" aria-hidden="true"><path d="M4.7 11.9L2.2 9.4V5.0L5.4 1.8H10.6L13.8 5.0V9.4L11.3 11.9" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linejoin="miter"/><path fill="currentColor" d="M4.3 5.5Q5.7 5.9 6.8 6.5Q5.2 6.8 4.3 5.5ZM11.7 5.5Q10.3 5.9 9.2 6.5Q10.8 6.8 11.7 5.5Z"/><rect x="5.4" y="8.2" width="1.4" height="6.2" rx="0.2" fill="currentColor"/><rect x="9.2" y="8.2" width="1.4" height="6.2" rx="0.2" fill="currentColor"/></svg></button>
         <span class="tele" id="tb-proj">—</span>
       </div>
       <div class="sec-head">
@@ -1067,11 +1077,12 @@ const DEFAULT_APPEARANCE = {
   voiceAutoSend: false,
   autoHideScroll: false,
   streamFade: false,
+  hideTopbar: false,
   streamResponse: true,
   compactComposer: "auto",
   hudPills: "auto",
   chatWidth: "auto",
-  greeting: "off",
+  greeting: "3d",
   zoom: 100,
   diffView: "sidebar"
 };
@@ -1110,14 +1121,12 @@ function packBots() {
 
 function getBadgeMode(cfg) {
   const b = (cfg || getAppearance()).microBots;
-  if (b === "none" || b === false || b === "rail") return "rail";
-  if (b === "bot") return "bot";
+  if (b === "bot" || b === "rail" || b === "none" || b === false) return "bot";
   return b === "plush" ? "plush" : "vector";
 }
 
 function showBotIcons(cfg) {
-  const m = getBadgeMode(cfg);
-  return packBots().length > 0 && m !== "rail" && m !== "bot";
+  return packBots().length > 0 && getBadgeMode(cfg) !== "bot";
 }
 
 function isBotMode() {
@@ -1132,35 +1141,26 @@ function renderBrandLogo(cfg) {
   const btn = $("btn-brand-settings");
   if (!btn) return;
   const c = cfg || getAppearance();
-  const isMono = (c.logoStyle || "a") === "a";
   const ap = STATE?.active_project;
-  const iconsOn = showBotIcons(c);
   btn.classList.toggle("clickable", Boolean(ap));
   btn.tabIndex = ap ? 0 : -1;
-  if (ap) {
-    btn.removeAttribute("title");
-    btn.setAttribute("aria-label", "Bot Pack & Setup");
-  } else {
-    btn.removeAttribute("title");
-    btn.removeAttribute("aria-label");
-  }
+  btn.removeAttribute("title");
+  if (ap) btn.setAttribute("aria-label", "Bot Pack & Setup");
+  else btn.removeAttribute("aria-label");
   btn.innerHTML = brandMarkSvg(c, ap, 17);
 }
 
 function brandMarkSvg(c, ap, size = 17) {
-  const isMono = (c.logoStyle || "a") === "a";
-  const color = isMono ? "currentColor" : "var(--accent)";
-  if (ap && showBotIcons(c)) return botSvg(ap.name, size, color);
+  const color = c.logoStyle === "a" ? "currentColor" : "var(--accent)";
+  const botMark = ap && showBotIcons(c) ? botSvg(ap.name, size, color) : "";
+  if (botMark) return botMark;
   const s = Math.max(16, size - 1);
-  const pid = size === 17 ? ' id="brand-path"' : "";
-  return getBadgeMode(c) === "bot"
-    ? `<svg width="${s}" height="${s}" viewBox="0 0 16 16" style="display:block;color:${color}" aria-hidden="true"><path d="M4.7 11.9L2.2 9.4V5.0L5.4 1.8H10.6L13.8 5.0V9.4L11.3 11.9" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linejoin="miter"/><path fill="currentColor" d="M4.3 5.5Q5.7 5.9 6.8 6.5Q5.2 6.8 4.3 5.5ZM11.7 5.5Q10.3 5.9 9.2 6.5Q10.8 6.8 11.7 5.5Z"/><rect x="5.4" y="8.2" width="1.4" height="6.2" rx="0.2" fill="currentColor"/><rect x="9.2" y="8.2" width="1.4" height="6.2" rx="0.2" fill="currentColor"/></svg>`
-    : `<svg width="${s}" height="${s}" viewBox="0 0 16 16" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path${pid} d="M 7.2 3.5 L 12.7 8 L 7.2 12.5 L 3.7 12.5" stroke="${color}"/></svg>`;
+  return `<svg width="${s}" height="${s}" viewBox="0 0 16 16" style="display:block;color:${color}" aria-hidden="true"><path d="M4.7 11.9L2.2 9.4V5.0L5.4 1.8H10.6L13.8 5.0V9.4L11.3 11.9" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linejoin="miter"/><path fill="currentColor" d="M4.3 5.5Q5.7 5.9 6.8 6.5Q5.2 6.8 4.3 5.5ZM11.7 5.5Q10.3 5.9 9.2 6.5Q10.8 6.8 11.7 5.5Z"/><rect x="5.4" y="8.2" width="1.4" height="6.2" rx="0.2" fill="currentColor"/><rect x="9.2" y="8.2" width="1.4" height="6.2" rx="0.2" fill="currentColor"/></svg>`;
 }
 
 const normCc = (v) => (v === true || v === "compact" || v === "on") ? "on" : (v === "off" || v === "full" ? "off" : "auto");
 const normHp = (v) => (v === true || v === "on" || v === "pills") ? "on" : (v === false || v === "off" || v === "flat" ? "off" : "auto");
-const normGr = (v) => (v === "dots" || v === "ascii" || v === "off") ? v : "off";
+const normGr = (v) => (v === "off" ? "off" : "3d");
 const normCw = (v) => {
   const s = String(v ?? "").trim().toLowerCase();
   if (s === "compact" || s === "768" || s === "768px" || s === "narrow") return "compact";
@@ -1193,13 +1193,21 @@ function syncComposerMode(cfg = getAppearance(), t = resolveTheme(cfg)) {
   document.body.classList.toggle("comp-compact", compact);
   if (changed) { resizeInput(); syncStreamPad(); }
 }
-let lastAppearanceSig = "";
+let lastAppearanceSig = "", topbarPeekTimer = 0;
+
+function peekTopbar(ms = 2000) {
+  if (!document.body.classList.contains("topbar-hover")) return;
+  const tb = document.querySelector(".topbar");
+  if (!tb) return;
+  tb.classList.add("peek");
+  clearTimeout(topbarPeekTimer);
+  topbarPeekTimer = setTimeout(() => tb.classList.remove("peek"), ms);
+}
 
 function applyAppearance(next) {
   const cfg = next ? { ...getAppearance(), ...next } : getAppearance();
   if (next) localStorage.setItem("railbot_appearance", JSON.stringify(cfg));
   const t = resolveTheme(cfg, Boolean(next));
-  document.body.dataset.botIcon = (cfg.logoStyle || "a") === "a" ? "mono" : "solid";
   document.body.dataset.botAnim = cfg.showDesc === false ? "off" : (["blink","pulse","large","dash","nod","off"].includes(cfg.botAnim) ? cfg.botAnim : "off");
   const hpUser = normHp(cfg.hudPills);
   document.body.classList.toggle("hud-pills", hpUser === "auto" ? (t?.hud_pills === true || t?.hud_pills === "on" || t?.hud_pills === "pills") : hpUser === "on");
@@ -1295,6 +1303,11 @@ function applyAppearance(next) {
   document.body.classList.toggle("font-inter", usesInter);
   document.body.classList.toggle("sb-auto", cfg.autoHideScroll === true);
   document.body.classList.toggle("stream-fade", cfg.streamFade === true);
+  document.body.classList.toggle("topbar-hover", cfg.hideTopbar === true);
+  if (cfg.hideTopbar !== true) {
+    clearTimeout(topbarPeekTimer);
+    document.querySelector(".topbar")?.classList.remove("peek");
+  }
   syncComposerMode(cfg);
   document.body.classList.toggle("diff-sidebar", cfg.diffView === "sidebar");
   const att = $("btn-attach");
@@ -1837,7 +1850,6 @@ function renderAll() {
   const hc = $("proj-hover");
   plist.onscroll = () => hc.classList.remove("open");
   const curAp = getAppearance();
-  const badgeRaw = curAp.microBots;
   const showDesc = curAp.showDesc !== false;
   const iconsOn = showBotIcons(curAp);
   if (!shownProjects.length) {
@@ -1882,6 +1894,11 @@ function renderAll() {
         if (p.external) {
           if (!confirm(`Unlink '${p.name}' from RailBot?\n(Files in ${p.path || p.name} will NOT be deleted.)`)) return;
           await api("/api/project/unlink", { name: p.name });
+          QUEUED_PROMPTS.delete(p.name);
+          BG_ERRORS.delete(p.name);
+          FINISHED_NOTIFY.delete(p.name);
+          const pm = loadPinnedMap();
+          if (pm[p.name]) { delete pm[p.name]; savePinnedMap(pm); }
         } else {
           if (!confirm(`Delete ${p.file_count} file(s) in ${p.name}?`)) return;
           await api("/api/project/clean", { name: p.name });
@@ -2345,108 +2362,63 @@ function buildUserEl(text, images, uiIdx) {
   return u;
 }
 
-function mountEmptyGreeting(target, grMode, apName = "", isHalo = false) {
-  const c = document.createElement("canvas");
-  c.width = isHalo ? 76 : 170;
-  c.height = isHalo ? 76 : 170;
-  if (!isHalo) c.style.cssText = "display:block;margin:0 auto 10px;border-radius:16px;cursor:pointer;";
-  target.prepend(c);
-
-  const ctx = c.getContext("2d");
-  const GRID = isHalo ? 16 : 24, CELL = c.width / GRID;
-  let t = 0, rip = 0;
-  const RAMP = " .·:•*#%@█";
-
-  const seed = (apName || "chat").split("").reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
-  const wSpd = 1.9 + (seed % 4) * 0.18;
-  const wFreq = 2.9 + (seed % 3) * 0.35;
-
-  (isHalo ? target : c).onclick = () => { rip = 1.0; };
-
-  function sdf(x, y, z, time) {
-    const r = Math.hypot(x, y, z);
-    const wave = 0.17 * (Math.sin(wFreq * x + time * wSpd) * Math.sin(wFreq * y + time * wSpd) + Math.cos(wFreq * z + time * 1.5));
-    const rWave = rip > 0.01 ? Math.sin(r * 12 - time * 8) * (rip * (isHalo ? 0.22 : 0.18)) : 0;
-    return r - 1.15 - wave - rWave;
+function mountEmpty3d(target, ap) {
+  const cfg = getAppearance(), N = 16, stack = document.createElement("div");
+  stack.className = "hg3d-stack";
+  for (let i = 0; i < N; i++) {
+    const svg = brandMarkSvg(cfg, ap, 170);
+    if (!svg) return;
+    const l = document.createElement("div"), pct = Math.round(35 + 65 * i / (N - 1));
+    l.style.cssText = `transform:translateZ(${((i - (N - 1) / 2) * 0.5).toFixed(2)}px);--accent:color-mix(in srgb,var(--a0) ${pct}%,var(--bg));color:color-mix(in srgb,var(--text) ${pct}%,var(--bg))`;
+    l.innerHTML = svg;
+    stack.appendChild(l);
   }
-
-  function frame() {
-    if (!c.isConnected) return;
-    t += 0.038;
-    if (rip > 0.005) rip *= 0.94; else rip = 0;
-
-    ctx.clearRect(0, 0, c.width, c.height);
-
-    const cs = getComputedStyle(document.body);
-    const cAcc = cs.getPropertyValue("--accent").trim() || "#37f499";
-    const cCyan = cs.getPropertyValue("--cyan").trim() || "#04d1f9";
-    const cMut = cs.getPropertyValue("--muted").trim() || "#8e95a3";
-    const cDim = "rgba(56, 58, 69, 0.22)";
-
-    const cosY = Math.cos(t * 0.65), sinY = Math.sin(t * 0.65);
-    const cosX = Math.cos(t * 0.45), sinX = Math.sin(t * 0.45);
-    const lx = 0.57, ly = -0.7, lz = -0.42;
-
-    for (let gy = 0; gy < GRID; gy++) {
-      const vy = (gy / (GRID - 1) - 0.5) * 2.3;
-      for (let gx = 0; gx < GRID; gx++) {
-        const vx = (gx / (GRID - 1) - 0.5) * 2.3;
-        let ro = [0, 0, -3.2], rd = [vx, vy, 1.6];
-        const len = Math.hypot(rd[0], rd[1], rd[2]);
-        rd[0] /= len; rd[1] /= len; rd[2] /= len;
-
-        let dist = 0, hit = false, ox = 0, oy = 0, oz = 0;
-        for (let s = 0; s < (isHalo ? 22 : 24); s++) {
-          const px = ro[0] + rd[0] * dist, py = ro[1] + rd[1] * dist, pz = ro[2] + rd[2] * dist;
-          const x1 = px * cosY + pz * sinY;
-          ox = x1;
-          oy = py * cosX - (-px * sinY + pz * cosY) * sinX;
-          oz = py * sinX + (-px * sinY + pz * cosY) * cosX;
-          const d = sdf(ox, oy, oz, t);
-          if (d < 0.015) { hit = true; break; }
-          dist += d;
-          if (dist > 4.8) break;
-        }
-
-        const cx = gx * CELL + CELL / 2, cy = gy * CELL + CELL / 2;
-        if (hit) {
-          const eps = 0.02;
-          const nx = sdf(ox + eps, oy, oz, t) - sdf(ox - eps, oy, oz, t);
-          const ny = sdf(ox, oy + eps, oz, t) - sdf(ox, oy - eps, oz, t);
-          const nz = sdf(ox, oy, oz + eps, t) - sdf(ox, oy - eps, oz, t);
-          const nlen = Math.hypot(nx, ny, nz) || 1;
-          const diff = Math.max(0, -((nx/nlen)*lx + (ny/nlen)*ly + (nz/nlen)*lz));
-          const bri = Math.min(1.0, diff * 1.35);
-
-          let col = cDim;
-          if (bri > (isHalo ? 0.68 : 0.70)) col = cAcc;
-          else if (bri > (isHalo ? 0.36 : 0.38)) col = cCyan;
-          else if (bri > 0.15) col = cMut;
-
-          if (grMode === "dots" || grMode === "halo") {
-            ctx.fillStyle = col;
-            ctx.beginPath();
-            ctx.arc(cx, cy, Math.max(0.9, bri * (CELL * 0.44)), 0, Math.PI * 2);
-            ctx.fill();
-          } else {
-            const idx = Math.min(RAMP.length - 1, Math.floor(bri * (RAMP.length - 1)));
-            ctx.fillStyle = col;
-            ctx.font = `bold ${isHalo ? "8.5px" : "9px"} 'JetBrains Mono', monospace`;
-            ctx.textAlign = "center";
-            ctx.textBaseline = "middle";
-            ctx.fillText(RAMP[idx], cx, cy);
-          }
-        } else {
-          ctx.fillStyle = cDim;
-          ctx.beginPath();
-          ctx.arc(cx, cy, isHalo ? 0.65 : 0.75, 0, Math.PI * 2);
-          ctx.fill();
-        }
+  const root = document.createElement("div");
+  root.className = "hg3d";
+  root.appendChild(stack);
+  target.prepend(root);
+  if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+    stack.style.transform = "rotateX(-8.00deg) rotateY(8.00deg)";
+    return;
+  }
+  let t = 0, rx = -8, ry = 0, mx = 0, my = 0, near = false, miss = 0, last = performance.now(), prevTr = "";
+  const onMove = (e) => { mx = e.clientX; my = e.clientY; near = true; };
+  const onLeave = () => { near = false; };
+  document.addEventListener("mousemove", onMove, { passive: true });
+  document.documentElement.addEventListener("mouseleave", onLeave);
+  const BOX = 140, clamp = (v) => Math.max(-1, Math.min(1, v));
+  (function frame(now) {
+    if (!root.isConnected) {
+      if (++miss < 3) return requestAnimationFrame(frame);
+      document.removeEventListener("mousemove", onMove);
+      document.documentElement.removeEventListener("mouseleave", onLeave);
+      return;
+    }
+    miss = 0;
+    if (document.hidden) {
+      last = now;
+      return requestAnimationFrame(frame);
+    }
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now; t += dt;
+    let ty = 14 * Math.sin(t * 0.6), tx = -8;
+    if (near) {
+      const r = root.getBoundingClientRect();
+      if (mx > r.left - BOX && mx < r.right + BOX && my > r.top - BOX && my < r.bottom + BOX) {
+        ty = clamp((mx - r.left - r.width / 2) / (r.width / 2 + BOX)) * 40;
+        tx = -clamp((my - r.top - r.height / 2) / (r.height / 2 + BOX)) * 25;
       }
     }
+    const alpha = Math.min(1, dt * 6);
+    ry += (ty - ry) * alpha;
+    rx += (tx - rx) * alpha;
+    const tr = `rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
+    if (tr !== prevTr) {
+      stack.style.transform = tr;
+      prevTr = tr;
+    }
     requestAnimationFrame(frame);
-  }
-  requestAnimationFrame(frame);
+  })(performance.now());
 }
 
 function createEmpty() {
@@ -2461,12 +2433,17 @@ function createEmpty() {
   const verb = ap.is_agent ? "build" : "explore";
   const tagTxt = STATE?.ui_prefs?.project_descriptions?.[ap.name] || ap.tagline;
   const sub = tagTxt ? `<div class="empty-sub">${esc(tagTxt)}</div>` : "";
-  const grMode = normGr(getAppearance().greeting);
-  const iconRaw = `<span class="empty-icon">${brandMarkSvg(getAppearance(), ap, 36)}</span>`;
+  const cfg = getAppearance();
+  const grMode = normGr(cfg.greeting);
+  const iconRaw = grMode === "3d" ? "" : `<span class="empty-icon">${brandMarkSvg(cfg, ap, 36)}</span>`;
 
   d.innerHTML = `<div class="empty-title">${iconRaw}<span>What should we ${verb} in ${esc(projDisplay(ap.name))}?</span></div>${sub}`;
-  if (grMode !== "off") mountEmptyGreeting(d, grMode, ap.name, false);
+  if (grMode === "3d") mountEmpty3d(d, ap);
 
+  d.querySelector(grMode === "3d" ? ".hg3d" : ".empty-icon")?.addEventListener("dblclick", () => {
+    window.getSelection()?.removeAllRanges();
+    applyAppearance({ greeting: grMode === "3d" ? "off" : "3d" });
+  });
   return d;
 }
 
@@ -3274,6 +3251,7 @@ async function sendMessage(overrideText, overrideImgs, rescueTarget, targetProj)
         renderErrorCard(w, { proj: pName, chatErr, errRolledBack, text, imgs });
         stream.scrollTop = stream.scrollHeight;
       }
+      peekTopbar();
     } else {
       if (chatErr) {
         BG_ERRORS.set(pName, { proj: pName, chatErr, errRolledBack, text, imgs });
@@ -3744,10 +3722,18 @@ function renderModalTab() {
       resetPrune();
       enterBatchDelete(pane, "delSlug", maint.querySelector(".maint-acts"), async (sel) => {
         try {
+          const pm = loadPinnedMap();
+          let pmChanged = false;
           for (const r of sel) {
+            const slug = r.dataset.delSlug;
             const ep = r.dataset.delExt === "1" ? "/api/project/unlink" : "/api/project/delete";
-            await api(ep, { name: r.dataset.delSlug });
+            await api(ep, { name: slug });
+            QUEUED_PROMPTS.delete(slug);
+            BG_ERRORS.delete(slug);
+            FINISHED_NOTIFY.delete(slug);
+            if (pm[slug]) { delete pm[slug]; pmChanged = true; }
           }
+          if (pmChanged) savePinnedMap(pm);
           await loadState();
         } catch (err) { alert(err.message); await loadState(); }
       });
@@ -4060,7 +4046,7 @@ function renderModalTab() {
       && (ap.uiSize || DEFAULT_APPEARANCE.uiSize) === DEFAULT_APPEARANCE.uiSize
       && (ap.codeFont || "JetBrains Mono") === DEFAULT_APPEARANCE.codeFont
       && (ap.codeSize || 12) === DEFAULT_APPEARANCE.codeSize
-      && (ap.logoStyle || "d") === DEFAULT_APPEARANCE.logoStyle
+      && (ap.logoStyle || DEFAULT_APPEARANCE.logoStyle) === DEFAULT_APPEARANCE.logoStyle
       && getBadgeMode(ap) === DEFAULT_APPEARANCE.microBots
       && (ap.botAnim || DEFAULT_APPEARANCE.botAnim) === DEFAULT_APPEARANCE.botAnim
       && (ap.showDesc !== false) === DEFAULT_APPEARANCE.showDesc
@@ -4070,6 +4056,7 @@ function renderModalTab() {
       && (ap.voiceAutoSend === true) === DEFAULT_APPEARANCE.voiceAutoSend
       && (ap.autoHideScroll === true) === DEFAULT_APPEARANCE.autoHideScroll
       && (ap.streamFade === true) === DEFAULT_APPEARANCE.streamFade
+      && (ap.hideTopbar === true) === DEFAULT_APPEARANCE.hideTopbar
       && (ap.streamResponse !== false) === DEFAULT_APPEARANCE.streamResponse
       && normCc(ap.compactComposer) === DEFAULT_APPEARANCE.compactComposer
       && normHp(ap.hudPills) === DEFAULT_APPEARANCE.hudPills
@@ -4082,8 +4069,8 @@ function renderModalTab() {
     ctrlHead.innerHTML = `<div><div style="font-weight:600">Interface &amp; Layout</div><div class="muted">Fonts, logo, RailBot style, and sidebar density</div></div><button class="btn btn-sm" id="btn-reset-appearance" ${isApDef ? "disabled" : ""}>↺ Reset defaults</button>`;
     pane.appendChild(ctrlHead);
     $("btn-reset-appearance").onclick = async () => {
-      const { uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, botAnim, showDesc, showThink, showAttach, showMic, voiceAutoSend, autoHideScroll, streamFade, streamResponse, compactComposer, hudPills, chatWidth, greeting, zoom, diffView } = DEFAULT_APPEARANCE;
-      applyAppearance({ uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, botAnim, showDesc, showThink, showAttach, showMic, voiceAutoSend, autoHideScroll, streamFade, streamResponse, compactComposer, hudPills, chatWidth, greeting, zoom, diffView });
+      const { uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, botAnim, showDesc, showThink, showAttach, showMic, voiceAutoSend, autoHideScroll, streamFade, hideTopbar, streamResponse, compactComposer, hudPills, chatWidth, greeting, zoom, diffView } = DEFAULT_APPEARANCE;
+      applyAppearance({ uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, botAnim, showDesc, showThink, showAttach, showMic, voiceAutoSend, autoHideScroll, streamFade, hideTopbar, streamResponse, compactComposer, hudPills, chatWidth, greeting, zoom, diffView });
       try { await api("/api/settings/ui", { bot_mode: true }); } catch {}
       await loadState();
     };
@@ -4137,8 +4124,7 @@ function renderModalTab() {
     layRow.innerHTML = `<div><strong>Layout</strong><div class="muted">Chat width, composer bar, pills, and greeting</div></div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;align-items:center;">
         <select id="ap-greeting" class="comp-select">
-          <option value="dots" ${curGr==="dots"?"selected":""}>Greeting: Floating</option>
-          <option value="ascii" ${curGr==="ascii"?"selected":""}>Greeting: ASCII</option>
+          <option value="3d" ${curGr==="3d"?"selected":""}>Greeting: 3D Icon</option>
           <option value="off" ${curGr==="off"?"selected":""}>Greeting: Off</option>
         </select>
         <select id="ap-chat-width" class="comp-select">
@@ -4163,7 +4149,7 @@ function renderModalTab() {
     $("ap-composer").onchange = (e) => { applyAppearance({ compactComposer: e.target.value }); renderModalTab(); };
     $("ap-hud-pills").onchange = (e) => { applyAppearance({ hudPills: e.target.value }); renderModalTab(); };
 
-    const curLogo = ap.logoStyle || "a", badgeMode = getBadgeMode(ap);
+    const curLogo = ap.logoStyle === "a" ? "a" : "d", badgeMode = getBadgeMode(ap);
     const curAnim = ["blink","pulse","large","dash","nod","off"].includes(ap.botAnim) ? ap.botAnim : "off";
     const isCompact = ap.showDesc === false;
     const animOpts = [["off","Hover: Off"],["blink","Hover: Blink"],["pulse","Hover: Pulse"],["large","Hover: Scan"],["dash","Hover: Dash"],["nod","Hover: Nod"]];
@@ -4174,7 +4160,6 @@ function renderModalTab() {
         <div class="rs-tabs">
           <button class="rs-tab ${badgeMode==="vector"?"active":""}" id="btn-bots-vector">Vector</button>
           <button class="rs-tab ${badgeMode==="plush"?"active":""}" id="btn-bots-plush">Plush</button>
-          <button class="rs-tab ${badgeMode==="rail"?"active":""}" id="btn-bots-rail">Rail</button>
           <button class="rs-tab ${badgeMode==="bot"?"active":""}" id="btn-bots-bot">Bot</button>
         </div>
         <button class="btn btn-sm" id="btn-logo-toggle">${curLogo === "d" ? "Accent" : "Mono"}</button>
@@ -4184,7 +4169,6 @@ function renderModalTab() {
     const setBotStyle = (microBots) => { applyAppearance({ microBots }); renderAll(); renderModalTab(); };
     $("btn-bots-vector").onclick = () => setBotStyle("vector");
     $("btn-bots-plush").onclick = () => setBotStyle("plush");
-    $("btn-bots-rail").onclick = () => setBotStyle("rail");
     $("btn-bots-bot").onclick = () => setBotStyle("bot");
     $("btn-logo-toggle").onclick = () => { applyAppearance({ logoStyle: curLogo === "d" ? "a" : "d" }); renderModalTab(); };
     $("ap-bot-anim").onchange = (e) => { applyAppearance({ botAnim: e.target.value }); renderModalTab(); };
@@ -4218,6 +4202,7 @@ function renderModalTab() {
         <button class="btn btn-sm" id="btn-att">Attach +: ${ap.showAttach === true ? "Shown" : "Hidden"}</button>
         <button class="btn btn-sm" id="btn-sb">Scrollbars: ${ap.autoHideScroll === true ? "Auto-Hide" : "Always"}</button>
         <button class="btn btn-sm" id="btn-sf">Edge Fade: ${ap.streamFade === true ? "On" : "Off"}</button>
+        <button class="btn btn-sm" id="btn-ht">Hide Topbar: ${ap.hideTopbar === true ? "On" : "Off"}</button>
       </div>`;
     pane.appendChild(chatRow);
     $("btn-sr").onclick = () => { applyAppearance({ streamResponse: ap.streamResponse === false }); renderModalTab(); };
@@ -4225,6 +4210,7 @@ function renderModalTab() {
     $("btn-att").onclick = () => { applyAppearance({ showAttach: ap.showAttach !== true }); renderModalTab(); };
     $("btn-sb").onclick = () => { applyAppearance({ autoHideScroll: ap.autoHideScroll !== true }); renderModalTab(); };
     $("btn-sf").onclick = () => { applyAppearance({ streamFade: ap.streamFade !== true }); renderModalTab(); };
+    $("btn-ht").onclick = () => { applyAppearance({ hideTopbar: ap.hideTopbar !== true }); renderModalTab(); };
 
     const voiceOn = isVoiceEnabled();
     const voiceRow = document.createElement("div");
@@ -4323,6 +4309,12 @@ $("btn-toggle-proj").onclick = () => {
   if (!hidden && window.innerWidth <= 860) $("sidebar-right").classList.add("hidden");
 };
 if ((localStorage.getItem("railbot_left_hidden") ?? localStorage.getItem("rs_rail_left_hidden")) === "1") $("sidebar-left").classList.add("hidden");
+// Double-click empty topbar space toggles Hide Topbar; body class is the source of truth
+document.querySelector(".topbar")?.addEventListener("dblclick", (e) => {
+  if (e.target.closest("button, a, input, select")) return;
+  window.getSelection()?.removeAllRanges();
+  applyAppearance({ hideTopbar: !document.body.classList.contains("topbar-hover") });
+});
 let wasNarrow = window.innerWidth <= 860;
 if (wasNarrow) {
   $("sidebar-left").classList.add("hidden");
@@ -4747,7 +4739,7 @@ function renderBotPicker() {
   const bots = packBots();
   const iconsOn = showBotIcons();
   const cur = projectBotEntry(ap.name);
-  const isMono = (getAppearance().logoStyle || "a") === "a";
+  const isMono = getAppearance().logoStyle === "a";
   const fill = isMono ? "currentColor" : "var(--accent)";
   $("mb-proj").textContent = projDisplay(ap.name);
   $("mb-sub").textContent = bots.length ? (iconsOn ? "Pick a RailBot" : "Icons hidden (text-only)") : "No bot pack installed (text-only)";
@@ -5439,6 +5431,7 @@ async function executePeerCall(target, mode, prompt) {
         renderErrorCard(w, { proj: pName, isCall: true, target, mode, prompt, chatErr: callErr });
         stream.scrollTop = stream.scrollHeight;
       }
+      peekTopbar();
     } else {
       if (callErr) {
         BG_ERRORS.set(pName, { proj: pName, isCall: true, target, mode, prompt, chatErr: callErr });

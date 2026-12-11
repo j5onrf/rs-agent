@@ -4729,8 +4729,26 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
         if meta.file_type().is_symlink() || !meta.is_file() {
             return write_http_err(&mut stream, 403, "Forbidden profile target").await;
         }
+        let doomed: Vec<String> = {
+            let sess_lock = app.sessions.lock().await;
+            sess_lock
+                .iter()
+                .filter(|(_, s)| {
+                    s.profile_name == name
+                        || resolve_profile_file(&prof_dir, &s.profile_name).as_deref() == Some(target.as_path())
+                })
+                .map(|(k, _)| k.clone())
+                .collect()
+        };
         fs::remove_file(&target)?;
-        app.sessions.lock().await.retain(|_, s| s.profile_name != name);
+        if !doomed.is_empty() {
+            let mut sess_lock = app.sessions.lock().await;
+            for k in doomed {
+                if let Some(s) = sess_lock.remove(&k) {
+                    s.cancel_flag.store(true, Ordering::SeqCst);
+                }
+            }
+        }
         return write_http_json(&mut stream, 200, &json!({ "ok": true })).await;
     }
 
