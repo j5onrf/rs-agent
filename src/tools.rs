@@ -512,6 +512,51 @@ pub async fn execute_tool(
     execute_tool_with_auth(name, raw_args, workspace, boundary, false).await
 }
 
+fn has_bwrap() -> bool {
+    static OK: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *OK.get_or_init(|| {
+        std::process::Command::new("bwrap")
+            .args(["--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--", "true"])
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status()
+            .is_ok_and(|s| s.success())
+    })
+}
+
+fn sandboxed_shell_command(cmd: &str, workspace: &Path, boundary: &SecurityBoundary) -> tokio::process::Command {
+    let ws = workspace.canonicalize().unwrap_or_else(|_| workspace.to_path_buf());
+    if !cfg!(target_os = "linux") || !has_bwrap() {
+        let mut c = tokio::process::Command::new("sh");
+        c.arg("-c").arg(cmd).current_dir(&ws);
+        return c;
+    }
+    let mut c = tokio::process::Command::new("bwrap");
+    c.args(["--die-with-parent", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--tmpfs", "/tmp"]);
+    if let Some(home) = dirs::home_dir().map(|h| h.canonicalize().unwrap_or(h)) {
+        c.arg("--tmpfs").arg(&home);
+        // shortcut: binds only rustup/cargo caches from $HOME; add extra $HOME toolchains if needed
+        for sub in [".rustup", ".cargo/bin", ".cargo/registry", ".cargo/git"] {
+            let sub_path = home.join(sub);
+            if sub_path.exists() {
+                c.arg("--ro-bind").arg(&sub_path).arg(&sub_path);
+            }
+        }
+    }
+    c.arg("--bind").arg(&ws).arg(&ws);
+    for root in &boundary.extra_roots {
+        if root.exists() {
+            c.arg("--bind").arg(root).arg(root);
+        }
+    }
+    let env_path = crate::config::get_env_path();
+    if env_path.is_file() && (env_path.starts_with(&ws) || boundary.extra_roots.iter().any(|r| env_path.starts_with(r))) {
+        c.args(["--ro-bind", "/dev/null"]).arg(&env_path);
+    }
+    c.arg("--chdir").arg(&ws).args(["--", "sh", "-c", cmd]);
+    c
+}
+
 pub async fn execute_tool_with_auth(
     name: &str,
     raw_args: &str,
@@ -983,10 +1028,7 @@ pub async fn execute_tool_with_auth(
                 }
             }
 
-            let child = tokio::process::Command::new("sh")
-                .arg("-c")
-                .arg(cmd)
-                .current_dir(workspace)
+            let child = sandboxed_shell_command(cmd, workspace, boundary)
                 .env("PAGER", "cat")
                 .env("MANPAGER", "cat")
                 .env("GIT_PAGER", "cat")

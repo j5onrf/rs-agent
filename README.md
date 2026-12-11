@@ -51,7 +51,7 @@ Input (CLI / RailBot HTTP+SSE / T3 ACP)
 | Module | Core Responsibility |
 | :--- | :--- |
 | **`client.rs`** | Direct OpenAI/Gemini/Anthropic SSE without an external SDK. Strips prior-turn `reasoning_content` on the wire to keep `llama-server` KV prefix caches warm, retries transient errors (`Retry-After`), falls back across comma-separated `*_MODEL` lists after `15s` (`↳ <model>`), and aborts `<30ms` on cancel. |
-| **`tools.rs`** | Dispatches read-only tools (`read_file`, `list_dir`, `search_code`) in parallel, applies edits via Exact $\rightarrow$ Indent-Delta $\rightarrow$ Levenshtein fuzzy match (5s guard) with inline diffs, blocks `.env` (including symlinks), and enforces a `30s` command timeout. |
+| **`tools.rs`** | Dispatches read-only tools (`read_file`, `list_dir`, `search_code`) in parallel, applies edits via Exact $\rightarrow$ Indent-Delta $\rightarrow$ Levenshtein fuzzy match (5s guard) with inline diffs, blocks `.env` (including symlinks), sandboxes Linux `run_command` via `bwrap` (`$HOME`/`/tmp` unmapped, `.env` masked), and enforces a `30s` command timeout. |
 | **`security.rs`** | Canonicalizes paths (even through nonexistent ancestors) to keep reads/writes inside the workspace + explicit `extra_roots`, catches `$HOME`/`~user` escapes, and gates risky shell commands (`rm`, `pip`, `sudo`). |
 | **`adapter.rs`** | Opt-in (`adapters: true`) tool-call repair for 2-bit, 3-bit, and 4-bit quantized or small local models: in microseconds before tool execution, strips copied line gutters (`12: `), normalizes `/workspace/` paths and param aliases, and heals broken JSON/regex escapes (omit on cloud models). |
 | **`state.rs`** | Auto-compacts older turns at 75% of `AI_MAX_TOKENS` / `ctx` (`/com [N\|on\|off]`), archiving verbatim turns to `0600` `.rs/history.md` while keeping the system prompt stable. |
@@ -64,7 +64,7 @@ Input (CLI / RailBot HTTP+SSE / T3 ACP)
 [<img alt="RailBot — Local-First Desktop & Web UI" src="assets/railbot-demo2.png" />](https://j5onrf.github.io/railbot)
 
 * **Multi-Project & Peer Calls:** Run independent workspaces concurrently with background streaming, `/sub <goal>` delegation, and `/call` read-only peer consultations, rescue on stall, per-bot providers in **Settings → Projects**).
-* **Themes & Bot Packs:** Featured `Eldritch`, curated theme presets (`Claude`, `Claude Light`, `Gemini`, `ChatGPT`, `Perplexity`, `Aistudio`, `T3dark`), live `+ Noctalia` catalog, fonts, and installable Bot Packs.
+* **Themes & Bot Packs:** Featured `Eldritch`, curated theme presets (`Claude`, `Claude Light`, `Gemini`, `ChatGPT`, `Perplexity`, `Aistudio`, `T3dark`), live `+ Noctalia` catalog, fonts, and installable Icon Bot Packs.
 
 ---
 

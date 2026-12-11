@@ -66,7 +66,8 @@
 #   ├── projects/flint/.gitkeep
 #   ├── projects/gem35/.gitkeep
 #   ├── projects/groot/.gitkeep
-#   ├── projects/inkling2/.gitkeep
+#   ├── projects/inkling2a/.gitkeep
+#   ├── projects/inkling2b/.gitkeep
 #   ├── projects/lfm3/.gitkeep
 #   ├── projects/nemo/.gitkeep
 #   ├── projects/qwen38/.gitkeep
@@ -97,7 +98,7 @@
 #   ├── src/tools.rs                     - fn: is_env_tool_blocked, is_read_only_tool, get_tools_schema
 #   ├── src/ui.rs                        - types: InputResult
 #   ├── system_instructions.md           - Global System Instructions (identical to .cursorrules or CLAUDE.md):
-#   ├── tools/eval-stack/eval-stack      - #!/usr/bin/env python3
+#   ├── tools/eval-stack/eval-stack.py   - #!/usr/bin/env python3
 #   ├── tools/git-backup/Readme.md       - # Git Snapshot Backup (`git-backup`)
 #   ├── tools/git-backup/git-backup      - #!/usr/bin/env bash
 #   ├── tools/model-select/Cargo.toml    - name = "model-select"
@@ -134,15 +135,15 @@
   L089: impl Default for RailConfig {
     L090: fn default() -> Self;
   }
-  L6363: async fn main() -> Result<()>;
-  L6384: mod tests;
-  L7540: mod voice_tests;
-  L7698: mod reasoning_resolve_tests;
-  L7711: mod chat_cfg_tests;
-  L7754: mod atomic_perm_tests;
-  L7821: mod profile_route_tests;
-  L7860: mod noctalia_theme_tests;
-  L7888: mod theme_passthrough_tests;
+  L6397: async fn main() -> Result<()>;
+  L6418: mod tests;
+  L7589: mod voice_tests;
+  L7747: mod reasoning_resolve_tests;
+  L7760: mod chat_cfg_tests;
+  L7803: mod atomic_perm_tests;
+  L7870: mod profile_route_tests;
+  L7909: mod noctalia_theme_tests;
+  L7937: mod theme_passthrough_tests;
 ```
 
 ### `plugins/t3code/src/main.rs`
@@ -238,16 +239,17 @@
     L090: pub fn content_as_str(&self) -> &str;
   }
   L203: pub struct LlmClient
-  L211: pub fn is_local_endpoint(url: &str) -> bool;
-  L644: impl LlmClient {
-    L645: pub fn set_reasoning(&self, setting: Option<ReasoningSetting>);
-    L655: pub fn last_model(&self) -> String;
-    L659: pub fn new(config: ProviderConfig) -> Self;
-    L1281: pub async fn stream_chat_raw_with_reasoning<F>(&self, messages: &[ChatMessage], tools: Option<Value>, cancel_flag: Option<Arc<AtomicBool>>, reasoning_override: Option<Option<ReasoningSetting>>, mut on_chunk: F ,) -> Result<(String, Option<String>, Option<Vec<Value>>, UsageStats)>where F: FnMut(&str, bool) + Send ,;
-    L1300: pub async fn stream_chat_raw<F>(&self, messages: &[ChatMessage], tools: Option<Value>, cancel_flag: Option<Arc<AtomicBool>>, on_chunk: F ,) -> Result<(String, Option<String>, Option<Vec<Value>>, UsageStats)>where F: FnMut(&str, bool) + Send ,;
-    L1313: pub async fn stream_chat(&self, messages: &[ChatMessage], tools: Option<Value>, renderer: &mut StreamRenderer, spinner: &mut InlineSpinner ,) -> Result<(String, Option<String>, Option<Vec<Value>>, UsageStats)>;
+  L212: pub fn is_local_endpoint(url: &str) -> bool;
+  L645: impl LlmClient {
+    L646: pub fn set_reasoning(&self, setting: Option<ReasoningSetting>);
+    L656: pub fn last_model(&self) -> String;
+    L660: pub fn last_fallback_model(&self) -> Option<String>;
+    L664: pub fn new(config: ProviderConfig) -> Self;
+    L1297: pub async fn stream_chat_raw_with_reasoning<F>(&self, messages: &[ChatMessage], tools: Option<Value>, cancel_flag: Option<Arc<AtomicBool>>, reasoning_override: Option<Option<ReasoningSetting>>, mut on_chunk: F ,) -> Result<(String, Option<String>, Option<Vec<Value>>, UsageStats)>where F: FnMut(&str, bool) + Send ,;
+    L1316: pub async fn stream_chat_raw<F>(&self, messages: &[ChatMessage], tools: Option<Value>, cancel_flag: Option<Arc<AtomicBool>>, on_chunk: F ,) -> Result<(String, Option<String>, Option<Vec<Value>>, UsageStats)>where F: FnMut(&str, bool) + Send ,;
+    L1329: pub async fn stream_chat(&self, messages: &[ChatMessage], tools: Option<Value>, renderer: &mut StreamRenderer, spinner: &mut InlineSpinner ,) -> Result<(String, Option<String>, Option<Vec<Value>>, UsageStats)>;
   }
-  L1477: mod tests;
+  L1493: mod tests;
 ```
 
 ### `src/config.rs`
@@ -446,9 +448,9 @@
   L328: pub fn is_task_complete(text: &str) -> bool;
   L362: pub fn resilient_replace(original: &str, old_str: &str, new_str: &str) -> Result<String, String>; // 3-Stage Resilient Replacer (Exact -> Indent-Delta Whitespace -> Fuzzy)
   L506: pub async fn execute_tool(name: &str, raw_args: &str, workspace: &Path, boundary: &SecurityBoundary ,) -> Result<String, String>;
-  L515: pub async fn execute_tool_with_auth(name: &str, raw_args: &str, workspace: &Path, boundary: &SecurityBoundary, preauthorized_cmd: bool ,) -> Result<String, String>;
-  L1068: mod tests;
-  L1241: mod hardening_tests;
+  L560: pub async fn execute_tool_with_auth(name: &str, raw_args: &str, workspace: &Path, boundary: &SecurityBoundary, preauthorized_cmd: bool ,) -> Result<String, String>;
+  L1110: mod tests;
+  L1283: mod hardening_tests;
 ```
 
 ### `src/ui.rs`

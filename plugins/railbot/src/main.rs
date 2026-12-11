@@ -137,6 +137,62 @@ impl RailConfig {
         atomic_write(path, &serde_json::to_string_pretty(self)?)
     }
 }
+fn call_action_target(cmd: &str) -> Option<&str> {
+    let after = cmd.strip_prefix("/call")?;
+    if !after.starts_with(|c: char| c.is_whitespace() || c == ':') {
+        return None;
+    }
+    let rest = after.trim_start_matches(|c: char| c.is_whitespace() || c == ':');
+    let tok = rest.split(|c: char| c.is_whitespace() || c == ':').next()?.trim_start_matches('@');
+    (!tok.is_empty()).then_some(tok)
+}
+
+fn sweep_rail_config(root: &Path, cfg: &mut RailConfig, drop_slug: Option<&str>) -> Vec<String> {
+    let ext: Vec<String> = cfg.project_paths.keys().cloned().collect();
+    let mut dead: Vec<String> = Vec::new();
+    let mut is_dead = |s: &str| -> bool {
+        if s == "chat" && drop_slug != Some("chat") {
+            return false;
+        }
+        let d = match drop_slug {
+            Some(x) => s == x,
+            None => !ext.iter().any(|k| k == s) && !root.join("projects").join(s).is_dir(),
+        };
+        if d && !dead.iter().any(|x| x == s) {
+            dead.push(s.to_string());
+        }
+        d
+    };
+    if let Ok(mut v) = serde_json::to_value(&*cfg) {
+        if let Some(obj) = v.as_object_mut() {
+            for (k, val) in obj.iter_mut() {
+                if k.starts_with("project_") && k != "project_paths" {
+                    if let Some(m) = val.as_object_mut() {
+                        m.retain(|slug, _| !is_dead(slug));
+                    }
+                }
+            }
+        }
+        if let Ok(mut next) = serde_json::from_value::<RailConfig>(v) {
+            if next.last_project.as_deref().is_some_and(|p| is_dead(p)) {
+                next.last_project = root.join("projects/chat").is_dir().then(|| "chat".into());
+            }
+            next.hidden_projects.retain(|p| !is_dead(p));
+            next.model_unlinked.retain(|p| !is_dead(p));
+            next.model_projects.retain(|_, p| !is_dead(p));
+            next.project_rescue.retain(|_, val| parse_rescue_val(val).is_some_and(|(t, _)| !is_dead(&t)));
+            for (p, targets) in &mut next.project_collabs {
+                targets.retain(|t| t != p && !is_dead(t));
+            }
+            for items in next.project_actions.values_mut() {
+                items.retain(|a| call_action_target(&a.cmd).map_or(true, |t| !is_dead(t)));
+            }
+            *cfg = next;
+        }
+    }
+    dead.sort();
+    dead
+}
 
 fn project_dir_in(root: &Path, cfg: &RailConfig, name: &str) -> PathBuf {
     if name != "chat" {
@@ -1181,6 +1237,8 @@ struct UiTurnItem {
     diff: Option<DiffPayload>,
     #[serde(skip_serializing_if = "Option::is_none")]
     raw: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    served_model: Option<String>,
 }
 
 fn compute_turn_metrics(
@@ -1774,6 +1832,7 @@ fn read_env_slots(env_path: &Path) -> (Vec<EnvSlotView>, usize, usize) {
 fn update_env_file(
     env_path: &Path,
     toggle_slot: Option<&str>,
+    select_model: Option<&str>,
     max_tokens: Option<usize>,
     max_rounds: Option<usize>,
 ) -> Result<()> {
@@ -1789,7 +1848,8 @@ fn update_env_file(
             let t = l.trim();
             !t.starts_with('#') && is_env_key(t, &target_key)
         });
-        let activate = !was_active;
+        let wanted_model = select_model.map(str::trim).filter(|m| !m.is_empty());
+        let activate = wanted_model.is_some() || !was_active;
 
         let prefixes: Vec<String> = ["GEMINI", "GOOGLE", "OPENROUTER", "OPENAI", "ANTHROPIC", "DEEPSEEK", "GROQ"]
             .into_iter()
@@ -1831,6 +1891,27 @@ fn update_env_file(
             }
             if let Some(next) = replacement {
                 *line = next;
+            }
+        }
+        if let Some(chosen) = wanted_model.filter(|_| !disable_all) {
+            let mv = format!("{target}_MODEL");
+            let mut updated = false;
+            for line in &mut lines {
+                let u = line.trim().trim_start_matches('#').trim_start();
+                if is_env_key(u, &mv) {
+                    let mut list: Vec<String> = vec![chosen.to_string()];
+                    for part in extract_quoted_val(u).split(',').map(str::trim) {
+                        if !part.is_empty() && !part.eq_ignore_ascii_case(chosen) {
+                            list.push(part.to_string());
+                        }
+                    }
+                    *line = format!("{mv}=\"{}\"", list.join(", "));
+                    updated = true;
+                    break;
+                }
+            }
+            if !updated {
+                lines.push(format!("{mv}=\"{chosen}\""));
             }
         }
     }
@@ -2789,6 +2870,15 @@ fn export_session_markdown(sess: &SessionState) -> Result<(String, String)> {
                 let brief = item.brief.as_deref().unwrap_or("");
                 let sum = item.summary.as_deref().unwrap_or("Done");
                 md.push_str(&format!("- `{name}({brief})` → {sum}\n\n"));
+                if name == "run_command" {
+                    if let Some(raw) = item.raw.as_deref() {
+                        let tail = raw.trim_start().strip_prefix(sum).unwrap_or(raw).trim();
+                        if !tail.is_empty() {
+                            let clipped: String = tail.chars().take(4000).collect();
+                            md.push_str(&format!("````text\n{clipped}\n````\n\n"));
+                        }
+                    }
+                }
             }
             "peer_call" => {
                 let target = item.name.as_deref().unwrap_or("peer");
@@ -4617,6 +4707,33 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
     }
     let payload: Value = serde_json::from_slice(&body).unwrap_or_else(|_| json!({}));
 
+    if method == "POST" && path == "/api/profile/delete" {
+        let name = payload.get("name").and_then(|v| v.as_str()).unwrap_or("").trim();
+        if !is_safe_profile_name(name) {
+            return write_http_err(&mut stream, 400, "Invalid profile name").await;
+        }
+        if name.eq_ignore_ascii_case("chat") {
+            return write_http_err(&mut stream, 403, "Cannot delete base 'chat' profile").await;
+        }
+        let prof_dir = app.root.join("profiles");
+        let bnd = SecurityBoundary::new_headless(&prof_dir);
+        let Some(target) = resolve_profile_file(&prof_dir, name) else {
+            return write_http_err(&mut stream, 404, "Profile not found").await;
+        };
+        if bnd.is_outside(&target) {
+            return write_http_err(&mut stream, 403, "Forbidden path").await;
+        }
+        let Ok(meta) = fs::symlink_metadata(&target) else {
+            return write_http_err(&mut stream, 404, "Profile not found").await;
+        };
+        if meta.file_type().is_symlink() || !meta.is_file() {
+            return write_http_err(&mut stream, 403, "Forbidden profile target").await;
+        }
+        fs::remove_file(&target)?;
+        app.sessions.lock().await.retain(|_, s| s.profile_name != name);
+        return write_http_json(&mut stream, 200, &json!({ "ok": true })).await;
+    }
+
     if method == "POST" && path == "/api/profile/save" {
         let name = payload.get("name").and_then(|v| v.as_str()).unwrap_or("").trim();
         let content = payload.get("content").and_then(|v| v.as_str()).unwrap_or("");
@@ -4954,12 +5071,15 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
                 if let Some((other, _)) = rcfg.project_paths.iter().find(|(_, p)| p.as_str() == canon_str) {
                     return Err((409, format!("Folder already linked as '{other}'")));
                 }
+                sweep_rail_config(&app.root, &mut rcfg, Some(&name));
                 d = canon.clone();
                 rcfg.project_paths.insert(name.clone(), canon_str);
                 rcfg.last_project = Some(name.clone());
                 rcfg.save(&cfg_path).map_err(|e| (500, e.to_string()))?;
             } else if rcfg.project_paths.contains_key(&name) || d.join(".rs/config.json").exists() {
                 return Err((409, "Project already exists".into()));
+            } else if !sweep_rail_config(&app.root, &mut rcfg, Some(&name)).is_empty() {
+                rcfg.save(&cfg_path).map_err(|e| (500, e.to_string()))?;
             }
             Ok(d)
         })();
@@ -4996,11 +5116,8 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
             let mut rcfg = RailConfig::load_for_write(&cfg_path)
                 .map_err(|e| (500, format!("Corrupt rail config: {e}")))?;
             let had = rcfg.project_paths.remove(name).is_some();
-            if had {
-                rcfg.hidden_projects.retain(|x| x != name);
-                if rcfg.last_project.as_deref() == Some(name) {
-                    rcfg.last_project = Some("chat".into());
-                }
+            let swept = !sweep_rail_config(&app.root, &mut rcfg, Some(name)).is_empty();
+            if had || swept {
                 rcfg.save(&cfg_path).map_err(|e| (500, e.to_string()))?;
             }
             Ok(had)
@@ -5050,6 +5167,85 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
             Ok(has_git) => write_http_json(&mut stream, 200, &json!({ "ok": true, "has_git": has_git })).await,
             Err(e) => write_http_err(&mut stream, 500, &e.to_string()).await,
         };
+    }
+
+    if method == "POST" && path == "/api/project/delete" {
+        let name = payload.get("name").and_then(|v| v.as_str()).unwrap_or("").trim();
+        if !is_valid_slug(name) || name == "chat" {
+            return write_http_err(&mut stream, 400, "Invalid or protected project slug").await;
+        }
+        let rcfg = RailConfig::load(&app.root.join("plugins/railbot/config.json"));
+        if rcfg.project_paths.contains_key(name) {
+            return write_http_err(&mut stream, 403, "Cannot delete an external folder; unlink it instead").await;
+        }
+        let projects_root = app.root.join("projects").canonicalize()?;
+        let proj_dir = projects_root.join(name);
+        let Ok(meta) = fs::symlink_metadata(&proj_dir) else {
+            return write_http_err(&mut stream, 404, "Project not found").await;
+        };
+        if meta.file_type().is_symlink() || !meta.is_dir() || !proj_dir.canonicalize().is_ok_and(|c| c.starts_with(&projects_root) && c != projects_root) {
+            return write_http_err(&mut stream, 403, "Forbidden project path").await;
+        }
+        fs::remove_dir_all(&proj_dir)?;
+        let res: std::result::Result<(), (u16, String)> = (|| {
+            let _guard = RAIL_CFG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+            let cfg_path = app.root.join("plugins/railbot/config.json");
+            let mut cfg = RailConfig::load_for_write(&cfg_path).map_err(|e| (500, e.to_string()))?;
+            if !sweep_rail_config(&app.root, &mut cfg, Some(name)).is_empty() {
+                cfg.save(&cfg_path).map_err(|e| (500, e.to_string()))?;
+            }
+            Ok(())
+        })();
+        if let Err((status, msg)) = res {
+            return write_http_err(&mut stream, status, &msg).await;
+        }
+        if let Some(s) = app.sessions.lock().await.remove(name) {
+            s.cancel_flag.store(true, Ordering::SeqCst);
+        }
+        let mut active = app.active_project.lock().await;
+        if *active == name {
+            *active = "chat".into();
+        }
+        return write_http_json(&mut stream, 200, &json!({ "ok": true })).await;
+    }
+
+    if method == "POST" && path == "/api/project/prune" {
+        let dry_run = payload.get("dry_run").and_then(|v| v.as_bool()).unwrap_or(false);
+        let cfg_path = app.root.join("plugins/railbot/config.json");
+        let stale = if dry_run {
+            let mut cfg = RailConfig::load(&cfg_path);
+            sweep_rail_config(&app.root, &mut cfg, None)
+        } else {
+            let res: std::result::Result<Vec<String>, (u16, String)> = (|| {
+                let _guard = RAIL_CFG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+                let mut cfg = RailConfig::load_for_write(&cfg_path).map_err(|e| (500, e.to_string()))?;
+                let dead = sweep_rail_config(&app.root, &mut cfg, None);
+                if !dead.is_empty() {
+                    cfg.save(&cfg_path).map_err(|e| (500, e.to_string()))?;
+                }
+                Ok(dead)
+            })();
+            match res {
+                Ok(dead) => {
+                    if !dead.is_empty() {
+                        let mut lock = app.sessions.lock().await;
+                        for g in &dead {
+                            if let Some(s) = lock.remove(g) {
+                                s.cancel_flag.store(true, Ordering::SeqCst);
+                            }
+                        }
+                        drop(lock);
+                        let mut active = app.active_project.lock().await;
+                        if dead.iter().any(|g| g == &*active) {
+                            *active = "chat".into();
+                        }
+                    }
+                    dead
+                }
+                Err((status, msg)) => return write_http_err(&mut stream, status, &msg).await,
+            }
+        };
+        return write_http_json(&mut stream, 200, &json!({ "ok": true, "count": stale.len(), "stale": stale })).await;
     }
 
     if method == "POST" && path == "/api/project/clean" {
@@ -5209,9 +5405,10 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
 
     if method == "POST" && path == "/api/settings/provider" {
         let toggle = payload.get("toggle_slot").and_then(|v| v.as_str());
+        let model = payload.get("model").and_then(|v| v.as_str());
         let max_tok = payload.get("max_tokens").and_then(|v| v.as_u64()).map(|n| n as usize);
         let max_rnd = payload.get("max_rounds").and_then(|v| v.as_u64()).map(|n| n as usize);
-        update_env_file(&get_env_path(), toggle, max_tok, max_rnd)?;
+        update_env_file(&get_env_path(), toggle, model, max_tok, max_rnd)?;
         return write_http_json(&mut stream, 200, &json!({ "ok": true })).await;
     }
 
@@ -5658,6 +5855,7 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
             }
 
             let mut new_ui_items = Vec::new();
+            let mut turn_fallback: Option<String> = None;
             let mut rescued_once = false;
             if let Some(ref r_target) = rescue_manual {
                 let r_ctx = build_rescue_context(&prior_ui);
@@ -5806,6 +6004,8 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
                         break;
                     }
                 };
+                let round_fallback = client.last_fallback_model();
+                turn_fallback = round_fallback.clone();
                 let prompt_tokens = if stats.prompt_tokens > 0 {
                     stats.prompt_tokens
                 } else {
@@ -5842,6 +6042,7 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
                         content: if reply.is_empty() { None } else { Some(reply.clone()) },
                         reasoning: opt_reasoning.clone(),
                         elapsed_s: think_s,
+                        served_model: round_fallback,
                         ..Default::default()
                     });
                 }
@@ -6313,7 +6514,11 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
                     }
                 }
             }
-            let _ = tx.send(emit("done", json!({})));
+            let done_payload = match turn_fallback.filter(|_| !round0_failed) {
+                Some(m) => json!({ "served_model": m }),
+                None => json!({}),
+            };
+            let _ = tx.send(emit("done", done_payload));
         });
 
         while let Some(chunk) = rx.recv().await {
@@ -6436,22 +6641,37 @@ mod tests {
         )
         .unwrap();
 
-        update_env_file(&tmp, Some("GEMINI"), Some(65536), Some(20)).unwrap();
+        update_env_file(&tmp, Some("GEMINI"), None, Some(65536), Some(20)).unwrap();
         let (slots, tok, rnd) = read_env_slots(&tmp);
         assert!(slots.iter().find(|s| s.id == "GEMINI").unwrap().is_active);
         assert!(slots.iter().find(|s| s.id == "OPENROUTER").unwrap().is_active);
         assert_eq!(tok, 65536);
         assert_eq!(rnd, 20);
 
-        update_env_file(&tmp, Some("OPENROUTER"), None, None).unwrap();
+        update_env_file(&tmp, Some("OPENROUTER"), None, None, None).unwrap();
         let (slots2, _, _) = read_env_slots(&tmp);
         assert!(slots2.iter().find(|s| s.id == "GEMINI").unwrap().is_active);
         assert!(!slots2.iter().find(|s| s.id == "OPENROUTER").unwrap().is_active);
 
-        update_env_file(&tmp, Some("NONE"), None, None).unwrap();
+        update_env_file(&tmp, Some("NONE"), None, None, None).unwrap();
         let (slots3, _, _) = read_env_slots(&tmp);
         let _ = fs::remove_file(&tmp);
         assert!(slots3.iter().all(|s| !s.is_active));
+    }
+
+    #[test]
+    fn test_env_model_promotion_keeps_slot_active_and_preserves_fallbacks() {
+        let tmp = std::env::temp_dir().join(format!("rs_rail_model_{}.env", std::process::id()));
+        fs::write(
+            &tmp,
+            "#CUSTOM2_API_KEY=\"tl-real\"\n#CUSTOM2_URL=\"https://api.tokenlab.amd.com/v1/chat/completions\"\n#CUSTOM2_MODEL=\"DeepSeek-V4.1-Flash, Qwen3.8-27B, Gemma-4-31B-IT\"\n",
+        ).unwrap();
+        update_env_file(&tmp, Some("CUSTOM2"), Some("Qwen3.8-27B"), None, None).unwrap();
+        update_env_file(&tmp, Some("CUSTOM2"), Some("Gemma-4-31B-IT"), None, None).unwrap();
+        let (slots, _, _) = read_env_slots(&tmp);
+        let _ = fs::remove_file(&tmp);
+        assert!(slots[0].is_active);
+        assert_eq!(slots[0].model, "Gemma-4-31B-IT, Qwen3.8-27B, DeepSeek-V4.1-Flash");
     }
 
     #[test]
@@ -6568,6 +6788,55 @@ mod tests {
     }
 
     #[test]
+    fn test_export_session_markdown_includes_run_command_tail_only() {
+        let tmp = std::env::temp_dir().join(format!("rs_rail_md_cmd_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(&tmp).unwrap();
+        let sess = SessionState {
+            project_name: "demo".into(),
+            workspace: tmp.clone(),
+            profile_name: "demo".into(),
+            is_agent: true,
+            adapters: false,
+            delegate: false,
+            tier: ToolTier::Core4,
+            mcp_servers: Vec::new(),
+            mcp_tools: Vec::new(),
+            ctx_override: None,
+            hud_summary: String::new(),
+            reasoning: None,
+            profile_reasoning: None,
+            active_skills: Vec::new(),
+            llm_history: Vec::new(),
+            ui_history: vec![
+                UiTurnItem {
+                    role: "tool_card".into(),
+                    name: Some("read_file".into()),
+                    brief: Some("a.py".into()),
+                    summary: Some("2 line(s)".into()),
+                    raw: Some("secret_line_1\nsecret_line_2".into()),
+                    ..Default::default()
+                },
+                UiTurnItem {
+                    role: "tool_card".into(),
+                    name: Some("run_command".into()),
+                    brief: Some("python3 a.py".into()),
+                    summary: Some("(exit 1)".into()),
+                    raw: Some("(exit 1)\nTraceback...\nAssertionError".into()),
+                    ..Default::default()
+                },
+            ],
+            last_stats: None,
+            cancel_flag: Arc::new(AtomicBool::new(false)),
+            generation: 0,
+        };
+        let (_, md) = export_session_markdown(&sess).unwrap();
+        assert!(!md.contains("secret_line_1"));
+        assert!(md.contains("AssertionError"));
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
     fn test_local_host_and_origin_rejects_subdomain_spoofing() {
         assert!(is_local_host("127.0.0.1:24243"));
         assert!(is_local_host("localhost:24243"));
@@ -6594,7 +6863,7 @@ mod tests {
         assert_eq!(slots[0].id, "CUSTOM2");
         assert_eq!(slots[0].model, "DeepSeek-V4.1-Flash");
 
-        update_env_file(&tmp, Some("CUSTOM2"), None, None).unwrap();
+        update_env_file(&tmp, Some("CUSTOM2"), None, None, None).unwrap();
         let saved = fs::read_to_string(&tmp).unwrap();
         let _ = fs::remove_file(&tmp);
 
@@ -7183,6 +7452,49 @@ hi").unwrap();
         assert_eq!(cfg.project_labels.get("gem35").unwrap(), &vec!["cloud".to_string(), "railbot".to_string()]);
         assert_eq!(cfg.project_labels.get("surogate37").unwrap(), &vec!["local".to_string(), "railbot".to_string()]);
         assert_eq!(cfg.project_labels.get("gem4").unwrap(), &vec!["cloud".to_string()]);
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn test_sweep_rail_config_drops_deleted_and_preserves_external_paths() {
+        let tmp = std::env::temp_dir().join(format!("rs_rail_sweep_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(tmp.join("projects/chat")).unwrap();
+        fs::create_dir_all(tmp.join("projects/gem35")).unwrap();
+        fs::create_dir_all(tmp.join("projects/extproj")).unwrap();
+
+        let mut cfg = RailConfig::default();
+        cfg.last_project = Some("scaledown".into());
+        cfg.project_paths.insert("extproj".into(), tmp.join("projects/extproj").display().to_string());
+        cfg.hidden_projects = vec!["scaledown".into(), "extproj".into()];
+        cfg.project_labels.insert("scaledown".into(), vec!["cloud".into()]);
+        cfg.project_security.insert("scaledown".into(), "allow".into());
+        cfg.project_rescue.insert("gem35".into(), "?scaledown".into());
+        cfg.project_collabs.insert("gem35".into(), vec!["scaledown".into(), "extproj".into()]);
+        cfg.project_actions.insert("gem35".into(), vec![
+            ActionItem { cmd: "/call".into(), desc: "Picker".into() },
+            ActionItem { cmd: "/call scaledown".into(), desc: "Dead".into() },
+            ActionItem { cmd: "/call extproj".into(), desc: "Alive".into() },
+        ]);
+        cfg.model_projects.insert("scaledown/toolcall:free".into(), "scaledown".into());
+
+        let dead = sweep_rail_config(&tmp, &mut cfg, None);
+        assert_eq!(dead, vec!["scaledown".to_string()]);
+        assert_eq!(cfg.last_project.as_deref(), Some("chat"));
+        assert_eq!(cfg.hidden_projects, vec!["extproj".to_string()]);
+        assert!(!cfg.project_labels.contains_key("scaledown"));
+        assert!(!cfg.project_security.contains_key("scaledown"));
+        assert!(!cfg.project_rescue.contains_key("gem35"));
+        assert_eq!(cfg.project_collabs.get("gem35"), Some(&vec!["extproj".to_string()]));
+        let acts: Vec<&str> = cfg.project_actions["gem35"].iter().map(|a| a.cmd.as_str()).collect();
+        assert_eq!(acts, vec!["/call", "/call extproj"]);
+        assert!(cfg.model_projects.is_empty());
+
+        fs::create_dir_all(tmp.join("projects/scaledown")).unwrap();
+        cfg.project_labels.insert("scaledown".into(), vec!["cloud".into()]);
+        assert_eq!(sweep_rail_config(&tmp, &mut cfg, Some("scaledown")), vec!["scaledown".to_string()]);
+        assert!(!cfg.project_labels.contains_key("scaledown"));
+        assert!(sweep_rail_config(&tmp, &mut cfg, None).is_empty());
         let _ = fs::remove_dir_all(&tmp);
     }
 

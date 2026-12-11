@@ -343,6 +343,7 @@
   .think-box summary::-webkit-details-marker { display: none; }
   .think-step { color: var(--text); font-weight: 500; }
   .think-meta { color: var(--muted); }
+  .turn-fb-line { color: var(--muted); font-size: 11.5px; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
   .think-chev { transition: transform .15s; flex-shrink: 0; opacity: 0.6; }
   .think-box summary:hover { background: var(--card); border-color: var(--border); }
   .think-box summary:hover .think-step, .think-box summary:hover .think-meta, .think-box summary:hover .think-chev { color: var(--text); opacity: 1; }
@@ -551,6 +552,7 @@
   #skills-bar { display: contents; }
   #btn-model-pill { max-width: min(300px, 100%); gap: 0.75ch; overflow: hidden; }
   .mp-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: color-mix(in srgb, var(--text) 86%, var(--muted)); font-weight: 500; }
+  #btn-model-pill.fallback .mp-name { color: var(--warn-text); }
   .micro-pill, .comp-ghost { height: 28px; background: transparent; border: 1px solid transparent; border-radius: 999px; padding: 0 9px; font: inherit; font-size: 12px; color: var(--muted); cursor: pointer; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; user-select: none; transition: background .12s, border-color .12s, color .12s; }
   .micro-pill:hover, .micro-pill.open, .comp-ghost:hover, .comp-ghost.open { background: var(--topbar-hover, var(--hover)); color: var(--text); }
   .micro-pill.warn .sec-dot { background: var(--warn-text); opacity: 1; }
@@ -1330,6 +1332,8 @@ const SLASH_CMDS = [
   { cmd: "/s", desc: "Attach or detach skills" },
   { cmd: "/p", desc: "Select agent profile" },
   { cmd: "/ms", desc: "Providers & models" },
+  { cmd: "/model", desc: "Switch cloud provider / model" },
+  { cmd: "/models", desc: "Switch cloud provider / model" },
   { cmd: "/tk", desc: "Toggle auto-expand steps" },
   { cmd: "/com", desc: "Compact older turns -> .rs/history.md" },
   { cmd: "/export", desc: "Export transcript to .rs/transcripts/" },
@@ -1428,6 +1432,59 @@ function closeReasoningPop() {
     const b = $(id);
     if (b) { b.classList.remove("open"); b.setAttribute("aria-expanded", "false"); }
   }
+}
+
+function enterBatchDelete(pane, attr, actionsEl, onDelete) {
+  const rows = Array.from(pane.querySelectorAll(".setting-row")).filter((r) => r.dataset[attr]);
+  if (!rows.length) return;
+  const orig = Array.from(actionsEl.childNodes);
+  const chks = [];
+  const delBtn = document.createElement("button");
+  delBtn.type = "button";
+  delBtn.className = "btn btn-sm btn-danger";
+  delBtn.disabled = true;
+  delBtn.textContent = "Delete (0)";
+  const cancelBtn = document.createElement("button");
+  cancelBtn.type = "button";
+  cancelBtn.className = "btn btn-sm";
+  cancelBtn.textContent = "Cancel";
+  let armTimer = null;
+  const picked = () => chks.filter((c) => c.checked).map((c) => c._row);
+  const disarm = () => {
+    clearTimeout(armTimer);
+    delete delBtn.dataset.arm;
+    const n = picked().length;
+    delBtn.disabled = n === 0;
+    delBtn.textContent = `Delete (${n})`;
+  };
+  for (const r of rows) {
+    const chk = document.createElement("input");
+    chk.type = "checkbox";
+    chk.style.cssText = "margin-right:8px;accent-color:var(--err-text);cursor:pointer;flex-shrink:0;";
+    chk._row = r;
+    chk.onchange = disarm;
+    r.prepend(chk);
+    chks.push(chk);
+  }
+  cancelBtn.onclick = () => {
+    clearTimeout(armTimer);
+    chks.forEach((c) => c.remove());
+    actionsEl.replaceChildren(...orig);
+  };
+  delBtn.onclick = async () => {
+    const sel = picked();
+    if (!sel.length) return;
+    if (!delBtn.dataset.arm) {
+      delBtn.dataset.arm = "1";
+      delBtn.textContent = "Sure?";
+      armTimer = setTimeout(disarm, 2500);
+      return;
+    }
+    clearTimeout(armTimer);
+    delBtn.disabled = cancelBtn.disabled = true;
+    await onDelete(sel);
+  };
+  actionsEl.replaceChildren(cancelBtn, delBtn);
 }
 
 async function loadState(project) {
@@ -1745,8 +1802,16 @@ function renderAll() {
     $("tb-git-dot").classList.toggle("dirty", isDirty);
   }
   const mp = $("btn-model-pill");
-  mp.innerHTML = `<span class="mp-name">${esc(STATE.provider.model)}</span>`;
-  mp.title = `${STATE.provider.model} (${STATE.provider.endpoint})`;
+  const fbInfo = FALLBACK_BY_PROJ.get(ap.name);
+  const fbActive = !!(fbInfo && fbInfo.served && fbInfo.served !== STATE.provider.model && (!fbInfo.primary || fbInfo.primary === STATE.provider.model) && ap.history && ap.history.length);
+  if (fbInfo && !fbActive && (!ap.history || !ap.history.length || (fbInfo.primary && fbInfo.primary !== STATE.provider.model))) {
+    FALLBACK_BY_PROJ.delete(ap.name);
+  }
+  mp.classList.toggle("fallback", fbActive);
+  mp.innerHTML = `<span class="mp-name">${esc(fbActive ? fbInfo.served : STATE.provider.model)}</span>`;
+  mp.title = fbActive
+    ? `Fallback active (primary: ${STATE.provider.model}) · ${STATE.provider.endpoint}`
+    : `${STATE.provider.model} (${STATE.provider.endpoint})`;
   disarmReset();
   $("btn-reset").style.display = (ap.history && ap.history.length) ? "inline-flex" : "none";
 
@@ -2196,7 +2261,7 @@ function renderHistory(keepScroll = false) {
     } else if (m.role === "assistant") {
       step += 1; inRound = true;
       const isLastStall = m.summary === "stalled" && i === msgs.length - 1 && !live;
-      wrap.appendChild(buildAssistantEl(m.reasoning || "", m.content || "", m.elapsed_s, step, isLastStall));
+      wrap.appendChild(buildAssistantEl(m.reasoning || "", m.content || "", m.elapsed_s, step, isLastStall, m.served_model));
     } else if (m.role === "tool_card") {
       if (!inRound) { step += 1; inRound = true; }
       const card = buildToolCard(m);
@@ -2405,6 +2470,7 @@ function createEmpty() {
   return d;
 }
 
+const FALLBACK_BY_PROJ = new Map();
 const THINK_CHEV = `<svg class="think-chev" width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8 6 12.5"/></svg>`;
 function thinkMeta(len, elapsed) {
   if (typeof elapsed === "number") return elapsed >= 10 ? `${Math.round(elapsed)}s` : `${elapsed.toFixed(1)}s`;
@@ -2460,15 +2526,23 @@ function buildRescueBar(apName) {
   return bar;
 }
 
-function buildAssistantEl(reasoning, content, elapsed, step, isStalled) {
+function buildAssistantEl(reasoning, content, elapsed, step, isStalled, servedModel) {
   const box = document.createElement("div");
   box.className = "msg-assistant";
   if (reasoning) {
     const det = document.createElement("details");
     det.className = "think-box";
     if (getAppearance().showThink === true) det.open = true;
-    det.innerHTML = `<summary><span class="think-step">${esc(stepTitle(step || 1))}</span><span class="think-meta">${thinkMeta(reasoning.length, elapsed)}</span>${THINK_CHEV}</summary><div class="think-body">${esc(reasoning)}</div>`;
+    const fbSuffix = servedModel ? ` · ${esc(servedModel)}` : "";
+    const fbTitle = servedModel ? ` title="Fallback model: ${esc(servedModel)}"` : "";
+    det.innerHTML = `<summary><span class="think-step">${esc(stepTitle(step || 1))}</span><span class="think-meta"${fbTitle}>${thinkMeta(reasoning.length, elapsed)}${fbSuffix}</span>${THINK_CHEV}</summary><div class="think-body">${esc(reasoning)}</div>`;
     box.appendChild(det);
+  } else if (servedModel) {
+    const fb = document.createElement("div");
+    fb.className = "turn-fb-line";
+    fb.title = `Fallback model: ${servedModel}`;
+    fb.textContent = servedModel;
+    box.appendChild(fb);
   }
   if (content) {
     const row = document.createElement("div");
@@ -2743,7 +2817,7 @@ async function runLocalSlash(text) {
   const low = text.toLowerCase();
   if (low === "/r" || low === "/reset") { await api("/api/reset", {}); await loadState(); return true; }
   if (low === "/p" || low === "/profile") { openSettings("profiles"); return true; }
-  if (low === "/ms" || low === "/model") { openSettings("providers"); return true; }
+  if (low === "/ms" || low === "/model" || low === "/models") { openSettings("providers"); return true; }
   if (low === "/tk" || low === "/think") { applyAppearance({ showThink: getAppearance().showThink !== true }); renderAll(); return true; }
   if (low === "/s" || low === "/skill") { openSettings("skills"); return true; }
   if (low === "/call" || low.startsWith("/call ") || low.startsWith("/call:")) {
@@ -2968,7 +3042,7 @@ function attachLiveStreamDom(wrap, live, skipUser = false) {
       createLiveAsstDom(wrap, live, b);
     } else if (b.role === "assistant") {
       if (b.reasoning || b.content) {
-        wrap.appendChild(buildAssistantEl(b.reasoning || "", b.content || "", b.elapsed_s, b.step));
+        wrap.appendChild(buildAssistantEl(b.reasoning || "", b.content || "", b.elapsed_s, b.step, false, b.served_model));
       }
     } else if (b.role === "tool_card") {
       appendToolCardSmart(wrap, b, buildToolCard(b));
@@ -3019,6 +3093,7 @@ function updateLiveDom(live, isThink) {
 
 async function sendMessage(overrideText, overrideImgs, rescueTarget, targetProj) {
   const pName = targetProj || STATE?.active_project?.name || "chat";
+  const reqPrimary = STATE?.active_project?.name === pName ? (STATE?.provider?.model || "") : "";
   const rawText = overrideText !== undefined ? overrideText : $("msg-input").value.trim();
   const imgs = overrideText !== undefined ? (overrideImgs || []) : [...pendingImages];
   const files = overrideText !== undefined ? [] : [...pendingFiles];
@@ -3170,6 +3245,12 @@ async function sendMessage(overrideText, overrideImgs, rescueTarget, targetProj)
         } else if (evName === "error") {
           chatErr = d.message;
           errRolledBack = !!d.rolled_back;
+        } else if (evName === "done") {
+          if (d.served_model) {
+            FALLBACK_BY_PROJ.set(pName, { primary: reqPrimary, served: d.served_model });
+          } else {
+            FALLBACK_BY_PROJ.delete(pName);
+          }
         }
       }
     }
@@ -3212,10 +3293,17 @@ function renderModalTab() {
   if (ACTIVE_TAB === "providers") {
     pane.innerHTML = `<div style="font-weight:600">Providers & Runtime Governors</div><div class="muted">Click a configured .env slot to activate, or disable all to use Local :8080. API keys stay strictly server-side.</div>`;
     for (const s of STATE.providers) {
+      const models = String(s.model || "").split(",").map((x) => x.trim()).filter(Boolean);
       const row = document.createElement("div");
       row.className = "setting-row" + (s.is_active ? " active-slot" : "");
-      row.innerHTML = `<div><strong>${esc(s.name)}</strong><div class="muted">${esc(s.model)}</div></div><button class="btn btn-sm ${s.is_active ? "btn-primary" : ""}">${s.is_active ? "Active (Disable)" : "Activate"}</button>`;
-      row.querySelector("button").onclick = async () => { await api("/api/settings/provider", { toggle_slot: s.id }); await loadState(); };
+      const pills = models.length > 1
+        ? `<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;">${models.map((m, i) => `<button type="button" class="btn btn-sm model-pill ${s.is_active && i === 0 ? "btn-primary" : ""}" data-model="${esc(m)}">${esc(m)}</button>`).join("")}</div>`
+        : `<div class="muted">${esc(s.model)}</div>`;
+      row.innerHTML = `<div style="flex:1;min-width:0;"><strong>${esc(s.name)}</strong>${pills}</div><button class="btn btn-sm slot-toggle-btn ${s.is_active ? "btn-primary" : ""}">${s.is_active ? "Active (Disable)" : "Activate"}</button>`;
+      row.querySelector(".slot-toggle-btn").onclick = async () => { await api("/api/settings/provider", { toggle_slot: s.id }); await loadState(); };
+      row.querySelectorAll(".model-pill").forEach((b) => {
+        b.onclick = async () => { await api("/api/settings/provider", { toggle_slot: s.id, model: b.dataset.model }); await loadState(); };
+      });
       pane.appendChild(row);
     }
     const activeProvCount = (STATE.providers || []).filter((s) => s.is_active).length;
@@ -3607,8 +3695,63 @@ function renderModalTab() {
         if (isVis) nextHidden.add(p.name); else nextHidden.delete(p.name);
         await patchProjPrefs({ hidden_projects: Array.from(nextHidden) });
       };
+      if (p.name !== "chat") {
+        row.dataset.delSlug = p.name;
+        row.dataset.delExt = p.external ? "1" : "";
+      }
       pane.appendChild(row);
     }
+    const maint = document.createElement("div");
+    maint.className = "setting-row";
+    maint.innerHTML = `<div><strong>Maintenance</strong><div class="muted">Remove unused config entries or select projects to delete</div></div>
+      <div class="maint-acts" style="display:flex;gap:6px;align-items:center;flex-shrink:0;">
+        <button type="button" class="btn btn-sm" id="btn-proj-prune">Cleanup</button>
+        <button type="button" class="btn btn-sm" id="btn-proj-del">Delete…</button>
+      </div>`;
+    pane.appendChild(maint);
+    const pBtn = $("btn-proj-prune");
+    let pState = 0, pT = null;
+    const resetPrune = () => { clearTimeout(pT); pState = 0; pBtn.disabled = false; pBtn.classList.remove("btn-danger"); pBtn.textContent = "Cleanup"; pBtn.title = ""; };
+    pBtn.onclick = async () => {
+      if (pState === 0) {
+        pBtn.disabled = true;
+        try {
+          const res = await api("/api/project/prune", { dry_run: true });
+          const n = res.count || 0;
+          if (!n) { pBtn.textContent = "Clean"; pT = setTimeout(resetPrune, 1800); return; }
+          pState = 1;
+          pBtn.disabled = false;
+          pBtn.textContent = `Purge (${n})`;
+          pBtn.title = (res.stale || []).join(", ");
+          pT = setTimeout(resetPrune, 4000);
+        } catch (err) { alert(err.message); resetPrune(); }
+      } else if (pState === 1) {
+        clearTimeout(pT);
+        pState = 2;
+        pBtn.classList.add("btn-danger");
+        pBtn.textContent = "Sure?";
+        pT = setTimeout(resetPrune, 2500);
+      } else {
+        clearTimeout(pT);
+        pBtn.disabled = true;
+        try {
+          await api("/api/project/prune", { dry_run: false });
+          await loadState();
+        } catch (err) { alert(err.message); resetPrune(); }
+      }
+    };
+    $("btn-proj-del").onclick = () => {
+      resetPrune();
+      enterBatchDelete(pane, "delSlug", maint.querySelector(".maint-acts"), async (sel) => {
+        try {
+          for (const r of sel) {
+            const ep = r.dataset.delExt === "1" ? "/api/project/unlink" : "/api/project/delete";
+            await api(ep, { name: r.dataset.delSlug });
+          }
+          await loadState();
+        } catch (err) { alert(err.message); await loadState(); }
+      });
+    };
   } else if (ACTIVE_TAB === "profiles") {
     const ap = STATE.active_project;
     const locked = ap.name === "chat";
@@ -3656,8 +3799,24 @@ function renderModalTab() {
       if (profTitle) { profTitle.style.cursor = "pointer"; profTitle.title = "Click to view/edit profile"; profTitle.onclick = () => openProfileModal(prof); }
       row.querySelector(".btn-prof-view").onclick = () => openProfileModal(prof);
       row.querySelector(".btn-prof-sel").onclick = async () => { projectsAutoLabeled = false; await api("/api/settings/profile", { profile_name: prof }); await loadState(); };
+      if (prof !== "chat") row.dataset.delProf = prof;
       pane.appendChild(row);
     }
+    const pMaint = document.createElement("div");
+    pMaint.className = "setting-row";
+    pMaint.innerHTML = `<div><strong>Manage Profiles</strong><div class="muted">Select profile files in <code>profiles/*.md</code> to delete</div></div>
+      <div class="maint-acts" style="display:flex;gap:6px;align-items:center;flex-shrink:0;">
+        <button type="button" class="btn btn-sm" id="btn-prof-del">Delete…</button>
+      </div>`;
+    pane.appendChild(pMaint);
+    $("btn-prof-del").onclick = () => {
+      enterBatchDelete(pane, "delProf", pMaint.querySelector(".maint-acts"), async (sel) => {
+        try {
+          for (const r of sel) await api("/api/profile/delete", { name: r.dataset.delProf });
+          await loadState();
+        } catch (err) { alert(err.message); await loadState(); }
+      });
+    };
   } else if (ACTIVE_TAB === "skills") {
     const active = STATE.active_project.active_skills || [];
     pane.innerHTML = `<div><div style="font-weight:600">Skills (${active.length} active)</div><div class="muted">Attached skills are injected into the system prompt for the next turn.</div></div><input class="skills-filter" id="modal-skills-filter" placeholder="Filter skills..." value="${esc(skillFilter)}" /><div id="modal-skills-list" style="display:flex;flex-direction:column;gap:8px;"></div>`;

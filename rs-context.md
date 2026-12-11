@@ -30,7 +30,7 @@ curl -s "wttr.in/?format=3" ---> get weather
 date "+Current Date: %A, %B %-d, %Y" ---> get date
 
 # --- Developement Use ---
-~/.config/rs-agent/tools/eval-stack/eval-stack ---> eva
+~/.config/rs-agent/tools/eval-stack/eval-stack.py ---> eva
 
 # --- Git Tools ---
 # [gate] git diff backup-snapshot ---> diffbackup, db

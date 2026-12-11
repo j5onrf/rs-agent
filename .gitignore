@@ -16,6 +16,7 @@ rustfmt.toml
 state.json
 config.json
 plugins/railbot/config.json
+tools/eval-stack/doc.txt
 
 # Ignore all user-created files inside project workspaces, preserve folder structure
 projects/*/*
