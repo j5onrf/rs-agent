@@ -15,6 +15,7 @@
 #   ├── bin/rs-agent
 #   ├── bin/t3code-bridge                - #!/usr/bin/env bash
 #   ├── bin/ta
+#   ├── cpu_setup.md                     - Setup
 #   ├── plugins/mcp/Readme.md            - # MCP plugins (`plugins/mcp/`)
 #   ├── plugins/mcp/browser/Cargo.toml   - name = "browser-mcp"
 #   ├── plugins/mcp/browser/src/main.rs  - CLI Entrypoint & Runtime Loop
@@ -99,6 +100,8 @@
 #   ├── src/ui.rs                        - types: InputResult
 #   ├── system_instructions.md           - Global System Instructions (identical to .cursorrules or CLAUDE.md):
 #   ├── tools/eval-stack/eval-stack.py   - #!/usr/bin/env python3
+#   ├── tools/eval-stack/eval_trace_Swift-Qwen4-35B-A3B_qwen4_20261211_174745.json - "timestamp": 1797032865,
+#   ├── tools/eval-stack/eval_trace_Swift-Qwen4-35B-A3B_qwen4_20261211_180114.json - "timestamp": 1797033674,
 #   ├── tools/git-backup/Readme.md       - # Git Snapshot Backup (`git-backup`)
 #   ├── tools/git-backup/git-backup      - #!/usr/bin/env bash
 #   ├── tools/model-select/Cargo.toml    - name = "model-select"
@@ -135,15 +138,15 @@
   L089: impl Default for RailConfig {
     L090: fn default() -> Self;
   }
-  L6397: async fn main() -> Result<()>;
-  L6418: mod tests;
-  L7589: mod voice_tests;
-  L7747: mod reasoning_resolve_tests;
-  L7760: mod chat_cfg_tests;
-  L7803: mod atomic_perm_tests;
-  L7870: mod profile_route_tests;
-  L7909: mod noctalia_theme_tests;
-  L7937: mod theme_passthrough_tests;
+  L6586: async fn main() -> Result<()>;
+  L6607: mod tests;
+  L7870: mod voice_tests;
+  L8028: mod reasoning_resolve_tests;
+  L8041: mod chat_cfg_tests;
+  L8084: mod atomic_perm_tests;
+  L8151: mod profile_route_tests;
+  L8190: mod noctalia_theme_tests;
+  L8218: mod theme_passthrough_tests;
 ```
 
 ### `plugins/t3code/src/main.rs`
