@@ -73,8 +73,7 @@
   .brand.clickable:hover { background: var(--topbar-hover, color-mix(in srgb, var(--text) 13%, var(--bg))); border-color: var(--border); }
   .tele { font-family: var(--mono); font-size: 12px; color: var(--text); white-space: nowrap; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: 6px; user-select: none; }
   .tele strong { color: var(--text); font-weight: 500; }
-  #tb-git-txt { display: inline-flex; align-items: center; gap: 1.5ch; }
-  #tb-proj, #tb-proj-mini, #tb-profile, #tb-git, #tb-bg-pill, #tb-ch, #tb-spd, #tb-ctx { background: transparent; border: 1px solid transparent; border-radius: 999px; padding: 2px 9px; gap: 1.5ch; transition: background .12s, border-color .12s; }
+  #tb-proj, #tb-proj-mini, #tb-profile, #tb-bg-pill, #tb-ch, #tb-spd, #tb-ctx { background: transparent; border: 1px solid transparent; border-radius: 999px; padding: 2px 9px; gap: 1.5ch; transition: background .12s, border-color .12s; }
   #tb-proj, #tb-proj-mini { min-width: 0; overflow: hidden; }
   #tb-proj { padding: 0 2px; border: none; }
   #tb-proj strong, #tb-proj-mini strong { overflow: hidden; text-overflow: ellipsis; }
@@ -83,6 +82,41 @@
   #btn-open-proj, #btn-open-task, #tb-prev, #tb-next { display: none; }
   .main:has(#sidebar-left.hidden) #btn-open-proj, .main:has(#sidebar-left.hidden) #tb-proj-mini, .main:has(#sidebar-left.hidden) #tb-prev, .main:has(#sidebar-left.hidden) #tb-next { display: inline-flex; }
   .main:has(#sidebar-right.hidden) #btn-open-task { display: inline-flex; }
+  /* Dispatch (dsp) */
+  #tb-dsp { background: transparent; border: 1px solid transparent; border-radius: 999px; padding: 2px 9px; cursor: pointer; display: none; align-items: center; gap: 5px; transition: color .12s, background .12s, border-color .12s; }
+  .dsp-hud-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; display: inline-block; background: var(--accent); }
+  #tb-dsp:hover { background: var(--topbar-hover, color-mix(in srgb, var(--text) 13%, var(--bg))); border-color: transparent; color: var(--accent); }
+  body.hud-pills #tb-dsp:hover { background: var(--hover); border-color: var(--border); color: var(--accent); }
+  .dsp-toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); }
+  .dsp-add { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); }
+  .dsp-add input:not([type="checkbox"]) { flex: 1; min-width: 140px; background: transparent; border: none; font-size: 12.5px; }
+  .dsp-add select { background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: 4px 7px; font-size: 11.5px; }
+  .dsp-filters { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .dsp-feed { flex: 1; overflow-y: auto; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); min-height: 180px; }
+  .dsp-row { border-bottom: 1px solid var(--border); }
+  .dsp-row:last-child { border-bottom: none; }
+  .dsp-row-main { display: grid; grid-template-columns: 82px 1fr auto; align-items: center; gap: 10px; padding: 9px 12px; cursor: pointer; }
+  .dsp-row-main:hover { background: var(--hover); }
+  .dsp-sig { font-family: var(--mono); font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; flex-shrink: 0; }
+  .dsp-sig.running { color: var(--cyan); }
+  .dsp-sig.review { color: var(--warn-text); }
+  .dsp-sig.queued { color: var(--accent); }
+  .dsp-sig.done { color: var(--dim); }
+  .dsp-title { min-width: 0; font-weight: 600; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dsp-sub { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dsp-acts { display: flex; align-items: center; gap: 5px; flex-shrink: 0; font-family: var(--mono); font-size: 11px; }
+  .dsp-edit { padding: 10px 12px 12px; background: var(--panel); border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
+  .dsp-edit-grid { display: grid; grid-template-columns: 1fr 105px 100px 105px; gap: 6px; }
+  .dsp-edit input, .dsp-edit select, .dsp-edit textarea { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 6px 9px; font-size: 12px; }
+  .dsp-in-prompt { min-height: 90px; max-height: 280px; resize: vertical; line-height: 1.45; font-family: var(--mono); font-size: 11.5px; }
+  .dsp-running-box { display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; font-family: var(--mono); font-size: 11.5px; color: var(--cyan); }
+  .dsp-summary { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 7px 9px; font-family: var(--mono); font-size: 11px; color: var(--muted); white-space: pre-wrap; max-height: 110px; overflow-y: auto; }
+  .dsp-done-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 12px; font-size: 11.5px; color: var(--muted); cursor: pointer; background: var(--panel); border-top: 1px solid var(--border); }
+  .dsp-iso-lbl { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--muted); cursor: pointer; user-select: none; white-space: nowrap; }
+  .dsp-iso-lbl input[type="checkbox"] { width: 13px; height: 13px; min-width: 0; flex: 0 0 auto; margin: 0; accent-color: var(--accent); }
+  .dsp-rs-list { flex: 1; overflow-y: auto; padding: 6px 8px; display: flex; flex-direction: column; gap: 5px; }
+  .dsp-rs-row { border: 1px solid var(--border); background: var(--card); border-radius: 7px; padding: 6px 8px; display: flex; flex-direction: column; gap: 3px; cursor: pointer; }
+  .dsp-rs-row:hover { background: var(--hover); }
   #tb-bg-pill { cursor: pointer; }
   #tb-bg-pill:hover { background: var(--topbar-hover, color-mix(in srgb, var(--text) 13%, var(--bg))); border-color: transparent; }
   .tb-hud-chip, .tb-peer-chip { cursor: pointer; transition: color .12s ease; }
@@ -96,8 +130,6 @@
   .bg-dot.waiting, .proj-status.waiting { display: inline-block; background: var(--warn-text); animation: bg-pulse 1.05s ease-in-out infinite; }
   .proj-status.done { display: inline-block; background: var(--accent); }
   @keyframes bg-pulse { 0%, 100% { opacity: 0.45; transform: scale(0.92); } 50% { opacity: 1; transform: scale(1.1); } }
-  .git-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--dim); flex-shrink: 0; }
-  .git-dot.dirty { background: var(--accent); }
   #tb-ch, #tb-spd, #tb-ctx { position: relative; cursor: default; }
   .ctx-bar { display: block; width: 100%; height: 4px; background: color-mix(in srgb, var(--text) 14%, transparent); border-radius: 99px; overflow: hidden; }
   .ctx-fill { display: block; height: 100%; background: var(--accent); border-radius: 99px; width: 0%; transition: width .22s ease, background .2s; }
@@ -116,7 +148,7 @@
   .btn-icon:hover { background: var(--topbar-hover, var(--hover)); border-color: transparent; color: var(--text); }
   :is(.topbar, .sb-top, .rs-bar) .btn-icon { background: transparent; border: 1px solid transparent; border-radius: 999px; color: var(--tb-icon, var(--text)); width: 26px; height: 26px; padding: 0; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; transition: background .12s, color .12s, border-color .12s; }
   :is(.topbar, .sb-top, .rs-bar) .btn-icon:hover { background: var(--topbar-hover, color-mix(in srgb, var(--text) 13%, var(--bg))); color: var(--text); border-color: transparent; }
-  body.hud-pills :is(#tb-proj, #tb-proj-mini, #tb-profile, #tb-git, #tb-bg-pill, #tb-ch, #tb-spd, #tb-ctx, .diff-pill) { background: var(--card); border: 1px solid var(--border); padding: 2px 9px; }
+  body.hud-pills :is(#tb-proj, #tb-proj-mini, #tb-profile, #tb-dsp, #tb-bg-pill, #tb-ch, #tb-spd, #tb-ctx, .diff-pill) { background: var(--card); border: 1px solid var(--border); padding: 2px 9px; }
   body.hud-pills #tb-proj { padding: 2px 9px; border: 1px solid var(--border); }
   body.hud-pills :is(#tb-proj-mini, #tb-ch, #tb-spd, #tb-ctx, .diff-pill):hover { background: var(--hover); border-color: var(--border); }
   body.hud-pills #tb-bg-pill:hover { background: var(--hover); border-color: color-mix(in srgb, var(--cyan) 45%, var(--border)); }
@@ -221,8 +253,9 @@
   .file-open-tab { font-size: 11px; }
   .file-del.arm { color: var(--err-text); background: var(--del-bg); }
   .rs-bot { height: 42%; min-height: 175px; display: flex; flex-direction: column; flex-shrink: 0; }
-  .rs-tabs { display: flex; gap: 4px; }
-  .rs-tab { background: transparent; border: 1px solid transparent; border-radius: 5px; padding: 2px 7px; font-size: 11px; color: var(--dim); cursor: pointer; text-transform: none; letter-spacing: 0; font-weight: 500; white-space: nowrap; }
+  .rs-tabs { display: flex; gap: 2px; min-width: 0; overflow: hidden; }
+  .rs-tab { background: transparent; border: 1px solid transparent; border-radius: 5px; padding: 2px 5px; font-size: 11px; color: var(--dim); cursor: pointer; text-transform: none; letter-spacing: 0; font-weight: 500; white-space: nowrap; }
+  .rs-bot .rs-tab { padding: 2px 4px; }
   .rs-tab.active { background: var(--card); border-color: var(--border); color: var(--text); }
   .rs-top .rs-tab.active, .rs-bot .rs-tab.active { background: var(--hover); border-color: transparent; }
   .sidebar-right:has(#diff-pane-list.open) { width: 320px; }
@@ -706,7 +739,7 @@
           <button class="btn btn-sm btn-icon tb-nav" id="tb-next" aria-label="Next project"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 3 5 5-5 5"/></svg></button>
           <button type="button" class="tele" id="tb-proj-mini">—</button>
           <span class="tele" id="tb-profile" style="display:none;"></span>
-          <span class="tele" id="tb-git" style="display:none;"><span class="git-dot" id="tb-git-dot"></span><span id="tb-git-txt"></span></span>
+          <button type="button" class="tele" id="tb-dsp" title="Open Dispatch (dsp)">dsp</button>
           <button type="button" class="tele" id="tb-bg-pill" style="display:none;" title="Switch to active background project"></button>
         </div>
         <div class="tb-right">
@@ -782,12 +815,14 @@
         <div class="rs-head">
           <div class="rs-tabs">
             <button class="rs-tab active" id="rs-tab-acts">Actions</button>
-            <button class="rs-tab" id="rs-tab-mem">Memory</button>
+            <button class="rs-tab" id="rs-tab-mem" title="Memory">Mem</button>
+            <button class="rs-tab" id="rs-tab-dsp" title="Dispatch" style="display:none;">Dispatch</button>
           </div>
           <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
             <button class="btn btn-sm btn-primary" id="btn-run-task" style="display:none;">Run</button>
             <button class="btn btn-sm btn-icon" id="btn-add-action" aria-label="Manage Actions"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="8" y1="3" x2="8" y2="13"/><line x1="3" y1="8" x2="13" y2="8"/></svg></button>
             <button class="btn btn-sm" id="btn-save-mem" style="display:none;">Save</button>
+            <button class="btn btn-sm btn-icon" id="btn-open-dsp" style="display:none;" title="Open Dispatch popup" aria-label="Open Dispatch popup"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 2.5h4v4"/><path d="M13.5 2.5L8.5 7.5"/><path d="M6.5 13.5h-4v-4"/><path d="M2.5 13.5l5-5"/></svg></button>
           </div>
         </div>
         <div class="rs-pane open" id="rs-pane-acts">
@@ -795,6 +830,9 @@
         </div>
         <div class="rs-pane" id="rs-pane-mem">
           <textarea class="mem-input" id="mem-input" placeholder="Workspace .rs/memory.md rules..."></textarea>
+        </div>
+        <div class="rs-pane" id="rs-pane-dsp">
+          <div class="dsp-rs-list" id="dsp-rs-list"></div>
         </div>
       </div>
     </aside>
@@ -829,6 +867,37 @@
   </div>
 </div>
 
+<!-- Dispatch (dsp) Popup Modal -->
+<div class="modal-backdrop" id="modal-dispatch">
+  <div class="modal" style="width:760px;height:auto;max-height:calc(84vh / var(--zoom, 1));">
+    <div class="modal-head">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <span>Dispatch</span>
+        <span class="muted" id="dsp-modal-proj" style="font-family:var(--mono);font-size:11.5px;"></span>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center;">
+        <button class="btn btn-sm" id="dsp-btn-all">▶ Dispatch All</button>
+        <button class="btn btn-sm btn-primary" id="dsp-btn-next">▶ Dispatch Next</button>
+        <button class="btn btn-sm btn-icon" id="dsp-btn-close" aria-label="Close">✕</button>
+      </div>
+    </div>
+    <div class="modal-pane" style="gap:10px;padding-top:10px;padding-bottom:14px;">
+      <div class="dsp-add">
+        <input id="dsp-add-title" maxlength="4000" placeholder="Queue or schedule a job... (Enter)" />
+        <select id="dsp-add-sched" title="Schedule">
+          <option value="off">⏱ Off</option>
+          <option value="1h">⏱ 1h</option>
+          <option value="6h">⏱ 6h</option>
+          <option value="daily">⏱ Daily</option>
+        </select>
+        <button class="btn btn-sm btn-primary" id="dsp-btn-add">Add</button>
+      </div>
+      <div class="dsp-filters" id="dsp-filters"></div>
+      <div class="dsp-feed" id="dsp-feed"></div>
+    </div>
+  </div>
+</div>
+
 <!-- Actions Manager Modal -->
 <div class="modal-backdrop" id="modal-actions">
   <div class="modal" style="width:460px;height:auto;max-height:calc(82vh / var(--zoom, 1));">
@@ -859,6 +928,13 @@
           <button class="btn btn-sm" id="btn-add-all-defs">Add all</button>
         </div>
         <div id="act-def-list" style="display:flex;flex-direction:column;gap:4px;max-height:150px;overflow-y:auto;"></div>
+      </div>
+      <div style="border-top:1px solid var(--border);padding-top:10px;display:flex;flex-direction:column;gap:6px;">
+        <label class="muted">Workspace Panels</label>
+        <div class="dsp-toggle-row">
+          <div><strong style="font-size:12.5px;">Dispatch <span class="muted" style="font-family:var(--mono);font-size:11px;">(dsp)</span></strong><div class="muted" style="font-size:11px;">Enable Dispatch sidebar tab, topbar pill &amp; scheduled jobs</div></div>
+          <button type="button" class="switch" id="dsp-enable-switch" role="switch" aria-checked="false" aria-label="Toggle Dispatch"></button>
+        </div>
       </div>
     </div>
   </div>
@@ -1804,16 +1880,7 @@ function renderAll() {
   const dispName = projDisplay(ap.name);
   $("msg-input").placeholder = `${ap.is_agent ? "Ask" : "Message"} ${dispName}. / commands, Enter to send`;
   renderTopbarProfile(ap);
-  const gitLabel = (ap.git || "").replace(/^git:\s*/i, "").trim();
-  const showGit = !!gitLabel && gitLabel !== "[none]";
-  $("tb-git").style.display = showGit ? "inline-flex" : "none";
-  if (showGit) {
-    const isDirty = /\d+\s+modified$/i.test(gitLabel);
-    const gitParts = gitLabel.split(" · ").filter(Boolean).map((t) => t.replace(/\s+modified$/i, ""));
-    $("tb-git-txt").innerHTML = gitParts.map((t) => `<span>${esc(t)}</span>`).join("");
-    $("tb-git").title = gitLabel.replace(" · ", " — ");
-    $("tb-git-dot").classList.toggle("dirty", isDirty);
-  }
+  renderDispatchHud();
   const mp = $("btn-model-pill");
   const fbInfo = FALLBACK_BY_PROJ.get(ap.name);
   const fbActive = !!(fbInfo && fbInfo.served && fbInfo.served !== STATE.provider.model && (!fbInfo.primary || fbInfo.primary === STATE.provider.model) && ap.history && ap.history.length);
@@ -1911,7 +1978,14 @@ function renderAll() {
       const r = el.getBoundingClientRect();
       const filesTxt = p.file_count ? `${p.file_count} file(s)` : "empty";
       const extRow = p.external && p.path ? `<div class="ph-row"><span>Folder</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:155px;" title="${esc(p.path)}">${esc(p.path)}</span></div>` : "";
-      const gitRow = p.has_git ? `<div class="ph-row"><span>Git</span><span>${p.name === ap.name ? (p.dirty ? "modified" : "clean") : "initialized"}</span></div>` : "";
+      let gitVal = "initialized";
+      if (p.name === ap.name && ap.git) {
+        const g = ap.git.replace(/^git:\s*/i, "").trim();
+        if (g && g !== "[none]") gitVal = g.replace(/\s+modified$/i, "").replace(" · ", " ");
+      } else if (p.dirty) {
+        gitVal = "modified";
+      }
+      const gitRow = p.has_git ? `<div class="ph-row"><span>Git</span><span>${esc(gitVal)}</span></div>` : "";
       
       let botRows = "";
       if (isBotMode()) {
@@ -2205,9 +2279,10 @@ function updateBgIndicators() {
     if (!stEl) return;
     const live = LIVE_STREAMS.get(name);
     stEl.classList.remove("running", "waiting", "done");
-    if (live) {
-      stEl.classList.add(live.perm ? "waiting" : "running");
-      stEl.title = live.perm ? "Waiting for approval" : "Running in background";
+    const dspRun = (STATE?.dispatch_running || []).includes(name);
+    if (live || dspRun) {
+      stEl.classList.add(live?.perm ? "waiting" : "running");
+      stEl.title = live?.perm ? "Waiting for approval" : (dspRun && !live ? "Dispatch running" : "Running in background");
     } else if (FINISHED_NOTIFY.has(name) && name !== apName) {
       stEl.classList.add("done");
       stEl.title = "Background task finished";
@@ -3098,7 +3173,13 @@ async function sendMessage(overrideText, overrideImgs, rescueTarget, targetProj)
     }
     return;
   }
-  if (!rescueTarget && !imgs.length && !files.length && text.startsWith("/") && await runLocalSlash(text)) return;
+  if (!rescueTarget && !imgs.length && !files.length && text.startsWith("/") && await runLocalSlash(text)) {
+    if (ACTIVE_DISPATCH_BY_PROJ.has(pName)) {
+      await finishLiveDispatch(pName, { blocks: [], stopped: false }, null);
+      if (DISPATCH_ALL_PROJS.has(pName)) continueDispatchAll(pName);
+    }
+    return;
+  }
   BG_ERRORS.delete(pName);
   FINISHED_NOTIFY.delete(pName);
 
@@ -3238,6 +3319,7 @@ async function sendMessage(overrideText, overrideImgs, rescueTarget, targetProj)
   } finally {
     if (live.rafId) { cancelAnimationFrame(live.rafId); live.rafId = 0; }
     LIVE_STREAMS.delete(pName);
+    await finishLiveDispatch(pName, live, chatErr);
     const q = QUEUED_PROMPTS.get(pName);
     const nextQueued = (!live.stopped && !chatErr && q && q.length) ? q.shift() : null;
     if (q && !q.length) QUEUED_PROMPTS.delete(pName);
@@ -3261,6 +3343,7 @@ async function sendMessage(overrideText, overrideImgs, rescueTarget, targetProj)
       updateBgIndicators();
     }
     if (nextQueued) sendMessage(nextQueued.text, nextQueued.imgs, null, pName);
+    else if (DISPATCH_ALL_PROJS.has(pName)) continueDispatchAll(pName);
   }
 }
 
@@ -4345,6 +4428,8 @@ document.addEventListener("keydown", (e) => {
     $("modal-new-proj").classList.remove("open");
     $("modal-file").classList.remove("open");
     $("modal-bot").classList.remove("open");
+    $("modal-dispatch")?.classList.remove("open");
+    stopDispatchPoll();
     $("modal-call").classList.remove("open");
     $("modal-actions").classList.remove("open");
   }
@@ -4425,27 +4510,26 @@ $("btn-toggle-task").onclick = async () => {
 
 function switchRsTab(tab) {
   const isActs = tab === "acts";
-  const btnActs = $("rs-tab-acts");
-  const btnMem = $("rs-tab-mem");
-  const paneActs = $("rs-pane-acts");
-  const paneMem = $("rs-pane-mem");
-  if (btnActs) btnActs.classList.toggle("active", isActs);
-  if (btnMem) btnMem.classList.toggle("active", !isActs);
-  if (paneActs) paneActs.classList.toggle("open", isActs);
-  if (paneMem) paneMem.classList.toggle("open", !isActs);
+  const isMem = tab === "mem";
+  const isDsp = tab === "dsp";
+  $("rs-tab-acts")?.classList.toggle("active", isActs);
+  $("rs-tab-mem")?.classList.toggle("active", isMem);
+  $("rs-tab-dsp")?.classList.toggle("active", isDsp);
+  $("rs-pane-acts")?.classList.toggle("open", isActs);
+  $("rs-pane-mem")?.classList.toggle("open", isMem);
+  $("rs-pane-dsp")?.classList.toggle("open", isDsp);
 
   const ap = STATE?.active_project;
   const hasTask = Boolean(ap?.is_agent && ap?.task_md);
-  const btnRun = $("btn-run-task");
-  const btnSave = $("btn-save-mem");
-  const btnAdd = $("btn-add-action");
-  if (btnRun) btnRun.style.display = isActs && hasTask ? "inline-flex" : "none";
-  if (btnSave) btnSave.style.display = !isActs ? "inline-flex" : "none";
-  if (btnAdd) btnAdd.style.display = isActs ? "inline-flex" : "none";
+  if ($("btn-run-task")) $("btn-run-task").style.display = isActs && hasTask ? "inline-flex" : "none";
+  if ($("btn-save-mem")) $("btn-save-mem").style.display = isMem ? "inline-flex" : "none";
+  if ($("btn-add-action")) $("btn-add-action").style.display = isActs ? "inline-flex" : "none";
+  if ($("btn-open-dsp")) $("btn-open-dsp").style.display = isDsp ? "inline-flex" : "none";
 }
 
 if ($("rs-tab-acts")) $("rs-tab-acts").onclick = () => switchRsTab("acts");
 if ($("rs-tab-mem")) $("rs-tab-mem").onclick = () => switchRsTab("mem");
+if ($("rs-tab-dsp")) $("rs-tab-dsp").onclick = () => switchRsTab("dsp");
 
 let actionsBusy = false;
 
@@ -4507,6 +4591,12 @@ async function saveProjectActions(nextMap) {
 
 function renderManageActions() {
   const ap = STATE?.active_project;
+  const dspSw = $("dsp-enable-switch");
+  if (dspSw) {
+    const on = Boolean(STATE?.dispatch?.enabled);
+    dspSw.classList.toggle("on", on);
+    dspSw.setAttribute("aria-checked", on ? "true" : "false");
+  }
   const list = $("act-manage-list");
   if (!list || !ap) return;
   $("act-modal-proj").textContent = projDisplay(ap.name);
@@ -4583,6 +4673,519 @@ function openManageActions() {
 }
 
 $("btn-close-actions").onclick = () => $("modal-actions").classList.remove("open");
+
+// ── Dispatch (dsp) ──────────────────────────────────────────────────────────
+let dspFilter = "all";
+let dspExpandedId = null;
+let dspShowDone = false;
+let dspPollTimer = null;
+const ACTIVE_DISPATCH_BY_PROJ = new Map();
+const DISPATCH_ALL_PROJS = new Set();
+
+function renderDispatchHud() {
+  const pill = $("tb-dsp");
+  const rsTab = $("rs-tab-dsp");
+  const memTab = $("rs-tab-mem");
+  const st = STATE?.dispatch;
+  const enabled = Boolean(st?.enabled);
+  if (memTab) memTab.textContent = enabled ? "Mem" : "Memory";
+  if (rsTab) {
+    rsTab.style.display = enabled ? "inline-flex" : "none";
+    if (!enabled && rsTab.classList.contains("active")) switchRsTab("acts");
+  }
+  if (!enabled) {
+    if (pill) pill.style.display = "none";
+    stopDispatchPoll();
+    renderDispatchSidebar();
+    return;
+  }
+  const jobs = Array.isArray(st.jobs) ? st.jobs : [];
+  const queCount = jobs.filter((j) => j.status === "queued").length;
+  const runCount = jobs.filter((j) => j.status === "running").length;
+  if (pill) {
+    if (queCount > 0) {
+      pill.innerHTML = `<span class="dsp-hud-dot"></span><span>dsp ${queCount}</span>`;
+    } else {
+      pill.textContent = "dsp";
+    }
+    pill.title = runCount > 0
+      ? "Dispatch running (click to open)"
+      : (queCount > 0 ? `${queCount} queued job(s) ready to run` : "Open Dispatch (dsp)");
+    pill.style.display = "inline-flex";
+  }
+  renderDispatchSidebar();
+  const anyBgRun = runCount > 0 || (STATE?.dispatch_running || []).length > 0 || DISPATCH_ALL_PROJS.size > 0;
+  if (anyBgRun) startDispatchPoll();
+  else stopDispatchPoll();
+}
+
+function renderDispatchSidebar() {
+  const list = $("dsp-rs-list");
+  if (!list) return;
+  const st = STATE?.dispatch;
+  if (!st?.enabled) { list.innerHTML = ""; return; }
+  const jobs = Array.isArray(st.jobs) ? st.jobs : [];
+  const ord = { running: 0, review: 1, queued: 2, done: 3 };
+  // shortcut: cap sidebar done history to 4 recent entries; modal holds all
+  const active = jobs.filter((j) => j.status !== "done");
+  const recentDone = jobs.filter((j) => j.status === "done").slice(0, 4);
+  const shown = [...active, ...recentDone].sort((a, b) => (ord[a.status] ?? 9) - (ord[b.status] ?? 9));
+  if (!shown.length) {
+    list.innerHTML = `<div class="muted" style="padding:4px 2px;">No jobs yet. <button type="button" class="btn btn-sm" id="dsp-rs-add-btn" style="margin-left:4px;">+ Add</button></div>`;
+    $("dsp-rs-add-btn")?.addEventListener("click", () => openDispatchModal(true));
+    return;
+  }
+  list.innerHTML = shown.map((j) => {
+    const tag = j.status === "running" ? `<span class="dsp-sig running">● RUN</span>` :
+                j.status === "review" ? `<span class="dsp-sig review">◆ REV</span>` :
+                j.status === "done" ? `<span class="dsp-sig done">✓ DONE</span>` :
+                (j.schedule !== "off" ? `<span class="dsp-sig queued">⏱ ${esc(j.schedule)}</span>` : `<span class="dsp-sig queued">○ QUE</span>`);
+    return `<div class="dsp-rs-row" data-jid="${esc(j.id)}">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+        <span class="dsp-title" style="font-size:12px;">${esc(j.title)}</span>
+        ${j.status === "queued" ? `<button type="button" class="btn btn-sm btn-primary" data-rs-run="${esc(j.id)}" style="padding:1px 6px;font-size:10.5px;">▶</button>` : tag}
+      </div>
+      <div class="dsp-sub">${j.isolated ? "isolated" : "live"} · ${esc(j.last_run_label || "not run yet")}</div>
+    </div>`;
+  }).join("");
+  list.querySelectorAll(".dsp-rs-row").forEach((el) => {
+    el.onclick = (e) => {
+      if (e.target.closest("button")) return;
+      dspExpandedId = el.dataset.jid;
+      openDispatchModal();
+    };
+  });
+  list.querySelectorAll("button[data-rs-run]").forEach((b) => {
+    b.onclick = (e) => { e.stopPropagation(); triggerDispatchRun(b.dataset.rsRun); };
+  });
+}
+
+function startDispatchPoll() {
+  if (dspPollTimer) return;
+  dspPollTimer = setInterval(async () => {
+    const modalOpen = $("modal-dispatch")?.classList.contains("open");
+    const apName = STATE?.active_project?.name;
+    const anyRun = (STATE?.dispatch?.jobs || []).some((j) => j.status === "running")
+      || (STATE?.dispatch_running || []).length > 0
+      || DISPATCH_ALL_PROJS.size > 0;
+    if (!anyRun) { stopDispatchPoll(); return; }
+    try {
+      const fresh = await api(apName ? `/api/state?project=${encodeURIComponent(apName)}` : "/api/state");
+      if (fresh?.active_project?.name === STATE?.active_project?.name) {
+        const changed = JSON.stringify(fresh.dispatch) !== JSON.stringify(STATE.dispatch);
+        STATE.dispatch = fresh.dispatch;
+        STATE.dispatch_running = fresh.dispatch_running;
+        renderDispatchHud();
+        updateBgIndicators();
+        const editingField = document.activeElement?.closest("#modal-dispatch input, #modal-dispatch textarea, #modal-dispatch select");
+        if (modalOpen && changed && !editingField) renderDispatchModal();
+        if (apName && DISPATCH_ALL_PROJS.has(apName) && !ACTIVE_DISPATCH_BY_PROJ.has(apName) && !isProjectStreaming(apName)) {
+          const jobs = fresh.dispatch?.jobs || [];
+          const stillRunning = (fresh.dispatch_running || []).includes(apName) || jobs.some((j) => j.status === "running");
+          if (!stillRunning) continueDispatchAll(apName, jobs);
+        }
+      }
+      for (const p of [...DISPATCH_ALL_PROJS]) {
+        if (p === apName || ACTIVE_DISPATCH_BY_PROJ.has(p) || isProjectStreaming(p)) continue;
+        const st = await api(`/api/state?project=${encodeURIComponent(p)}`);
+        const jobs = st?.dispatch?.jobs || [];
+        const stillRunning = (st?.dispatch_running || []).includes(p) || jobs.some((j) => j.status === "running");
+        if (!stillRunning) continueDispatchAll(p, jobs);
+      }
+    } catch {}
+  }, 2400);
+}
+
+function stopDispatchPoll() {
+  if (dspPollTimer) { clearInterval(dspPollTimer); dspPollTimer = null; }
+}
+
+async function dispatchApi(body, skipModalRender = false) {
+  const proj = body.project || STATE?.active_project?.name;
+  const res = await api("/api/dispatch", { project: proj, ...body });
+  if (STATE && proj === STATE?.active_project?.name) {
+    STATE.dispatch = res.dispatch;
+  }
+  if (STATE) STATE.dispatch_running = res.dispatch_running || [];
+  renderDispatchHud();
+  updateBgIndicators();
+  renderManageActions();
+  if (!skipModalRender && $("modal-dispatch")?.classList.contains("open")) renderDispatchModal();
+  return res;
+}
+
+async function continueDispatchAll(pName, knownJobs = null) {
+  if (!DISPATCH_ALL_PROJS.has(pName)) return;
+  let jobs = knownJobs;
+  if (!jobs) {
+    if (STATE?.active_project?.name === pName) {
+      jobs = STATE?.dispatch?.jobs || [];
+    } else {
+      try {
+        const st = await api(`/api/state?project=${encodeURIComponent(pName)}`);
+        jobs = st?.dispatch?.jobs || [];
+      } catch {
+        DISPATCH_ALL_PROJS.delete(pName);
+        return;
+      }
+    }
+  }
+  if (jobs.some((j) => j.status === "review")) {
+    DISPATCH_ALL_PROJS.delete(pName);
+    if ($("modal-dispatch")?.classList.contains("open")) renderDispatchModal();
+    return;
+  }
+  if (jobs.some((j) => j.status === "running")) return;
+  const next = jobs.find((j) => j.status === "queued");
+  if (!next) {
+    DISPATCH_ALL_PROJS.delete(pName);
+    if ($("modal-dispatch")?.classList.contains("open")) renderDispatchModal();
+    return;
+  }
+  await triggerDispatchRun(next.id, pName);
+}
+
+async function triggerDispatchRun(jid, projName = null) {
+  const targetProj = projName || STATE?.active_project?.name;
+  if (!targetProj) return;
+  let jobs = targetProj === STATE?.active_project?.name ? (STATE?.dispatch?.jobs || []) : null;
+  if (!jobs) {
+    try {
+      const st = await api(`/api/state?project=${encodeURIComponent(targetProj)}`);
+      jobs = st?.dispatch?.jobs || [];
+    } catch {
+      DISPATCH_ALL_PROJS.delete(targetProj);
+      return;
+    }
+  }
+  const job = jid ? jobs.find((j) => j.id === jid) : jobs.find((j) => j.status === "queued");
+  if (!job) {
+    DISPATCH_ALL_PROJS.delete(targetProj);
+    return;
+  }
+  if (job.isolated) {
+    try {
+      await dispatchApi({ project: targetProj, action: "run", id: job.id });
+    } catch {
+      DISPATCH_ALL_PROJS.delete(targetProj);
+    }
+    return;
+  }
+  if (isProjectStreaming(targetProj)) {
+    DISPATCH_ALL_PROJS.delete(targetProj);
+    return;
+  }
+  try {
+    await dispatchApi({ project: targetProj, action: "start_ui", id: job.id });
+  } catch {
+    DISPATCH_ALL_PROJS.delete(targetProj);
+    return;
+  }
+  $("modal-dispatch")?.classList.remove("open");
+  if (!DISPATCH_ALL_PROJS.size) stopDispatchPoll();
+  ACTIVE_DISPATCH_BY_PROJ.set(targetProj, job.id);
+  sendMessage(job.prompt, undefined, undefined, targetProj);
+}
+
+async function finishLiveDispatch(pName, live, chatErr) {
+  const jobId = ACTIVE_DISPATCH_BY_PROJ.get(pName);
+  if (!jobId) return;
+  ACTIVE_DISPATCH_BY_PROJ.delete(pName);
+  const ok = !chatErr && !live.stopped;
+  if (!ok) DISPATCH_ALL_PROJS.delete(pName);
+  const lastAsst = [...(live.blocks || [])].reverse().find((b) => b.role === "assistant" && (b.content || "").trim());
+  const summary = chatErr ? `Error: ${chatErr}` : (live.stopped ? "Stopped by user" : (lastAsst?.content || "(completed)"));
+  const diffsByFile = new Map();
+  for (const b of live.blocks || []) {
+    if (b.role === "tool_card" && b.diff?.lines?.length && b.brief) {
+      let adds = 0, dels = 0;
+      for (const ln of b.diff.lines) { if (ln.kind === "add") adds++; else if (ln.kind === "del") dels++; }
+      diffsByFile.set(b.brief, { path: b.brief, adds, dels, lines: b.diff.lines });
+    }
+  }
+  const diffs = Array.from(diffsByFile.values());
+  const totA = diffs.reduce((s, d) => s + d.adds, 0);
+  const totD = diffs.reduce((s, d) => s + d.dels, 0);
+  const label = !ok ? (chatErr ? "Error" : "Stopped") : (diffs.length ? `+${totA} -${totD}` : "0 diffs");
+  try {
+    await dispatchApi({ project: pName, action: "finish_ui", id: jobId, ok, summary, label, diffs });
+  } catch {}
+}
+
+function openDispatchModal(focusAdd = false) {
+  if (!STATE?.active_project) return;
+  renderDispatchModal();
+  $("modal-dispatch").classList.add("open");
+  const anyRun = (STATE?.dispatch?.jobs || []).some((j) => j.status === "running") || (STATE?.dispatch_running || []).length > 0;
+  if (anyRun) startDispatchPoll();
+  if (focusAdd) setTimeout(() => $("dsp-add-title")?.focus(), 20);
+}
+
+function renderDispatchModal() {
+  const ap = STATE?.active_project;
+  const feed = $("dsp-feed");
+  const flt = $("dsp-filters");
+  if (!ap || !feed || !flt) return;
+  $("dsp-modal-proj").textContent = `${projDisplay(ap.name)} · .rs/dispatch.json`;
+  const jobs = Array.isArray(STATE?.dispatch?.jobs) ? STATE.dispatch.jobs : [];
+  const ord = { running: 0, review: 1, queued: 2, done: 3 };
+  const sorted = [...jobs].sort((a, b) => (ord[a.status] ?? 9) - (ord[b.status] ?? 9));
+
+  const counts = {
+    all: jobs.length,
+    queued: jobs.filter((j) => j.status === "queued").length,
+    review: jobs.filter((j) => j.status === "review").length,
+    done: jobs.filter((j) => j.status === "done").length,
+  };
+  if (dspFilter === "review" && counts.review === 0) dspFilter = "all";
+  const clearableDone = jobs.filter((j) => j.status === "done" && j.schedule === "off").length;
+  const tabs = counts.review > 0 ? ["all", "queued", "review", "done"] : ["all", "queued", "done"];
+  flt.innerHTML = tabs.map((k) =>
+    `<button type="button" class="btn btn-sm ${dspFilter === k ? "btn-primary" : ""}" data-flt="${k}">${k[0].toUpperCase() + k.slice(1)} (${counts[k]})</button>`
+  ).join("") + ((dspFilter === "all" || dspFilter === "done") && clearableDone > 0
+    ? `<button type="button" class="btn btn-sm btn-danger" id="dsp-flt-clear-done" style="margin-left:auto;" title="Delete all completed one-off jobs (keeps scheduled)">Delete All (${clearableDone})</button>`
+    : "");
+  flt.querySelectorAll("button[data-flt]").forEach((b) => {
+    b.onclick = () => { dspFilter = b.dataset.flt; renderDispatchModal(); };
+  });
+  $("dsp-flt-clear-done")?.addEventListener("click", () => {
+    if (!confirm(`Delete ${clearableDone} completed one-off job(s)?`)) return;
+    dispatchApi({ action: "clear_done" });
+  });
+
+  const shown = sorted.filter((j) => dspFilter === "all" ? j.status !== "done" : j.status === dspFilter);
+  const doneList = dspFilter === "all" ? sorted.filter((j) => j.status === "done") : [];
+  const anyRunning = jobs.some((j) => j.status === "running");
+  const nextBtn = $("dsp-btn-next");
+  if (nextBtn) nextBtn.disabled = counts.queued === 0 || anyRunning;
+  const allBtn = $("dsp-btn-all");
+  if (allBtn) {
+    const queueActive = DISPATCH_ALL_PROJS.has(ap.name);
+    allBtn.textContent = queueActive ? "■ Stop Queue" : "▶ Dispatch All";
+    allBtn.classList.toggle("btn-danger", queueActive);
+    allBtn.disabled = !queueActive && (counts.queued === 0 || anyRunning);
+  }
+
+  const sigHtml = (j) => {
+    if (j.status === "running") return `<span class="dsp-sig running">● RUN</span>`;
+    if (j.status === "review") return `<span class="dsp-sig review">◆ REV</span>`;
+    if (j.status === "done") return `<span class="dsp-sig done">✓ DONE</span>`;
+    return j.schedule !== "off"
+      ? `<span class="dsp-sig queued">⏱ ${esc(j.schedule)}</span>`
+      : `<span class="dsp-sig queued">○ QUE</span>`;
+  };
+
+  const rowHtml = (j) => {
+    const open = dspExpandedId === j.id;
+    const diffs = Array.isArray(j.diffs) ? j.diffs : [];
+    const adds = diffs.reduce((s, d) => s + (d.adds || 0), 0);
+    const dels = diffs.reduce((s, d) => s + (d.dels || 0), 0);
+    return `<div class="dsp-row" data-jid="${esc(j.id)}">
+      <div class="dsp-row-main">
+        <div>${sigHtml(j)}</div>
+        <div style="min-width:0;">
+          <div class="dsp-title">${esc(j.title)}</div>
+          <div class="dsp-sub">${j.isolated ? "isolated" : "live"} · ${esc(j.last_run_label || "not run yet")}</div>
+        </div>
+        <div class="dsp-acts">
+          ${diffs.length ? `<span class="d-add">+${adds}</span><span class="d-del">-${dels}</span>` : ""}
+          ${j.status === "queued" ? `<button type="button" class="btn btn-sm btn-primary" data-act="run">▶</button>` : ""}
+          ${diffs.length ? `<button type="button" class="btn btn-sm" data-act="diff">Diff</button>` : ""}
+          ${j.status === "review" ? `<button type="button" class="btn btn-sm" data-act="chat">💬</button><button type="button" class="btn btn-sm btn-primary" data-act="done">✓</button>` : ""}
+          ${j.status === "done" ? `<button type="button" class="btn btn-sm" data-act="requeue">↺</button>` : ""}
+        </div>
+      </div>
+      ${open ? `<div class="dsp-edit">
+        <div class="dsp-edit-grid" style="grid-template-columns:1fr 96px 96px;">
+          <input class="dsp-in-title" value="${esc(j.title)}" placeholder="Title" />
+          <select class="dsp-in-stat" ${(j.status === "running" && ((STATE?.dispatch_running || []).includes(ap.name) || isProjectStreaming(ap.name))) ? "disabled" : ""}>
+            ${(j.status === "running" ? ["running"] : []).concat(j.status === "review" ? ["queued", "review", "done"] : ["queued", "done"]).map((s) => `<option value="${s}" ${j.status === s ? "selected" : ""}>${s}</option>`).join("")}
+          </select>
+          <select class="dsp-in-sched">
+            ${[["off","Off"],["1h","1h"],["6h","6h"],["daily","Daily"]].map(([v,l]) => `<option value="${v}" ${j.schedule === v ? "selected" : ""}>⏱ ${l}</option>`).join("")}
+          </select>
+        </div>
+        <textarea class="dsp-in-prompt" rows="4" placeholder="Job prompt...">${esc(j.prompt)}</textarea>
+        ${j.status === "running" ? `<div class="dsp-running-box"><span class="bg-dot running"></span><span>Running in background (${j.isolated ? "isolated" : "live"})… summary and diffs will appear here when done.</span></div>` : ""}
+        ${j.last_summary && j.status !== "running" ? `<div class="dsp-summary">${esc(j.last_summary)}</div>` : ""}
+        <div style="display:flex;justify-content:space-between;gap:6px;">
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="btn btn-sm btn-primary" data-act="run" ${(j.status === "running" && ((STATE?.dispatch_running || []).includes(ap.name) || isProjectStreaming(ap.name))) ? "disabled" : ""}>▶ Run Now</button>
+            <button type="button" class="btn btn-sm" data-act="chat">💬 To Chat</button>
+            <label class="dsp-iso-lbl" title="Run isolated like /sub instead of streaming in main Chat"><input type="checkbox" class="dsp-in-iso" ${j.isolated ? "checked" : ""} /> Isolated</label>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="btn btn-sm btn-danger" data-act="del">Delete</button>
+          </div>
+        </div>
+      </div>` : ""}
+    </div>`;
+  };
+
+  let html = shown.length
+    ? shown.map(rowHtml).join("")
+    : (doneList.length ? "" : `<div class="muted" style="padding:14px;">No jobs in this view. Add one above.</div>`);
+  if (doneList.length) {
+    const expandDone = dspShowDone || !shown.length;
+    html += `<div class="dsp-done-bar" id="dsp-done-toggle"><span>${expandDone ? "▾" : "▸"} Completed (${doneList.length})</span></div>`;
+    if (expandDone) html += doneList.map(rowHtml).join("");
+  }
+  feed.innerHTML = html;
+
+  $("dsp-done-toggle")?.addEventListener("click", () => {
+    dspShowDone = !dspShowDone;
+    renderDispatchModal();
+  });
+  feed.querySelectorAll(".dsp-row").forEach((rowEl) => {
+    const jid = rowEl.dataset.jid;
+    const job = jobs.find((x) => x.id === jid);
+    if (!job) return;
+    rowEl.querySelector(".dsp-row-main").onclick = (e) => {
+      if (e.target.closest("button")) return;
+      dspExpandedId = dspExpandedId === jid ? null : jid;
+      renderDispatchModal();
+    };
+    const saveRow = async (preserveFocus = false) => {
+      const tVal = rowEl.querySelector(".dsp-in-title")?.value.trim();
+      const sVal = rowEl.querySelector(".dsp-in-stat")?.value;
+      const scVal = rowEl.querySelector(".dsp-in-sched")?.value;
+      const isoVal = rowEl.querySelector(".dsp-in-iso")?.checked;
+      const pVal = rowEl.querySelector(".dsp-in-prompt")?.value.trim();
+      await dispatchApi(
+        {
+          action: "update",
+          id: jid,
+          title: tVal || job.title,
+          ...(sVal && sVal !== "running" ? { status: sVal } : {}),
+          ...(scVal ? { schedule: scVal } : {}),
+          ...(isoVal !== undefined ? { isolated: Boolean(isoVal) } : {}),
+          prompt: pVal || job.prompt,
+        },
+        preserveFocus && rowEl.isConnected && dspExpandedId === jid,
+      );
+    };
+    rowEl.querySelector(".dsp-in-stat")?.addEventListener("change", () => saveRow(false));
+    rowEl.querySelector(".dsp-in-sched")?.addEventListener("change", () => saveRow(false));
+    rowEl.querySelector(".dsp-in-iso")?.addEventListener("change", () => saveRow(false));
+    const inTitleEl = rowEl.querySelector(".dsp-in-title");
+    const inPromptEl = rowEl.querySelector(".dsp-in-prompt");
+    if (inTitleEl) {
+      inTitleEl.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); saveRow(false); } };
+      inTitleEl.onblur = (e) => {
+        if (e.relatedTarget?.closest(".dsp-edit")) return;
+        const cur = inTitleEl.value.trim();
+        if (cur && cur !== job.title) saveRow(true);
+      };
+    }
+    if (inPromptEl) {
+      inPromptEl.onblur = (e) => {
+        if (e.relatedTarget?.closest(".dsp-edit")) return;
+        const cur = inPromptEl.value.trim();
+        if (cur && cur !== job.prompt) saveRow(true);
+      };
+    }
+    rowEl.querySelectorAll("button[data-act]").forEach((btn) => {
+      btn.onclick = async (e) => {
+        e.stopPropagation();
+        const act = btn.dataset.act;
+        if (act === "run") {
+          const inTitle = rowEl.querySelector(".dsp-in-title");
+          const inStat = rowEl.querySelector(".dsp-in-stat");
+          const inSched = rowEl.querySelector(".dsp-in-sched");
+          const inIso = rowEl.querySelector(".dsp-in-iso");
+          const inPrompt = rowEl.querySelector(".dsp-in-prompt");
+          if (inTitle && inIso && inPrompt) {
+            job.title = inTitle.value.trim() || job.title;
+            if (inStat && inStat.value !== "running") job.status = inStat.value;
+            if (inSched) job.schedule = inSched.value;
+            job.isolated = Boolean(inIso.checked);
+            job.prompt = inPrompt.value.trim() || job.prompt;
+            await dispatchApi({
+              action: "update",
+              id: jid,
+              title: job.title,
+              status: job.status,
+              schedule: job.schedule,
+              isolated: job.isolated,
+              prompt: job.prompt,
+            });
+          }
+          await triggerDispatchRun(jid);
+        }
+        else if (act === "done") await dispatchApi({ action: "update", id: jid, status: "done" });
+        else if (act === "requeue") await dispatchApi({ action: "update", id: jid, status: "queued" });
+        else if (act === "del") {
+          if (!btn.dataset.armed) {
+            btn.dataset.armed = "1";
+            btn.textContent = "Sure?";
+            setTimeout(() => {
+              if (btn.isConnected && btn.dataset.armed) {
+                delete btn.dataset.armed;
+                btn.textContent = "Delete";
+              }
+            }, 3000);
+            return;
+          }
+          dspExpandedId = null;
+          await dispatchApi({ action: "delete", id: jid });
+        } else if (act === "diff") {
+          const d = (job.diffs || [])[0];
+          if (d) openDiffModal(d);
+        } else if (act === "chat") {
+          const inp = $("msg-input");
+          const curTitle = rowEl.querySelector(".dsp-in-title")?.value.trim() || job.title;
+          if (inp) {
+            inp.value = `[dsp:${job.id}] ${curTitle}${job.last_summary ? `\n${job.last_summary}` : ""}`;
+            resizeInput();
+            inp.focus();
+          }
+          $("modal-dispatch").classList.remove("open");
+        }
+      };
+    });
+  });
+}
+
+if ($("tb-dsp")) $("tb-dsp").onclick = () => openDispatchModal();
+if ($("btn-open-dsp")) $("btn-open-dsp").onclick = () => openDispatchModal();
+if ($("dsp-btn-close")) $("dsp-btn-close").onclick = () => { $("modal-dispatch").classList.remove("open"); if (!DISPATCH_ALL_PROJS.size) stopDispatchPoll(); };
+if ($("dsp-btn-next")) $("dsp-btn-next").onclick = () => triggerDispatchRun().catch(() => {});
+if ($("dsp-btn-all")) $("dsp-btn-all").onclick = () => {
+  const apName = STATE?.active_project?.name;
+  if (!apName) return;
+  if (DISPATCH_ALL_PROJS.has(apName)) {
+    DISPATCH_ALL_PROJS.delete(apName);
+    renderDispatchModal();
+    return;
+  }
+  DISPATCH_ALL_PROJS.add(apName);
+  renderDispatchModal();
+  triggerDispatchRun(null, apName).catch(() => {
+    DISPATCH_ALL_PROJS.delete(apName);
+    renderDispatchModal();
+  });
+};
+if ($("dsp-btn-add")) $("dsp-btn-add").onclick = async () => {
+  const inp = $("dsp-add-title");
+  const title = (inp?.value || "").trim();
+  if (!title) return;
+  await dispatchApi({
+    action: "add",
+    title,
+    prompt: title,
+    schedule: $("dsp-add-sched")?.value || "off",
+    isolated: false,
+  });
+  inp.value = "";
+  inp.focus();
+};
+if ($("dsp-add-title")) $("dsp-add-title").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); $("dsp-btn-add").click(); } };
+if ($("dsp-enable-switch")) $("dsp-enable-switch").onclick = async () => {
+  const next = !Boolean(STATE?.dispatch?.enabled);
+  await dispatchApi({ action: "toggle", enabled: next });
+  if (next) switchRsTab("dsp");
+};
+
 $("btn-add-action").onclick = () => openManageActions();
 
 $("btn-save-action").onclick = async () => {
