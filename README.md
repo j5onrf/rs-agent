@@ -63,10 +63,9 @@ Input (CLI / RailBot HTTP+SSE / T3 ACP)
 
 [<img alt="RailBot — Local-First Desktop & Web UI" src="assets/railbot-demo2.png" />](https://j5onrf.github.io/railbot)
 
-**[Standalone App (GitHub)](https://github.com/j5onrf/railbot)**
-
 * **Multi-Project & Peer Calls:** Run independent workspaces concurrently with background streaming, `/sub <goal>` delegation, and `/call` read-only peer consultations. Includes stall rescue and per-bot providers in **Settings → Projects**.
 * **Themes & Bot Packs:** Featured `Eldritch`, curated theme presets (`Claude`, `Claude Light`, `Gemini`, `ChatGPT`, `Perplexity`, `Aistudio`, `T3dark`), live `+ Noctalia` catalog, fonts, and installable Icon Bot Packs.
+* **[RailBot Standalone App (GitHub)](https://github.com/j5onrf/railbot)**
 
 ---
 
