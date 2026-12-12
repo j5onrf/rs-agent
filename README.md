@@ -119,8 +119,8 @@ mcp_tools: doc_new, doc_save  # Optional allowlist to keep local prefill low
 
 | Tier | Tested Models | Workload |
 | :--- | :--- | :--- |
-| **Sub-27B** *(SLM)* | `Ling-3.0-tiny*` · `LFM3-1.7B` · `MiniCPM5-2B` | Tool calling, fast refactoring, single-turn edits |
-| **27B+** *(LLM)* | `Qwen4-35B-A3B*` · `Inkling-2-Mini` · `Flint-v1.1-40B-A2.5B` · `Qwen4.0-27B` · `Qwen3.8-Flash` · `DeepSeek-V4.1` | Deep reasoning, complex logic, multi-turn loops |
+| **Sub-27B** *(SLM)* | `Ling-3.0-tiny*` | Tool calling, fast refactoring, single-turn edits |
+| **27B+** *(LLM)* | `Swift-Qwen4-35B-A3B*` · `Inkling-2-Mini` · `Qwen4.0-27B` · `Qwen3.8-Flash` · `DeepSeek-V4.1` | Deep reasoning, complex logic, multi-turn loops |
 
 *\* Primary edge baselines • Auto-discovers local `llama-server` on `http://127.0.0.1:8080`*
 
@@ -132,8 +132,8 @@ mcp_tools: doc_new, doc_save  # Optional allowlist to keep local prefill low
 | Rank | Model | Pass Rate | Par Efficiency | Agent Index |
 | :---: | :--- | :---: | :---: | :---: |
 | **1** | **Qwen4-35B-A3B** *(MTP)* | **100.0%** | **163.7%** | **100.0 (A+)** |
-| **2** | **Flint-v1.1-40B-A2.5B** | **100.0%** | **112.8%** | **98.5 (A+)** |
-| **—** | **Inkling-2-Mini** / **Ling-3.0-tiny** / **LFM3-1.7B** | *queued* | — | — |
+| **2** | **Swift-Qwen4-35B-A3B** *(MTP)* | **100.0%** | **151.7%** | **100.0 (A+)** |
+| **—** | **Inkling-2-Mini** | *queued* | — | — |
 
 Archived 5-Stage Baseline (Saturated at `100.0 A+`): `Inkling-2-Mini` (`185.7%`), `Surogate3.7-35B-A3B` (`185.7%`), `Flint-40B-A2.5B` (`185.7%`), `LFM3-1.7B` (`173.3%`), `Groot-19B-A3B` (`162.5%`), `Ling-3.0-tiny` (`162.5%`), `Sage-A1.5-35B` (`111.1%`).
 
