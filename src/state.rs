@@ -270,7 +270,8 @@ fn append_turns_history_md(workspace: &Path, turns: &[Vec<ChatMessage>]) {
                 "assistant" => {
                     if let Some(ref r) = msg.reasoning_content {
                         if !r.trim().is_empty() {
-                            let _ = writeln!(f, "<details><summary>Reasoning</summary>\n\n{}\n\n</details>\n", r.trim());
+                            let _ =
+                                writeln!(f, "<details><summary>Reasoning</summary>\n\n{}\n\n</details>\n", r.trim());
                         }
                     }
                     if !body.is_empty() {
@@ -280,7 +281,9 @@ fn append_turns_history_md(workspace: &Path, turns: &[Vec<ChatMessage>]) {
                         if let Some(arr) = tcs.as_array() {
                             let names: Vec<&str> = arr
                                 .iter()
-                                .filter_map(|tc| tc.get("function").and_then(|fn_o| fn_o.get("name")).and_then(|n| n.as_str()))
+                                .filter_map(|tc| {
+                                    tc.get("function").and_then(|fn_o| fn_o.get("name")).and_then(|n| n.as_str())
+                                })
                                 .collect();
                             if !names.is_empty() {
                                 let _ = writeln!(f, "> Tool calls: {}\n", names.join(", "));
@@ -545,11 +548,8 @@ pub fn compact_messages(workspace: Option<&Path>, history: &mut Vec<ChatMessage>
     rebuilt.push(sys);
 
     if keep_turns > 0 {
-        let first_dropped_user = dropped
-            .first()
-            .and_then(|t| t.iter().find(|m| m.role == "user"))
-            .map(extract_msg_text)
-            .unwrap_or_default();
+        let first_dropped_user =
+            dropped.first().and_then(|t| t.iter().find(|m| m.role == "user")).map(extract_msg_text).unwrap_or_default();
         let mut carry = parse_prior_banner(&first_dropped_user);
 
         for turn in dropped {
@@ -583,11 +583,7 @@ pub fn compact_messages(workspace: Option<&Path>, history: &mut Vec<ChatMessage>
             lines.push(format!("- (+{} older turns in .rs/history.md)", older_total));
         }
         for (idx, turn) in dropped[digest_start..].iter().enumerate() {
-            let u_raw = turn
-                .iter()
-                .find(|m| m.role == "user")
-                .map(extract_msg_text)
-                .unwrap_or_default();
+            let u_raw = turn.iter().find(|m| m.role == "user").map(extract_msg_text).unwrap_or_default();
             let u_clean = strip_archive_banner(&u_raw);
             let a_raw = turn
                 .iter()
@@ -708,10 +704,8 @@ mod tests {
             let mode = fs::metadata(&target).unwrap().permissions().mode() & 0o777;
             assert_eq!(mode, 0o600);
         }
-        let leftover_tmp = fs::read_dir(&tmp)
-            .unwrap()
-            .flatten()
-            .any(|e| e.file_name().to_string_lossy().contains(".tmp."));
+        let leftover_tmp =
+            fs::read_dir(&tmp).unwrap().flatten().any(|e| e.file_name().to_string_lossy().contains(".tmp."));
         assert!(!leftover_tmp);
 
         let _ = fs::remove_dir_all(&tmp);

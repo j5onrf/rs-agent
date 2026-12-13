@@ -35,11 +35,8 @@ impl InlineSpinner {
             m.push_str(msg);
         }
 
-        let indent = if msg == "Prefilling..." && crate::state::get_show_thinking_summaries().is_none() {
-            ""
-        } else {
-            "  "
-        };
+        let indent =
+            if msg == "Prefilling..." && crate::state::get_show_thinking_summaries().is_none() { "" } else { "  " };
         let running = Arc::clone(&self.running);
         let message = Arc::clone(&self.message);
 

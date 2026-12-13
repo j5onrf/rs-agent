@@ -79,11 +79,7 @@ impl McpSession {
         let clean_args: Vec<String> = cfg.args.iter().map(|a| expand_env_str(a)).collect();
 
         let mut cmd = Command::new(&clean_cmd);
-        cmd.args(&clean_args)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .kill_on_drop(true);
+        cmd.args(&clean_args).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
 
         for (k, v) in &cfg.env {
             cmd.env(k, expand_env_str(v));
@@ -152,12 +148,9 @@ impl McpSession {
         let mut line = String::new();
         loop {
             line.clear();
-            let bytes_read = tokio::time::timeout(
-                std::time::Duration::from_secs(30),
-                self.reader.read_line(&mut line),
-            )
-            .await
-            .context("MCP server RPC timed out after 30s")??;
+            let bytes_read = tokio::time::timeout(std::time::Duration::from_secs(30), self.reader.read_line(&mut line))
+                .await
+                .context("MCP server RPC timed out after 30s")??;
             if bytes_read == 0 {
                 return Err(self
                     .err_with_stderr(format!("MCP server closed stream before replying to '{}'", method))

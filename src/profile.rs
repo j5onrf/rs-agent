@@ -119,7 +119,10 @@ impl MenuRow {
 }
 
 fn parse_list(val: &str) -> Vec<String> {
-    val.trim_matches('[').trim_matches(']').trim().split(',')
+    val.trim_matches('[')
+        .trim_matches(']')
+        .trim()
+        .split(',')
         .map(|i| i.trim().trim_matches('"').trim_matches('\'').trim())
         .filter(|s| !s.is_empty())
         .map(String::from)
@@ -187,9 +190,17 @@ impl Profile {
                         "mcp" => mcp_servers.extend(parse_list(val)),
                         "ctx" | "context_size" => {
                             let s = val.trim_matches(['"', '\'']).trim();
-                            let n = s.parse::<usize>().ok()
-                                .or_else(|| s.strip_suffix(['k', 'K']).and_then(|v| v.parse::<usize>().ok().map(|x| x.saturating_mul(1024))))
-                                .or_else(|| s.strip_suffix(['m', 'M']).and_then(|v| v.parse::<usize>().ok().map(|x| x.saturating_mul(1048576))));
+                            let n = s
+                                .parse::<usize>()
+                                .ok()
+                                .or_else(|| {
+                                    s.strip_suffix(['k', 'K'])
+                                        .and_then(|v| v.parse::<usize>().ok().map(|x| x.saturating_mul(1024)))
+                                })
+                                .or_else(|| {
+                                    s.strip_suffix(['m', 'M'])
+                                        .and_then(|v| v.parse::<usize>().ok().map(|x| x.saturating_mul(1048576)))
+                                });
                             if let Some(x) = n.filter(|&x| x > 0) {
                                 ctx = Some(x);
                             }
@@ -763,11 +774,43 @@ fn is_noise_tok(tok: &str) -> bool {
     is_param_size_tok(tok)
         || matches!(
             tok,
-            "q4" | "q5" | "q6" | "q8" | "iq4" | "fp16" | "bf16" | "gguf" | "instruct" | "it" | "chat"
-                | "preview" | "abliterated" | "distill" | "apex" | "miniplus" | "nanoplus" | "compact"
-                | "free" | "base" | "mtp" | "qad" | "versatile" | "hydrogen" | "flash" | "lite" | "mini"
-                | "tiny" | "ultra" | "lightning" | "coder" | "sonnet" | "opus" | "haiku" | "pro" | "plus"
-                | "i" | "v"
+            "q4" | "q5"
+                | "q6"
+                | "q8"
+                | "iq4"
+                | "fp16"
+                | "bf16"
+                | "gguf"
+                | "instruct"
+                | "it"
+                | "chat"
+                | "preview"
+                | "abliterated"
+                | "distill"
+                | "apex"
+                | "miniplus"
+                | "nanoplus"
+                | "compact"
+                | "free"
+                | "base"
+                | "mtp"
+                | "qad"
+                | "versatile"
+                | "hydrogen"
+                | "flash"
+                | "lite"
+                | "mini"
+                | "tiny"
+                | "ultra"
+                | "lightning"
+                | "coder"
+                | "sonnet"
+                | "opus"
+                | "haiku"
+                | "pro"
+                | "plus"
+                | "i"
+                | "v"
         )
 }
 
@@ -796,11 +839,8 @@ pub fn model_slug(raw: &str) -> String {
     let before_tag = tail.split(':').next().unwrap_or("");
     let stripped = before_tag.strip_suffix(".gguf").or_else(|| before_tag.strip_suffix(".GGUF")).unwrap_or(before_tag);
 
-    let tokens: Vec<String> = stripped
-        .split(['-', '_', ' '])
-        .map(|s| s.trim().to_ascii_lowercase())
-        .filter(|s| !s.is_empty())
-        .collect();
+    let tokens: Vec<String> =
+        stripped.split(['-', '_', ' ']).map(|s| s.trim().to_ascii_lowercase()).filter(|s| !s.is_empty()).collect();
 
     let mut idx = tokens.iter().position(|t| !is_noise_tok(t)).unwrap_or(0);
     let Some(first) = tokens.get(idx) else {
@@ -835,9 +875,9 @@ pub fn model_slug(raw: &str) -> String {
 
 fn command_shadows_shell(cmd: &str) -> bool {
     const BUILTINS: &[&str] = &[
-        "alias", "bg", "cd", "echo", "eval", "exec", "exit", "export", "false", "fc", "fg", "hash", "jobs",
-        "kill", "local", "printf", "pwd", "read", "set", "shift", "shopt", "test", "times", "trap", "true",
-        "type", "ulimit", "umask", "unset", "wait",
+        "alias", "bg", "cd", "echo", "eval", "exec", "exit", "export", "false", "fc", "fg", "hash", "jobs", "kill",
+        "local", "printf", "pwd", "read", "set", "shift", "shopt", "test", "times", "trap", "true", "type", "ulimit",
+        "umask", "unset", "wait",
     ];
     if BUILTINS.contains(&cmd) {
         return true;
@@ -935,13 +975,7 @@ fn find_profile_file_in(profiles_dir: &Path, profile_name: &str) -> Option<PathB
     None
 }
 
-fn workspace_matches_model(
-    proj_dir: &Path,
-    profiles_dir: &Path,
-    raw_model: &str,
-    base: &str,
-    is_local: bool,
-) -> bool {
+fn workspace_matches_model(proj_dir: &Path, profiles_dir: &Path, raw_model: &str, base: &str, is_local: bool) -> bool {
     let Some(dir_name) = proj_dir.file_name().and_then(|n| n.to_str()) else {
         return false;
     };
@@ -959,7 +993,10 @@ fn workspace_matches_model(
     }
 
     let model_low = raw_model.to_ascii_lowercase();
-    if !desc.is_empty() && desc.contains(&model_low) && (desc.ends_with("(local)") || desc.ends_with("(cloud)") || is_local == cfg.adapters) {
+    if !desc.is_empty()
+        && desc.contains(&model_low)
+        && (desc.ends_with("(local)") || desc.ends_with("(cloud)") || is_local == cfg.adapters)
+    {
         return true;
     }
     if is_local == cfg.adapters {
@@ -986,12 +1023,7 @@ fn has_project_route(ctx_content: &str, slug: &str) -> bool {
     })
 }
 
-pub fn ensure_workspace_in_root(
-    root: &Path,
-    raw_model: &str,
-    is_local: bool,
-    check_path: bool,
-) -> Option<String> {
+pub fn ensure_workspace_in_root(root: &Path, raw_model: &str, is_local: bool, check_path: bool) -> Option<String> {
     let model = raw_model.trim();
     if model.is_empty() || model.eq_ignore_ascii_case("local-model") || model.eq_ignore_ascii_case("default") {
         return None;
@@ -1158,7 +1190,9 @@ mod tests {
         let ling = Profile::parse("---\nadapters: true\nreasoning_budget: 350\n---\nhi");
         assert_eq!(ling.hud_summary(true), "350 · adp");
 
-        let gem = Profile::parse("---\ncore4: true\nreasoning_budget: xhigh\nmemory: true\ndelegate: true\nmcp: photocraft\n---\nhi");
+        let gem = Profile::parse(
+            "---\ncore4: true\nreasoning_budget: xhigh\nmemory: true\ndelegate: true\nmcp: photocraft\n---\nhi",
+        );
         assert_eq!(gem.hud_summary(true), "core4 · xhigh · mem · del · mcp:photocraft");
 
         let chat = Profile::parse("hi");

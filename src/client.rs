@@ -256,10 +256,9 @@ fn strip_html_error(raw: &str) -> String {
         .find("<title>")
         .and_then(|a| {
             let start = a + 7;
-            low[start..].find("</title>").and_then(|b| {
-                t.get(start..start + b)
-                    .map(|s| s.split_whitespace().collect::<Vec<_>>().join(" "))
-            })
+            low[start..]
+                .find("</title>")
+                .and_then(|b| t.get(start..start + b).map(|s| s.split_whitespace().collect::<Vec<_>>().join(" ")))
         })
         .filter(|s| !s.is_empty())
     {
@@ -284,7 +283,11 @@ fn strip_html_error(raw: &str) -> String {
         }
     }
     let clean = out.split_whitespace().collect::<Vec<_>>().join(" ");
-    if clean.is_empty() { "HTML error response".into() } else { clean }
+    if clean.is_empty() {
+        "HTML error response".into()
+    } else {
+        clean
+    }
 }
 
 /// Normalizes error details from JSON payloads into clamped, actionable messages.
@@ -365,11 +368,8 @@ fn sanitize_tool_pairing(messages: &mut Vec<Value>) {
         let role = messages[i].get("role").and_then(|r| r.as_str()).unwrap_or("").to_string();
 
         if role == "assistant" {
-            let has_tool_calls = messages[i]
-                .get("tool_calls")
-                .and_then(|tc| tc.as_array())
-                .map(|arr| !arr.is_empty())
-                .unwrap_or(false);
+            let has_tool_calls =
+                messages[i].get("tool_calls").and_then(|tc| tc.as_array()).map(|arr| !arr.is_empty()).unwrap_or(false);
 
             if let Some(obj) = messages[i].as_object_mut() {
                 if obj.get("content").map(|c| c.is_null()).unwrap_or(true) {
@@ -476,19 +476,14 @@ fn sanitize_tool_pairing(messages: &mut Vec<Value>) {
 
 #[inline]
 fn extract_response_model_version(json: &Value, is_google: bool) -> Option<String> {
-    let explicit = json
-        .get("modelVersion")
-        .or_else(|| json.get("model_version"))
-        .and_then(|v| v.as_str());
-    let candidate = explicit.or_else(|| {
-        if is_google {
-            json.get("model").and_then(|v| v.as_str())
-        } else {
-            None
-        }
-    })?;
+    let explicit = json.get("modelVersion").or_else(|| json.get("model_version")).and_then(|v| v.as_str());
+    let candidate = explicit.or_else(|| if is_google { json.get("model").and_then(|v| v.as_str()) } else { None })?;
     let clean = candidate.trim().strip_prefix("models/").unwrap_or(candidate.trim());
-    if clean.is_empty() { None } else { Some(clean.to_string()) }
+    if clean.is_empty() {
+        None
+    } else {
+        Some(clean.to_string())
+    }
 }
 
 fn format_telemetry_model(requested: &str, observed: Option<&str>) -> String {
@@ -578,9 +573,7 @@ fn accumulate_tool_calls(delta: &Value, tool_calls_map: &mut BTreeMap<usize, (St
 
             let entry = tool_calls_map.entry(idx).or_insert_with(|| {
                 (
-                    tc_id
-                        .map(ToString::to_string)
-                        .unwrap_or_else(|| format!("call_{idx}")),
+                    tc_id.map(ToString::to_string).unwrap_or_else(|| format!("call_{idx}")),
                     String::new(),
                     String::new(),
                     None,
@@ -685,7 +678,9 @@ impl LlmClient {
         self.props_cache
             .lock()
             .ok()
-            .and_then(|g| g.as_ref().filter(|(u, m, _)| u == &self.config.base_url && m == model).map(|(_, _, l)| l.clone()))
+            .and_then(|g| {
+                g.as_ref().filter(|(u, m, _)| u == &self.config.base_url && m == model).map(|(_, _, l)| l.clone())
+            })
             .unwrap_or_default()
     }
 
@@ -701,9 +696,7 @@ impl LlmClient {
         let mut levels = Vec::new();
         let mut should_cache = false;
         for url in derive_props_urls(&self.config.base_url, model) {
-            if let Ok(Ok(resp)) =
-                tokio::time::timeout(Duration::from_millis(250), self.http.get(&url).send()).await
-            {
+            if let Ok(Ok(resp)) = tokio::time::timeout(Duration::from_millis(250), self.http.get(&url).send()).await {
                 let st = resp.status();
                 if st.is_success() {
                     should_cache = true;
@@ -752,25 +745,20 @@ impl LlmClient {
     ) -> Value {
         let active_reasoning = reasoning_override.unwrap_or_else(|| self.current_reasoning());
         let is_local = is_local_endpoint(&self.config.base_url);
-        let is_google =
-            self.config.base_url.contains("googleapis.com") || model.to_lowercase().contains("gemini");
+        let is_google = self.config.base_url.contains("googleapis.com") || model.to_lowercase().contains("gemini");
 
         let mut sanitized_messages = serde_json::to_value(messages).unwrap_or_else(|_| serde_json::json!([]));
 
         if let Some(arr) = sanitized_messages.as_array_mut() {
             sanitize_tool_pairing(arr);
             // Strip prior-turn and non-tool-loop reasoning_content; keep active intra-turn tool reasoning for DeepSeek/Qwen.
-            let active_start = arr
-                .iter()
-                .rposition(|m| m.get("role").and_then(|r| r.as_str()) == Some("user"))
-                .unwrap_or(arr.len());
+            let active_start =
+                arr.iter().rposition(|m| m.get("role").and_then(|r| r.as_str()) == Some("user")).unwrap_or(arr.len());
             for (idx, msg) in arr.iter_mut().enumerate() {
                 let Some(obj) = msg.as_object_mut() else { continue };
                 let has_calls = obj.get("tool_calls").and_then(|v| v.as_array()).is_some_and(|a| !a.is_empty());
-                let empty_reasoning = obj
-                    .get("reasoning_content")
-                    .and_then(|v| v.as_str())
-                    .is_some_and(|s| s.trim().is_empty());
+                let empty_reasoning =
+                    obj.get("reasoning_content").and_then(|v| v.as_str()).is_some_and(|s| s.trim().is_empty());
                 if idx < active_start || !has_calls || empty_reasoning {
                     obj.remove("reasoning_content");
                 }
@@ -947,7 +935,10 @@ impl LlmClient {
         cancel_flag: Option<Arc<AtomicBool>>,
         reasoning_override: Option<Option<ReasoningSetting>>,
         on_event: &mut F,
-    ) -> std::result::Result<(String, Option<String>, Option<Vec<Value>>, UsageStats), (anyhow::Error, bool, bool, Option<u64>)>
+    ) -> std::result::Result<
+        (String, Option<String>, Option<Vec<Value>>, UsageStats),
+        (anyhow::Error, bool, bool, Option<u64>),
+    >
     where
         F: FnMut(StreamEvent<'_>) + Send,
     {
@@ -1003,18 +994,16 @@ impl LlmClient {
         let mut has_emitted = false;
         let mut first_token_at: Option<std::time::Instant> = None;
         let mut last_token_at: Option<std::time::Instant> = None;
-        let is_google_model = self.config.base_url.contains("googleapis.com") || model.to_lowercase().contains("gemini");
+        let is_google_model =
+            self.config.base_url.contains("googleapis.com") || model.to_lowercase().contains("gemini");
         let mut observed_model_version: Option<String> = None;
         let mut stats = UsageStats::default();
         let mut tool_calls_map: BTreeMap<usize, (String, String, String, Option<Value>)> = BTreeMap::new();
         let mut stream_err: Option<(anyhow::Error, bool, bool, Option<u64>)> = None;
 
         while let Some(event_res) = {
-            let chunk_timeout = if !has_emitted && has_fallback {
-                FALLBACK_HEADER_TIMEOUT_SECS
-            } else {
-                STREAM_IDLE_TIMEOUT_SECS
-            };
+            let chunk_timeout =
+                if !has_emitted && has_fallback { FALLBACK_HEADER_TIMEOUT_SECS } else { STREAM_IDLE_TIMEOUT_SECS };
             tokio::select! {
                 biased;
                 _ = async {
@@ -1052,7 +1041,8 @@ impl LlmClient {
             let event = match event_res {
                 Ok(ev) => ev,
                 Err(e) => {
-                    stream_err = Some((anyhow::anyhow!("Error reading SSE event: {}", e), !has_emitted, !has_emitted, None));
+                    stream_err =
+                        Some((anyhow::anyhow!("Error reading SSE event: {}", e), !has_emitted, !has_emitted, None));
                     break;
                 }
             };
@@ -1066,7 +1056,12 @@ impl LlmClient {
                 let prev_bytes = full_response.len() + full_reasoning.len();
                 let prev_tc_bytes: usize = tool_calls_map.values().map(|e| e.1.len() + e.2.len()).sum();
                 if let Some(err_msg) = extract_stream_error(&json) {
-                    stream_err = Some((anyhow::anyhow!("Stream error from LLM endpoint: {}", err_msg), !has_emitted, false, None));
+                    stream_err = Some((
+                        anyhow::anyhow!("Stream error from LLM endpoint: {}", err_msg),
+                        !has_emitted,
+                        false,
+                        None,
+                    ));
                     break;
                 }
 
@@ -1148,7 +1143,10 @@ impl LlmClient {
         if !cancelled && !saw_done && !saw_finish {
             if !has_emitted {
                 return Err((
-                    anyhow::anyhow!("Empty stream from '{}' terminated without completion signal", redact_url(&self.config.base_url)),
+                    anyhow::anyhow!(
+                        "Empty stream from '{}' terminated without completion signal",
+                        redact_url(&self.config.base_url)
+                    ),
                     true,
                     true,
                     None,
@@ -1406,12 +1404,8 @@ impl ThinkTagParser {
     }
 
     fn find_earliest_open(haystack: &str) -> Option<(usize, &'static str, &'static str)> {
-        const OPEN_PAIRS: &[(&str, &str)] = &[
-            ("<think>", "</think>"),
-            ("<thought>", "</thought>"),
-            ("```reasoning", "```"),
-            ("```thinking", "```"),
-        ];
+        const OPEN_PAIRS: &[(&str, &str)] =
+            &[("<think>", "</think>"), ("<thought>", "</thought>"), ("```reasoning", "```"), ("```thinking", "```")];
         OPEN_PAIRS
             .iter()
             .filter_map(|&(open, close)| haystack.find(open).map(|pos| (pos, open, close)))
@@ -1499,8 +1493,16 @@ mod tests {
         let run = |chunks: &[&str]| {
             let mut p = ThinkTagParser::new();
             let (mut think, mut ans) = (String::new(), String::new());
-            let mut push = |s: &str, is_t: bool| if is_t { think.push_str(s); } else { ans.push_str(s); };
-            for c in chunks { p.feed(c, &mut push); }
+            let mut push = |s: &str, is_t: bool| {
+                if is_t {
+                    think.push_str(s);
+                } else {
+                    ans.push_str(s);
+                }
+            };
+            for c in chunks {
+                p.feed(c, &mut push);
+            }
             p.flush(&mut push);
             (think, ans)
         };
@@ -1772,7 +1774,8 @@ mod tests {
         assert!(!out.contains("<!DOCTYPE") && !out.contains("color:red"));
 
         let no_title = "<html><body><p>Upstream</p> <p>Overloaded</p></body></html>";
-        let out2 = format_http_error(reqwest::StatusCode::SERVICE_UNAVAILABLE, no_title, "m", "https://api.example.com");
+        let out2 =
+            format_http_error(reqwest::StatusCode::SERVICE_UNAVAILABLE, no_title, "m", "https://api.example.com");
         assert!(out2.contains("Upstream Overloaded"));
         assert!(!out2.contains("<p>"));
     }
@@ -1796,10 +1799,7 @@ mod tests {
     fn test_derive_props_urls_handles_router_and_single_model() {
         assert_eq!(
             derive_props_urls("http://127.0.0.1:8080/v1/chat/completions", "Inkling-2.gguf"),
-            vec![
-                "http://127.0.0.1:8080/props?model=Inkling-2.gguf",
-                "http://127.0.0.1:8080/props"
-            ]
+            vec!["http://127.0.0.1:8080/props?model=Inkling-2.gguf", "http://127.0.0.1:8080/props"]
         );
         assert_eq!(
             derive_props_urls("http://127.0.0.1:8080/v1/chat/completions", "local-model"),
@@ -1822,22 +1822,34 @@ mod tests {
 
     #[test]
     fn test_resolve_local_reasoning_effort_snapping_across_models() {
-        let inkling: Vec<String> = ["none", "minimal", "low", "medium", "high", "xhigh", "max"]
-            .into_iter().map(String::from).collect();
+        let inkling: Vec<String> =
+            ["none", "minimal", "low", "medium", "high", "xhigh", "max"].into_iter().map(String::from).collect();
         assert_eq!(resolve_local_reasoning_effort(&ReasoningSetting::Tokens(0), &inkling).as_deref(), Some("none"));
         assert_eq!(resolve_local_reasoning_effort(&ReasoningSetting::Tokens(200), &inkling).as_deref(), Some("low"));
-        assert_eq!(resolve_local_reasoning_effort(&ReasoningSetting::Tier("high".into()), &inkling).as_deref(), Some("high"));
+        assert_eq!(
+            resolve_local_reasoning_effort(&ReasoningSetting::Tier("high".into()), &inkling).as_deref(),
+            Some("high")
+        );
 
         let qwen38: Vec<String> = ["low", "medium", "xhigh"].into_iter().map(String::from).collect();
         assert_eq!(resolve_local_reasoning_effort(&ReasoningSetting::Tokens(0), &qwen38), None);
-        assert_eq!(resolve_local_reasoning_effort(&ReasoningSetting::Tier("minimal".into()), &qwen38).as_deref(), Some("low"));
-        assert_eq!(resolve_local_reasoning_effort(&ReasoningSetting::Tier("high".into()), &qwen38).as_deref(), Some("xhigh"));
+        assert_eq!(
+            resolve_local_reasoning_effort(&ReasoningSetting::Tier("minimal".into()), &qwen38).as_deref(),
+            Some("low")
+        );
+        assert_eq!(
+            resolve_local_reasoning_effort(&ReasoningSetting::Tier("high".into()), &qwen38).as_deref(),
+            Some("xhigh")
+        );
         assert_eq!(resolve_local_reasoning_effort(&ReasoningSetting::Tokens(500), &qwen38).as_deref(), Some("medium"));
 
         let hi_only: Vec<String> = ["high", "max"].into_iter().map(String::from).collect();
         assert_eq!(resolve_local_reasoning_effort(&ReasoningSetting::Tokens(0), &hi_only), None);
         assert_eq!(resolve_local_reasoning_effort(&ReasoningSetting::Tokens(250), &hi_only).as_deref(), Some("high"));
-        assert_eq!(resolve_local_reasoning_effort(&ReasoningSetting::Tier("xhigh".into()), &hi_only).as_deref(), Some("max"));
+        assert_eq!(
+            resolve_local_reasoning_effort(&ReasoningSetting::Tier("xhigh".into()), &hi_only).as_deref(),
+            Some("max")
+        );
 
         assert_eq!(resolve_local_reasoning_effort(&ReasoningSetting::Tokens(500), &[]), None);
     }
@@ -1854,28 +1866,52 @@ mod tests {
         let client = LlmClient::new(cfg);
         let msgs = vec![ChatMessage::user("hi")];
         let qwen38: Vec<String> = ["low", "medium", "xhigh"].into_iter().map(String::from).collect();
-        let inkling: Vec<String> = ["none", "minimal", "low", "medium", "high", "xhigh", "max"]
-            .into_iter().map(String::from).collect();
+        let inkling: Vec<String> =
+            ["none", "minimal", "low", "medium", "high", "xhigh", "max"].into_iter().map(String::from).collect();
 
         // Off on Qwen3.8 -> enable_thinking: false without unsupported "none"
-        let b_q0 = client.build_request_body_with_caps("Qwen3.8", &msgs, None, Some(Some(ReasoningSetting::Tokens(0))), &qwen38);
+        let b_q0 = client.build_request_body_with_caps(
+            "Qwen3.8",
+            &msgs,
+            None,
+            Some(Some(ReasoningSetting::Tokens(0))),
+            &qwen38,
+        );
         assert_eq!(b_q0["reasoning_budget"], 0);
         assert_eq!(b_q0["chat_template_kwargs"]["enable_thinking"], false);
         assert!(b_q0["chat_template_kwargs"].get("reasoning_effort").is_none());
 
         // Off on Inkling -> enable_thinking: false AND reasoning_effort: "none"
-        let b_i0 = client.build_request_body_with_caps("Inkling-2", &msgs, None, Some(Some(ReasoningSetting::Tokens(0))), &inkling);
+        let b_i0 = client.build_request_body_with_caps(
+            "Inkling-2",
+            &msgs,
+            None,
+            Some(Some(ReasoningSetting::Tokens(0))),
+            &inkling,
+        );
         assert_eq!(b_i0["chat_template_kwargs"]["enable_thinking"], false);
         assert_eq!(b_i0["chat_template_kwargs"]["reasoning_effort"], "none");
 
         // Positive budget on Inkling -> snapped reasoning_effort inside chat_template_kwargs
-        let b_i200 = client.build_request_body_with_caps("Inkling-2", &msgs, None, Some(Some(ReasoningSetting::Tokens(200))), &inkling);
+        let b_i200 = client.build_request_body_with_caps(
+            "Inkling-2",
+            &msgs,
+            None,
+            Some(Some(ReasoningSetting::Tokens(200))),
+            &inkling,
+        );
         assert_eq!(b_i200["reasoning_budget_tokens"], 200);
         assert_eq!(b_i200["chat_template_kwargs"]["reasoning_effort"], "low");
         assert!(b_i200["chat_template_kwargs"].get("enable_thinking").is_none());
 
         // Empty caps (e.g. ling-tiny) -> no reasoning_effort injected
-        let b_empty = client.build_request_body_with_caps("Ling-3.0-tiny", &msgs, None, Some(Some(ReasoningSetting::Tokens(350))), &[]);
+        let b_empty = client.build_request_body_with_caps(
+            "Ling-3.0-tiny",
+            &msgs,
+            None,
+            Some(Some(ReasoningSetting::Tokens(350))),
+            &[],
+        );
         assert_eq!(b_empty["reasoning_budget"], 350);
         assert!(b_empty.get("chat_template_kwargs").is_none());
     }
@@ -1933,7 +1969,9 @@ mod tests {
                 if let Ok((mut sock, _)) = l404.accept().await {
                     let mut buf = [0u8; 1024];
                     let _ = sock.read(&mut buf).await;
-                    let _ = sock.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").await;
+                    let _ = sock
+                        .write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+                        .await;
                     let _ = sock.shutdown().await;
                 }
             }
@@ -1954,10 +1992,7 @@ mod tests {
     fn test_rolling_alias_model_version_formatting() {
         let j1 = serde_json::json!({"modelVersion": "models/gemini-3.8-flash-001"});
         assert_eq!(extract_response_model_version(&j1, true).as_deref(), Some("gemini-3.8-flash-001"));
-        assert_eq!(
-            format_telemetry_model("gemini-3.8-flash", Some("gemini-3.8-flash-001")),
-            "gemini-3.8-flash-001"
-        );
+        assert_eq!(format_telemetry_model("gemini-3.8-flash", Some("gemini-3.8-flash-001")), "gemini-3.8-flash-001");
         assert_eq!(
             format_telemetry_model("gemini-4-carbon", Some("gemini-4-flash-lite")),
             "gemini-4-carbon (gemini-4-flash-lite)"
@@ -2070,9 +2105,8 @@ mod tests {
             flag_c.store(true, Ordering::SeqCst);
         });
         let t0 = std::time::Instant::now();
-        let res = client
-            .stream_chat_raw_with_reasoning(&[ChatMessage::user("hi")], None, Some(flag), None, |_, _| {})
-            .await;
+        let res =
+            client.stream_chat_raw_with_reasoning(&[ChatMessage::user("hi")], None, Some(flag), None, |_, _| {}).await;
         assert!(res.is_err());
         assert!(t0.elapsed() < Duration::from_secs(2));
     }
@@ -2134,10 +2168,8 @@ mod tests {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
         tokio::spawn(async move {
-            let responses = [
-                ("503 Service Unavailable", r#"{"error":"overloaded"}"#),
-                ("404 Not Found", r#"{"error":"missing"}"#),
-            ];
+            let responses =
+                [("503 Service Unavailable", r#"{"error":"overloaded"}"#), ("404 Not Found", r#"{"error":"missing"}"#)];
             for (status, body) in responses {
                 if let Ok((mut sock, _)) = listener.accept().await {
                     let mut buf = [0u8; 4096];
@@ -2163,13 +2195,7 @@ mod tests {
             .stream_chat_raw_with_reasoning(&[ChatMessage::user("hi")], None, None, None, |_, _| {})
             .await
             .unwrap_err();
-        assert_eq!(
-            err.to_string(),
-            "Failed after attempting: gemini-3.5-flash-lite (503), gemini-3.8-flash (404)"
-        );
-        assert_eq!(
-            summarize_attempt_error(&anyhow::anyhow!("Connection timeout waiting for response")),
-            "timeout"
-        );
+        assert_eq!(err.to_string(), "Failed after attempting: gemini-3.5-flash-lite (503), gemini-3.8-flash (404)");
+        assert_eq!(summarize_attempt_error(&anyhow::anyhow!("Connection timeout waiting for response")), "timeout");
     }
 }

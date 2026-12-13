@@ -511,7 +511,11 @@ pub fn run_selector(alt_screen: bool) -> io::Result<SelectOutcome> {
                         match save_res {
                             Ok(()) => {
                                 changed = true;
-                                let rnd_saved = if max_rounds == 0 { "unlimited".to_string() } else { format!("{} steps", max_rounds) };
+                                let rnd_saved = if max_rounds == 0 {
+                                    "unlimited".to_string()
+                                } else {
+                                    format!("{} steps", max_rounds)
+                                };
                                 status_message = Some(format!(
                                     "\x1b[1;32m✓\x1b[0m Task Loop Limit: \x1b[1;33m{}\x1b[0m \x1b[2m[saved]\x1b[0m",
                                     rnd_saved
@@ -604,13 +608,7 @@ mod tests {
         ];
         let slots = load_provider_slots(&lines);
         let or_slot = slots.iter().find(|s| s.name == "OpenRouter").expect("OpenRouter slot missing");
-        assert_eq!(
-            or_slot.model,
-            "nvidia/nemotron-3-ultra-550b-a55b:free, nvidia/nemotron-3.5-lightning:free"
-        );
-        assert_eq!(
-            format_slot_model(&or_slot.model),
-            "nvidia/nemotron-3-ultra-550b-a55b:free (+1)"
-        );
+        assert_eq!(or_slot.model, "nvidia/nemotron-3-ultra-550b-a55b:free, nvidia/nemotron-3.5-lightning:free");
+        assert_eq!(format_slot_model(&or_slot.model), "nvidia/nemotron-3-ultra-550b-a55b:free (+1)");
     }
 }

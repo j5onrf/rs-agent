@@ -277,7 +277,13 @@ fn short_cwd() -> String {
     s
 }
 
-fn render_agent_box(model: &str, profile: &str, meta: Option<&str>, git_info: &str, progress: f64) -> (Vec<String>, usize) {
+fn render_agent_box(
+    model: &str,
+    profile: &str,
+    meta: Option<&str>,
+    git_info: &str,
+    progress: f64,
+) -> (Vec<String>, usize) {
     let term_w = crossterm::terminal::size().map(|(w, _)| w as usize).unwrap_or(92);
     let w = term_w.saturating_sub(2).clamp(48, 92);
     let ver = env!("CARGO_PKG_VERSION");
@@ -302,7 +308,13 @@ fn render_agent_box(model: &str, profile: &str, meta: Option<&str>, git_info: &s
 
         let left: [(String, usize); 4] = [
             (format!("  {ANSI_BRIGHT}╭────╮{ANSI_RESET}  {ANSI_WHITE}{}{ANSI_RESET}", m_c), 10 + m_c.chars().count()),
-            (format!("  {ANSI_BRIGHT}│ {ANSI_WHITE}{}{}{ANSI_BRIGHT} │{ANSI_RESET}  {ANSI_ACCENT}{}{ANSI_RESET}", ch0, ch1, p_c), 10 + p_c.chars().count()),
+            (
+                format!(
+                    "  {ANSI_BRIGHT}│ {ANSI_WHITE}{}{}{ANSI_BRIGHT} │{ANSI_RESET}  {ANSI_ACCENT}{}{ANSI_RESET}",
+                    ch0, ch1, p_c
+                ),
+                10 + p_c.chars().count(),
+            ),
             (format!("  {ANSI_BRIGHT}╰────╯{ANSI_RESET}  {ANSI_MUTED}{}{ANSI_RESET}", g_c), 10 + g_c.chars().count()),
             (format!("  {ANSI_DIM}{}{ANSI_RESET}", cwd_c), 2 + cwd_c.chars().count()),
         ];
@@ -354,7 +366,13 @@ fn render_agent_box(model: &str, profile: &str, meta: Option<&str>, git_info: &s
         let cwd_c = clamp_chars(&cwd, inner.saturating_sub(2));
         let items: [(String, usize); 4] = [
             (format!(" {ANSI_BRIGHT}╭────╮{ANSI_RESET}  {ANSI_WHITE}{}{ANSI_RESET}", m_c), 9 + m_c.chars().count()),
-            (format!(" {ANSI_BRIGHT}│ {ANSI_WHITE}{}{}{ANSI_BRIGHT} │{ANSI_RESET}  {ANSI_ACCENT}{}{ANSI_RESET}", ch0, ch1, p_c), 9 + p_c.chars().count()),
+            (
+                format!(
+                    " {ANSI_BRIGHT}│ {ANSI_WHITE}{}{}{ANSI_BRIGHT} │{ANSI_RESET}  {ANSI_ACCENT}{}{ANSI_RESET}",
+                    ch0, ch1, p_c
+                ),
+                9 + p_c.chars().count(),
+            ),
             (format!(" {ANSI_BRIGHT}╰────╯{ANSI_RESET}  {ANSI_MUTED}{}{ANSI_RESET}", g_c), 9 + g_c.chars().count()),
             (format!(" {ANSI_DIM}{}{ANSI_RESET}", cwd_c), 1 + cwd_c.chars().count()),
         ];
@@ -376,16 +394,20 @@ fn render_agent_box(model: &str, profile: &str, meta: Option<&str>, git_info: &s
         (all, total)
     } else {
         let visible = ((total as f64) * progress).ceil() as usize;
-        let out: Vec<String> = all
-            .into_iter()
-            .enumerate()
-            .map(|(i, l)| if i < visible { l } else { String::new() })
-            .collect();
+        let out: Vec<String> =
+            all.into_iter().enumerate().map(|(i, l)| if i < visible { l } else { String::new() }).collect();
         (out, total)
     }
 }
 
-fn render_frame_inner(model: &str, profile: &str, meta: Option<&str>, git_info: &str, style: usize, progress: f64) -> (Vec<String>, usize) {
+fn render_frame_inner(
+    model: &str,
+    profile: &str,
+    meta: Option<&str>,
+    git_info: &str,
+    style: usize,
+    progress: f64,
+) -> (Vec<String>, usize) {
     let box_w: usize = 46;
 
     match style {
@@ -915,7 +937,6 @@ pub fn draw_box_with_meta(model: &str, profile: &str, meta: Option<&str>, style:
     buffered_char
 }
 
-
 const SLASH_COMMANDS: &[(&str, &str)] = &[
     ("/p", "Select agent profile"),
     ("/ms", "Model select & context budget"),
@@ -935,9 +956,8 @@ fn slash_matches(buf: &[char]) -> Vec<(&'static str, &'static str)> {
         return Vec::new();
     }
     let q: String = buf.iter().collect::<String>().to_ascii_lowercase();
-    let max_rows = crossterm::terminal::size()
-        .map(|(_, h)| (h as usize).saturating_sub(6).max(3))
-        .unwrap_or(SLASH_COMMANDS.len());
+    let max_rows =
+        crossterm::terminal::size().map(|(_, h)| (h as usize).saturating_sub(6).max(3)).unwrap_or(SLASH_COMMANDS.len());
     let mut out: Vec<_> = SLASH_COMMANDS.iter().copied().filter(|(cmd, _)| cmd.starts_with(&q)).collect();
     if let Some(pos) = out.iter().position(|(cmd, _)| *cmd == q) {
         out[..=pos].rotate_right(1);
@@ -1071,11 +1091,8 @@ pub fn read_ruled_input(
         match event::read() {
             Ok(Event::Key(key)) if key.kind == KeyEventKind::Press => match key.code {
                 KeyCode::Enter => {
-                    let submitted: String = if !matches.is_empty() {
-                        matches[menu_sel].0.to_string()
-                    } else {
-                        buf.iter().collect()
-                    };
+                    let submitted: String =
+                        if !matches.is_empty() { matches[menu_sel].0.to_string() } else { buf.iter().collect() };
                     {
                         let mut handle = stdout.lock();
                         let clear_seq = if minimal { "\r\x1b[2K\x1b[J" } else { "\x1b[1A\r\x1b[J" };
@@ -1254,8 +1271,15 @@ pub fn authorize_prompt(violation: &str) -> bool {
             let title = " Security Gate ";
             let fill = w.saturating_sub(3 + title.chars().count()).max(1);
             let pad = " ".repeat(w.saturating_sub(4 + msg.chars().count()));
-            let _ = write!(handle, "\x1b[2K  {ANSI_MUTED}╭─{ANSI_RESET}\x1b[38;5;215m{title}{ANSI_RESET}{ANSI_MUTED}{}╮{ANSI_RESET}\r\n", "─".repeat(fill));
-            let _ = write!(handle, "\x1b[2K  {ANSI_MUTED}│{ANSI_RESET} {ANSI_WHITE}{msg}{ANSI_RESET}{pad} {ANSI_MUTED}│{ANSI_RESET}\r\n");
+            let _ = write!(
+                handle,
+                "\x1b[2K  {ANSI_MUTED}╭─{ANSI_RESET}\x1b[38;5;215m{title}{ANSI_RESET}{ANSI_MUTED}{}╮{ANSI_RESET}\r\n",
+                "─".repeat(fill)
+            );
+            let _ = write!(
+                handle,
+                "\x1b[2K  {ANSI_MUTED}│{ANSI_RESET} {ANSI_WHITE}{msg}{ANSI_RESET}{pad} {ANSI_MUTED}│{ANSI_RESET}\r\n"
+            );
             let _ = write!(handle, "\x1b[2K  {ANSI_MUTED}╰{}╯{ANSI_RESET}\r\n", "─".repeat(w.saturating_sub(2)));
             let _ = write!(handle, "\x1b[2K  {ANSI_DIM}Do you want to proceed?{ANSI_RESET}\r\n");
             for (i, opt) in options.iter().enumerate() {
@@ -1335,7 +1359,10 @@ mod tests {
         assert_eq!(format_endpoint("http://127.0.0.1:8080/v1/chat/completions"), "local");
         assert_eq!(format_endpoint("http://[::1]:11434/v1"), "local");
         assert_eq!(format_endpoint("https://openrouter.ai/api/v1/chat/completions"), "openrouter");
-        assert_eq!(format_endpoint("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"), "googleapis");
+        assert_eq!(
+            format_endpoint("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"),
+            "googleapis"
+        );
         assert_eq!(format_endpoint("https://api.tokenlab.amd.com/v1/chat/completions"), "tokenlab");
         assert_eq!(format_endpoint("https://tokenharbor.ai/v1/chat/completions"), "tokenharbor");
     }

@@ -138,11 +138,13 @@ pub fn normalize_params(map: &mut serde_json::Map<String, serde_json::Value>) {
         ("find", "pattern"),
         ("old", "old_str"),
         ("old_text", "old_str"),
+        ("oldText", "old_str"),
         ("old_string", "old_str"),
         ("search_str", "old_str"),
         ("replace", "new_str"),
         ("new", "new_str"),
         ("new_text", "new_str"),
+        ("newText", "new_str"),
         ("new_string", "new_str"),
         ("replacement", "new_str"),
         ("replace_str", "new_str"),
@@ -200,9 +202,8 @@ pub fn normalize_params(map: &mut serde_json::Map<String, serde_json::Value>) {
     }
 
     // Heal container path hallucinations without corrupting real repo subdirs or system boundary probes
-    const PRESERVED_ROOTS: &[&str] = &[
-        "/tmp", "/home", "/dev", "/etc", "/usr", "/var", "/bin", "/sbin", "/opt", "/root", "/boot", "/sys", "/proc",
-    ];
+    const PRESERVED_ROOTS: &[&str] =
+        &["/tmp", "/home", "/dev", "/etc", "/usr", "/var", "/bin", "/sbin", "/opt", "/root", "/boot", "/sys", "/proc"];
     if let Some(serde_json::Value::String(p)) = map.get_mut("path") {
         let mut s = p.trim();
         if matches!(s, "/workspace" | "/workspace/" | "/app" | "/app/" | "/project" | "/project/") {
@@ -215,7 +216,9 @@ pub fn normalize_params(map: &mut serde_json::Map<String, serde_json::Value>) {
                 }
             }
             if s.starts_with('/')
-                && !PRESERVED_ROOTS.iter().any(|r| s == *r || s.strip_prefix(r).is_some_and(|rest| rest.starts_with('/')))
+                && !PRESERVED_ROOTS
+                    .iter()
+                    .any(|r| s == *r || s.strip_prefix(r).is_some_and(|rest| rest.starts_with('/')))
             {
                 s = s.trim_start_matches('/');
             }
@@ -689,6 +692,11 @@ mod tests {
         assert_eq!(mcp_val["text"], "hi");
         assert_eq!(mcp_val["query"], "foo");
         assert!(mcp_val.get("content").is_none());
+
+        let pi_repaired = repair_tool_args("edit_file", r#"{"path":"a.rs","oldText":"x","newText":"y"}"#);
+        let pi_val: serde_json::Value = serde_json::from_str(&pi_repaired).unwrap();
+        assert_eq!(pi_val["old_str"], "x");
+        assert_eq!(pi_val["new_str"], "y");
     }
 
     #[test]

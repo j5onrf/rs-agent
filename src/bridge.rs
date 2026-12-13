@@ -302,13 +302,7 @@ async fn assemble_session_setup(workspace: &Path) -> Result<SessionSetup> {
         None
     };
 
-    Ok(SessionSetup {
-        sys_prompt,
-        active_tools,
-        is_agent,
-        adapters: prof.adapters,
-        reasoning: prof.reasoning_budget,
-    })
+    Ok(SessionSetup { sys_prompt, active_tools, is_agent, adapters: prof.adapters, reasoning: prof.reasoning_budget })
 }
 
 struct TurnOutcome {
@@ -337,7 +331,13 @@ async fn run_agent_round(
 ) -> TurnOutcome {
     if cancel_flag.load(Ordering::SeqCst) {
         send_acp_chunk(sid, "\n\n*(Cancelled)*", false);
-        return TurnOutcome { reply: String::new(), had_tools: false, declined: false, cancelled: true, errored: false };
+        return TurnOutcome {
+            reply: String::new(),
+            had_tools: false,
+            declined: false,
+            cancelled: true,
+            errored: false,
+        };
     }
 
     let sid_clone = sid.to_string();
@@ -485,7 +485,8 @@ async fn run_agent_round(
                             } else {
                                 format!("$ {}", cmd_str)
                             };
-                            content_blocks.push(json!({ "type": "content", "content": { "type": "text", "text": text } }));
+                            content_blocks
+                                .push(json!({ "type": "content", "content": { "type": "text", "text": text } }));
                         }
                     }
 
@@ -534,7 +535,11 @@ async fn run_agent_round(
 
                     if !is_permission_approved(&perm_res) {
                         if let Some(err) = perm_res.get("error") {
-                            send_acp_chunk(sid, &format!("\n\n*(Permission RPC error for `{}`: {})*\n", fn_name, err), false);
+                            send_acp_chunk(
+                                sid,
+                                &format!("\n\n*(Permission RPC error for `{}`: {})*\n", fn_name, err),
+                                false,
+                            );
                         } else {
                             send_acp_chunk(sid, &format!("\n\n*Action `{}` was declined by user.*\n", fn_name), false);
                         }
@@ -587,8 +592,7 @@ pub async fn run_bridge() -> Result<()> {
 
     let provider = ProviderConfig::load().await;
     let is_local = crate::client::is_local_endpoint(&provider.base_url);
-    let is_google =
-        provider.base_url.contains("googleapis.com") || provider.model.to_lowercase().contains("gemini");
+    let is_google = provider.base_url.contains("googleapis.com") || provider.model.to_lowercase().contains("gemini");
     let provider_model = provider.model.clone();
     let client = Arc::new(LlmClient::new(provider));
 
@@ -818,7 +822,10 @@ pub async fn run_bridge() -> Result<()> {
                                     if d == 0 {
                                         format!("Nothing to compact yet (keeping last {} turn(s)).", keep)
                                     } else {
-                                        format!("✓ Compacted {} older turn(s) -> `.rs/history.md` (kept last {}).", d, keep)
+                                        format!(
+                                            "✓ Compacted {} older turn(s) -> `.rs/history.md` (kept last {}).",
+                                            d, keep
+                                        )
                                     }
                                 }
                                 state::CompactCmd::AutoOn => {
@@ -1011,7 +1018,11 @@ pub async fn run_bridge() -> Result<()> {
                                 break;
                             }
                             if tools::is_task_complete(&outcome.reply) {
-                                send_acp_chunk(&sid, &format!("\n\n✓ **Task complete in {} step(s).**", turn + 1), false);
+                                send_acp_chunk(
+                                    &sid,
+                                    &format!("\n\n✓ **Task complete in {} step(s).**", turn + 1),
+                                    false,
+                                );
                                 break;
                             }
                             history.push(ChatMessage::user("Continue with the next action."));

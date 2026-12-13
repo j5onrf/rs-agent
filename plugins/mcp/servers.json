@@ -60,6 +60,13 @@
       "command": "${HOME}/.config/rs-agent/plugins/mcp/browser/target/release/browser-mcp",
       "args": [],
       "env": {}
+    },
+    "kanzo": {
+      "command": "${HOME}/.cargo/bin/kanzo",
+      "args": [
+        "mcp"
+      ],
+      "env": {}
     }
   }
 }

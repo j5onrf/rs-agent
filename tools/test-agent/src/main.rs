@@ -1,8 +1,6 @@
 use rs_agent::adapter::{repair_tool_args, strip_line_gutters};
 use rs_agent::client::is_local_endpoint;
-use rs_agent::config::{
-    get_context_ceilings, get_env_path, get_max_rounds, get_max_tokens, ToolTier, WorkspaceConfig,
-};
+use rs_agent::config::{get_context_ceilings, get_env_path, get_max_rounds, get_max_tokens, ToolTier, WorkspaceConfig};
 use rs_agent::matcher::ContextEntry;
 use rs_agent::profile::Profile;
 use rs_agent::security::SecurityBoundary;
@@ -76,8 +74,7 @@ impl TestRunner {
 
         let repaired_json =
             repair_tool_args("write_file", "```json\n{\"path\": \"a.py\", \"content\": \"x = 1\n\", }\n```");
-        let heal_ok =
-            repaired_json.contains(r#""path":"a.py""#) && repaired_json.contains(r#""content":"x = 1\n""#);
+        let heal_ok = repaired_json.contains(r#""path":"a.py""#) && repaired_json.contains(r#""content":"x = 1\n""#);
         self.record(heal_ok, "LIVE Fenced / Trailing-Comma / Newline JSON Heal", "Repaired malformed tool args");
 
         let stripped = strip_line_gutters("12: fn f() {\n13:     let t = \"12:30:00\";\n14: }\n");
@@ -144,7 +141,11 @@ impl TestRunner {
             && is_read_only_tool("list_dir")
             && is_read_only_tool("search_code")
             && !is_read_only_tool("edit_file");
-        self.record(schema_ok, "Tool Schema Tiers (1/4/6/7) & Read-Only Classifier", "PureBash, Core4, Smol + Delegate");
+        self.record(
+            schema_ok,
+            "Tool Schema Tiers (1/4/6/7) & Read-Only Classifier",
+            "PureBash, Core4, Smol + Delegate",
+        );
 
         let write_res = execute_tool(
             "write_file",
@@ -188,9 +189,14 @@ impl TestRunner {
         .map(|s| s.contains("let mut total = 1;"))
         .unwrap_or(false);
         let ambig_ok = resilient_replace("let x = 1;\nlet x = 1;\n", "let x = 1;", "let x = 2;").is_err();
-        self.record(fuzzy_ok && ambig_ok, "LIVE resilient_replace (Stage 3 Fuzzy + Ambiguity)", "Fuzzy >=0.85 & multi-match guard");
+        self.record(
+            fuzzy_ok && ambig_ok,
+            "LIVE resilient_replace (Stage 3 Fuzzy + Ambiguity)",
+            "Fuzzy >=0.85 & multi-match guard",
+        );
 
-        let read_res = execute_tool("read_file", r#"{"path":"calc.py","line_start":1}"#, &temp_sandbox, &boundary).await;
+        let read_res =
+            execute_tool("read_file", r#"{"path":"calc.py","line_start":1}"#, &temp_sandbox, &boundary).await;
         let list_res = execute_tool("list_dir", r#"{}"#, &temp_sandbox, &boundary).await;
         let search_res = execute_tool("search_code", r#"{"pattern":"multiply"}"#, &temp_sandbox, &boundary).await;
         self.record(
@@ -269,7 +275,9 @@ impl TestRunner {
             "is_agent=false · Pure Conversational",
         );
 
-        let prof = Profile::parse("---\ncore4: true\nreasoning_budget: xhigh # cloud tier\nadapters: true\ndelegate: true\n---\nSys");
+        let prof = Profile::parse(
+            "---\ncore4: true\nreasoning_budget: xhigh # cloud tier\nadapters: true\ndelegate: true\n---\nSys",
+        );
         let prof_ok = matches!(prof.tier, ToolTier::Core4)
             && prof.reasoning_budget == Some(rs_agent::profile::ReasoningSetting::Tier("xhigh".into()))
             && prof.adapters
@@ -277,7 +285,11 @@ impl TestRunner {
             && prof.system_prompt == "Sys";
         let skill = Skill::parse("ponytail", "---\ndescription: \"x\"\n---\nKeep it minimal.");
         let skill_ok = skill.name == "ponytail" && skill.content == "Keep it minimal.";
-        self.record(prof_ok && skill_ok, "LIVE Profile & Skill Frontmatter Parsers", "core4, xhigh, adapters, delegate");
+        self.record(
+            prof_ok && skill_ok,
+            "LIVE Profile & Skill Frontmatter Parsers",
+            "core4, xhigh, adapters, delegate",
+        );
 
         let ta_root = std::env::temp_dir().join(format!("rs-agent-ta-scaffold-{}", std::process::id()));
         let _ = fs::remove_dir_all(&ta_root);
@@ -290,7 +302,9 @@ impl TestRunner {
         let loc_prof = fs::read_to_string(ta_root.join("profiles/gemma4.md")).unwrap_or_default();
         let cld_prof = fs::read_to_string(ta_root.join("profiles/gemma4-c.md")).unwrap_or_default();
         let ctx_ok = fs::read_to_string(ta_root.join("rs-context.md"))
-            .map(|c| c.contains("projects/gemma4 ---> gemma4, gem") && c.contains("projects/gemma4-c ---> gemma4-c, gemm"))
+            .map(|c| {
+                c.contains("projects/gemma4 ---> gemma4, gem") && c.contains("projects/gemma4-c ---> gemma4-c, gemm")
+            })
             .unwrap_or(false);
         let scaffold_ok = skip_local
             && loc_slug.as_deref() == Some("gemma4")
@@ -302,7 +316,11 @@ impl TestRunner {
             && cld_prof.contains("ctx: 65536")
             && ctx_ok;
         let _ = fs::remove_dir_all(&ta_root);
-        self.record(scaffold_ok, "LIVE Auto-Scaffold (Slug, Alias & Local/Cloud Separation)", "gemma4 + gemma4-c verified");
+        self.record(
+            scaffold_ok,
+            "LIVE Auto-Scaffold (Slug, Alias & Local/Cloud Separation)",
+            "gemma4 + gemma4-c verified",
+        );
         println!();
 
         // [Pass 8/10] LIVE Terminal UI Box Engine & State Read
@@ -313,9 +331,17 @@ impl TestRunner {
         let ui_ok = expected_lines.iter().all(|&(style, want)| {
             let (lines, count) = render_frame("Ling-3.0-tiny", "chat", style, 1.0);
             count == want && lines.len() == want && lines.iter().all(|l| !l.is_empty())
-        }) && count7 >= 5 && lines7.len() == count7 && lines7.iter().all(|l| !l.is_empty())
-           && count8 == 5 && lines8.len() == 5 && lines8.iter().all(|l| !l.is_empty());
-        self.record(ui_ok, "LIVE UI render_frame() Across Box Styles 1..=8", "All 8 styles rendered expected dimensions");
+        }) && count7 >= 5
+            && lines7.len() == count7
+            && lines7.iter().all(|l| !l.is_empty())
+            && count8 == 5
+            && lines8.len() == 5
+            && lines8.iter().all(|l| !l.is_empty());
+        self.record(
+            ui_ok,
+            "LIVE UI render_frame() Across Box Styles 1..=8",
+            "All 8 styles rendered expected dimensions",
+        );
 
         let box_style = get_box_style();
         let _pad = get_pad();
@@ -342,14 +368,22 @@ impl TestRunner {
             && !is_local_endpoint("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions");
         self.record(route_ok, "LIVE Endpoint Classifier (Local vs Cloud)", "127.0.0.1=local, googleapis=cloud");
 
-        self.record(get_env_path().is_file(), "Provider Config File Exists (.env)", &get_env_path().display().to_string());
+        self.record(
+            get_env_path().is_file(),
+            "Provider Config File Exists (.env)",
+            &get_env_path().display().to_string(),
+        );
         println!();
 
         // [Pass 10/10] LIVE Shell Hook & ai --bridge JSON-RPC 2.0 Handshake
         println!("[Pass 10/10] LIVE Shell Hook & ai --bridge JSON-RPC 2.0 Handshake");
         let hook_file = self.base_dir.join("rs-hook.sh");
         let bash_ok = hook_file.is_file()
-            && Command::new("bash").args(["-n", hook_file.to_str().unwrap_or("rs-hook.sh")]).status().map(|s| s.success()).unwrap_or(false);
+            && Command::new("bash")
+                .args(["-n", hook_file.to_str().unwrap_or("rs-hook.sh")])
+                .status()
+                .map(|s| s.success())
+                .unwrap_or(false);
         let hook_content = fs::read_to_string(&hook_file).unwrap_or_default();
         self.record(
             bash_ok && !hook_content.contains("rs_agent_chat()"),
@@ -370,17 +404,17 @@ impl TestRunner {
             if let Some(mut stdin) = child.stdin.take() {
                 use tokio::io::AsyncWriteExt;
                 let payload = concat!(
-                    r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}"#, "\n",
-                    r#"{"jsonrpc":"2.0","id":2,"method":"shutdown","params":{}}"#, "\n"
+                    r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}"#,
+                    "\n",
+                    r#"{"jsonrpc":"2.0","id":2,"method":"shutdown","params":{}}"#,
+                    "\n"
                 );
                 let _ = stdin.write_all(payload.as_bytes()).await;
                 let _ = stdin.shutdown().await;
             }
 
-            let out = tokio::time::timeout(std::time::Duration::from_secs(4), child.wait_with_output())
-                .await
-                .ok()?
-                .ok()?;
+            let out =
+                tokio::time::timeout(std::time::Duration::from_secs(4), child.wait_with_output()).await.ok()?.ok()?;
             let text = String::from_utf8_lossy(&out.stdout);
             Some(
                 out.status.success()

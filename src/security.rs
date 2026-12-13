@@ -189,10 +189,7 @@ impl SecurityBoundary {
     }
 
     pub fn with_extra_roots(mut self, roots: Vec<PathBuf>) -> Self {
-        self.extra_roots = roots
-            .into_iter()
-            .map(|r| r.canonicalize().unwrap_or(r))
-            .collect();
+        self.extra_roots = roots.into_iter().map(|r| r.canonicalize().unwrap_or(r)).collect();
         self
     }
 
@@ -416,7 +413,6 @@ impl SecurityBoundary {
         false
     }
 }
-
 
 #[cfg(test)]
 mod tests {

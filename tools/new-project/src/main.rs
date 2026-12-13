@@ -142,11 +142,8 @@ fn main() {
     let root = get_rs_agent_root();
     let mut args: Vec<String> = std::env::args().skip(1).collect();
 
-    let name = if !args.is_empty() {
-        args.remove(0)
-    } else {
-        prompt_line(&format!("{}Enter Project Name:{} ", GREEN, RESET))
-    };
+    let name =
+        if !args.is_empty() { args.remove(0) } else { prompt_line(&format!("{}Enter Project Name:{} ", GREEN, RESET)) };
 
     let clean_name = name.trim().to_lowercase().replace(' ', "-");
     if clean_name.is_empty() || clean_name == "." || clean_name == ".." || clean_name.contains(['/', '\\']) {
@@ -179,11 +176,8 @@ fn main() {
     } else if input_str == "new" || input_str == "create" {
         let new_prof_input =
             prompt_line(&format!("{}Enter name for new profile [default: {}]:{} ", GREEN, clean_name, RESET));
-        let target_name = if new_prof_input.is_empty() {
-            clean_name.clone()
-        } else {
-            normalize_profile_name(&new_prof_input)
-        };
+        let target_name =
+            if new_prof_input.is_empty() { clean_name.clone() } else { normalize_profile_name(&new_prof_input) };
         if target_name.contains("..") || target_name.starts_with('/') {
             eprintln!("\x1b[1;31m[error]\x1b[0m Invalid profile name '{}'.", target_name);
             std::process::exit(1);
@@ -246,7 +240,10 @@ fn main() {
     }
 
     println!("\n\x1b[1;32m✓ Created workspace:\x1b[0m {}", proj_dir.display());
-    println!("\x1b[1;32m✓ Configured profile:\x1b[0m {} (tier={}, adapters={}, delegate={})", chosen_prof, tier, adapters, delegate);
+    println!(
+        "\x1b[1;32m✓ Configured profile:\x1b[0m {} (tier={}, adapters={}, delegate={})",
+        chosen_prof, tier, adapters, delegate
+    );
     println!("\x1b[1;32m✓ Added to top of Workspaces:\x1b[0m '{}' in rs-context.md", clean_name);
     println!(
         "\n{}To start your workspace now, type:{} ai init ~/.config/rs-agent/projects/{}\n",

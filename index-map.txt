@@ -37,6 +37,8 @@
 #   ├── plugins/railbot/themes/claudelight.json - "name": "Claude Light",
 #   ├── plugins/railbot/themes/eldritch.json - "name": "Eldritch",
 #   ├── plugins/railbot/themes/gemini.json - "name": "Gemini",
+#   ├── plugins/railbot/themes/kanzo.json - "name": "Kanzo",
+#   ├── plugins/railbot/themes/kanzolight.json - "name": "Kanzo Light",
 #   ├── plugins/railbot/themes/noctalia.json - "name": "Noctalia",
 #   ├── plugins/railbot/themes/perplexity.json - "name": "Perplexity",
 #   ├── plugins/railbot/themes/t3dark.json - "name": "T3dark",
@@ -60,6 +62,7 @@
 #   ├── profiles/purebash.md             - Pure Bash LFM Minimalist Shell Agent
 #   ├── profiles/qwen38.md               - Qwen3.8-35B-Distill (Local)
 #   ├── profiles/qwen4.md                - Qwen4 35B-A3B Autonomous Systems Engineer
+#   ├── profiles/qwen4kan.md             - Qwen4 35B-A3B Kanban Worker (mcp:kanzo)
 #   ├── profiles/sage.md                 - InternScience Sage-A1.5 35B Autonomous Systems Architect & Verification Agent
 #   ├── profiles/surogate37.md           - Surogate 3.7 35B-A3B Autonomous Systems Agent
 #   ├── profiles/tokenlab.md             - AMD Token Lab DeepSeek-V4.1-Flash Systems & Coding Engineer
@@ -80,6 +83,7 @@
 #   ├── skills/humanizer.md              - Anti-AI Slop Humanizer Directive
 #   ├── skills/impeccable-ui.md          - Distilled Impeccable Operate/Polish rules for lightweight HTML/CSS product UI
 #   ├── skills/minimalist-ui.md          - Classic style skill, opt-in: it runs only when called by name. Editorial product UI with a warm monochrome palette, typographic contrast and flat bento grids.
+#   ├── skills/ponytail-rust.md          - Ponytail + Rust Hygiene Directive for rs-agent & RailBot
 #   ├── skills/ponytail.md               - Ponytail Architecture Directive for Rust
 #   ├── skills/ub-mode.md                - Uncle Bob Clean Code & Craftsmanship Directive
 #   ├── src/adapter.rs                   - fn: strip_line_gutters, normalize_params, heal_json_args
@@ -138,15 +142,16 @@
   L089: impl Default for RailConfig {
     L090: fn default() -> Self;
   }
-  L6586: async fn main() -> Result<()>;
-  L6607: mod tests;
-  L7870: mod voice_tests;
-  L8028: mod reasoning_resolve_tests;
-  L8041: mod chat_cfg_tests;
-  L8084: mod atomic_perm_tests;
-  L8151: mod profile_route_tests;
-  L8190: mod noctalia_theme_tests;
-  L8218: mod theme_passthrough_tests;
+  L6957: async fn main() -> Result<()>;
+  L6979: mod tests;
+  L8339: mod voice_tests;
+  L8530: mod reasoning_resolve_tests;
+  L8543: mod chat_cfg_tests;
+  L8586: mod atomic_perm_tests;
+  L8652: mod profile_route_tests;
+  L8693: mod noctalia_theme_tests;
+  L8720: mod theme_passthrough_tests;
+  L9369: mod dispatch_tests;
 ```
 
 ### `plugins/t3code/src/main.rs`
@@ -186,7 +191,7 @@
   }
   L146: /* CLI */ struct Cli { command: Option<Commands>, bridge: bool }
   L163: /* CLI */ enum Commands { Init { .. }, Match { .. }, New { .. }, Handoff, Mcp { .. } }
-  L1199: async fn main() -> anyhow :: Result<()>;
+  L1213: async fn main() -> anyhow :: Result<()>;
 ```
 
 ### `tools/model-select/src/lib.rs`
@@ -196,7 +201,7 @@
     L020: fn drop(&mut self);
   }
   L372: pub fn run_selector(alt_screen: bool) -> io :: Result<SelectOutcome>;
-  L560: mod tests;
+  L564: mod tests;
 ```
 
 ### `tools/model-select/src/main.rs`
@@ -211,22 +216,22 @@
 
 ### `tools/test-agent/src/main.rs`
 ```rust
-  L420: async fn main();
+  L454: async fn main();
 ```
 
 ### `src/adapter.rs`
 ```rust
   L039: pub fn strip_line_gutters(text: &str) -> String; // Strips copied line gutters (e.g. "12: ", " 42 | ") while preserving timestamps (12:30:00) and code literals.
   L115: pub fn normalize_params(map: &mut serde_json :: Map<String, serde_json :: Value>);
-  L590: pub fn heal_json_args(raw_args: &str) -> serde_json :: Value;
-  L594: pub fn repair_tool_args(fn_name: &str, raw_args: &str) -> String;
-  L605: mod tests;
+  L593: pub fn heal_json_args(raw_args: &str) -> serde_json :: Value;
+  L597: pub fn repair_tool_args(fn_name: &str, raw_args: &str) -> String;
+  L608: mod tests;
 ```
 
 ### `src/bridge.rs`
 ```rust
-  L583: pub async fn run_bridge() -> Result<()>;
-  L1081: mod tests;
+  L588: pub async fn run_bridge() -> Result<()>;
+  L1092: mod tests;
 ```
 
 ### `src/client.rs`
@@ -243,16 +248,16 @@
   }
   L203: pub struct LlmClient
   L212: pub fn is_local_endpoint(url: &str) -> bool;
-  L645: impl LlmClient {
-    L646: pub fn set_reasoning(&self, setting: Option<ReasoningSetting>);
-    L656: pub fn last_model(&self) -> String;
-    L660: pub fn last_fallback_model(&self) -> Option<String>;
-    L664: pub fn new(config: ProviderConfig) -> Self;
-    L1297: pub async fn stream_chat_raw_with_reasoning<F>(&self, messages: &[ChatMessage], tools: Option<Value>, cancel_flag: Option<Arc<AtomicBool>>, reasoning_override: Option<Option<ReasoningSetting>>, mut on_chunk: F ,) -> Result<(String, Option<String>, Option<Vec<Value>>, UsageStats)>where F: FnMut(&str, bool) + Send ,;
-    L1316: pub async fn stream_chat_raw<F>(&self, messages: &[ChatMessage], tools: Option<Value>, cancel_flag: Option<Arc<AtomicBool>>, on_chunk: F ,) -> Result<(String, Option<String>, Option<Vec<Value>>, UsageStats)>where F: FnMut(&str, bool) + Send ,;
-    L1329: pub async fn stream_chat(&self, messages: &[ChatMessage], tools: Option<Value>, renderer: &mut StreamRenderer, spinner: &mut InlineSpinner ,) -> Result<(String, Option<String>, Option<Vec<Value>>, UsageStats)>;
+  L638: impl LlmClient {
+    L639: pub fn set_reasoning(&self, setting: Option<ReasoningSetting>);
+    L649: pub fn last_model(&self) -> String;
+    L653: pub fn last_fallback_model(&self) -> Option<String>;
+    L657: pub fn new(config: ProviderConfig) -> Self;
+    L1295: pub async fn stream_chat_raw_with_reasoning<F>(&self, messages: &[ChatMessage], tools: Option<Value>, cancel_flag: Option<Arc<AtomicBool>>, reasoning_override: Option<Option<ReasoningSetting>>, mut on_chunk: F ,) -> Result<(String, Option<String>, Option<Vec<Value>>, UsageStats)>where F: FnMut(&str, bool) + Send ,;
+    L1314: pub async fn stream_chat_raw<F>(&self, messages: &[ChatMessage], tools: Option<Value>, cancel_flag: Option<Arc<AtomicBool>>, on_chunk: F ,) -> Result<(String, Option<String>, Option<Vec<Value>>, UsageStats)>where F: FnMut(&str, bool) + Send ,;
+    L1327: pub async fn stream_chat(&self, messages: &[ChatMessage], tools: Option<Value>, renderer: &mut StreamRenderer, spinner: &mut InlineSpinner ,) -> Result<(String, Option<String>, Option<Vec<Value>>, UsageStats)>;
   }
-  L1493: mod tests;
+  L1487: mod tests;
 ```
 
 ### `src/config.rs`
@@ -280,8 +285,8 @@
   L224: impl ProviderConfig {
     L225: pub async fn load() -> Self;
   }
-  L306: pub fn load_global_instructions() -> Option<String>;
-  L328: mod tests;
+  L318: pub fn load_global_instructions() -> Option<String>;
+  L339: mod tests;
 ```
 
 ### `src/matcher.rs`
@@ -306,12 +311,12 @@
   L069: pub struct McpSession
   L076: impl McpSession {
     L077: pub async fn spawn(cfg: &McpServerConfig) -> Result<Self>;
-    L206: pub async fn list_tools(&mut self) -> Result<Vec<Value>>;
-    L212: pub async fn call_tool(&mut self, tool_name: &str, arguments: &Value) -> Result<String>;
+    L199: pub async fn list_tools(&mut self) -> Result<Vec<Value>>;
+    L205: pub async fn call_tool(&mut self, tool_name: &str, arguments: &Value) -> Result<String>;
   }
-  L265: pub async fn get_server_tools_schema(server_name: &str) -> Result<Vec<Value>, String>;
-  L303: pub async fn call_tool(server_name: &str, tool_name: &str, arguments: &Value) -> Result<String, String>;
-  L311: mod tests;
+  L258: pub async fn get_server_tools_schema(server_name: &str) -> Result<Vec<Value>, String>;
+  L296: pub async fn call_tool(server_name: &str, tool_name: &str, arguments: &Value) -> Result<String, String>;
+  L304: mod tests;
 ```
 
 ### `src/profile.rs`
@@ -326,25 +331,25 @@
   L096: impl Drop for RawModeGuard {
     L097: fn drop(&mut self);
   }
-  L129: impl Profile {
-    L130: pub fn parse(raw_content: &str) -> Self;
-    L220: pub fn hud_summary(&self, is_agent: bool) -> String;
-    L260: pub fn profile_dirs() -> Vec<PathBuf>;
-    L269: pub fn load(profile_name: &str) -> Option<Self>;
-    L343: pub fn list_available() -> Vec<String>;
-    L401: pub fn find_workspace_candidates(ws_name: &str, available: &[String]) -> Vec<String>;
-    L428: pub fn find_model_candidates(model_name: &str, available: &[String]) -> Vec<String>;
-    L470: pub fn resolve_for_workspace(ws_name: &str, model_name: &str, base_url: Option<&str>) -> String;
-    L513: pub fn select_interactive(target_workspace: &Path, current_profile: &str) -> Option<String>;
-    L746: pub fn ensure_model_workspace(provider: &crate :: config :: ProviderConfig) -> Option<String>;
+  L132: impl Profile {
+    L133: pub fn parse(raw_content: &str) -> Self;
+    L231: pub fn hud_summary(&self, is_agent: bool) -> String;
+    L271: pub fn profile_dirs() -> Vec<PathBuf>;
+    L280: pub fn load(profile_name: &str) -> Option<Self>;
+    L354: pub fn list_available() -> Vec<String>;
+    L412: pub fn find_workspace_candidates(ws_name: &str, available: &[String]) -> Vec<String>;
+    L439: pub fn find_model_candidates(model_name: &str, available: &[String]) -> Vec<String>;
+    L481: pub fn resolve_for_workspace(ws_name: &str, model_name: &str, base_url: Option<&str>) -> String;
+    L524: pub fn select_interactive(target_workspace: &Path, current_profile: &str) -> Option<String>;
+    L757: pub fn ensure_model_workspace(provider: &crate :: config :: ProviderConfig) -> Option<String>;
   }
-  L794: pub fn model_slug(raw: &str) -> String;
-  L870: pub fn pick_short_alias(slug: &str, used_aliases: &HashSet<String>, check_path: bool) -> Option<String>;
-  L884: pub fn build_auto_profile_content(model: &str, is_local: bool) -> String;
-  L989: pub fn ensure_workspace_in_root(root: &Path, raw_model: &str, is_local: bool, check_path: bool ,) -> Option<String>;
-  L1097: pub fn build_system_prompt(profile: &Profile, workspace: &Path, is_agent: bool, active_skills: &[String]) -> String;
-  L1127: mod tests;
-  L1265: mod list_parse_tests;
+  L837: pub fn model_slug(raw: &str) -> String;
+  L910: pub fn pick_short_alias(slug: &str, used_aliases: &HashSet<String>, check_path: bool) -> Option<String>;
+  L924: pub fn build_auto_profile_content(model: &str, is_local: bool) -> String;
+  L1026: pub fn ensure_workspace_in_root(root: &Path, raw_model: &str, is_local: bool, check_path: bool) -> Option<String>;
+  L1129: pub fn build_system_prompt(profile: &Profile, workspace: &Path, is_agent: bool, active_skills: &[String]) -> String;
+  L1159: mod tests;
+  L1299: mod list_parse_tests;
 ```
 
 ### `src/security.rs`
@@ -355,13 +360,13 @@
     L178: pub fn new_headless<P: AsRef<Path>>(workspace: P) -> Self;
     L184: pub fn child<P: AsRef<Path>>(&self, workspace: P) -> Self;
     L191: pub fn with_extra_roots(mut self, roots: Vec<PathBuf>) -> Self;
-    L203: pub fn resolve_path(&self, target: &str) -> PathBuf;
-    L214: pub fn is_outside(&self, path: &Path) -> bool; // Walk up to closest existing ancestor to canonicalize.
-    L316: pub fn check_command(&self, cmd: &str) -> Option<&'static str>;
-    L398: pub fn authorize(&self, violation: &str) -> bool;
+    L200: pub fn resolve_path(&self, target: &str) -> PathBuf;
+    L211: pub fn is_outside(&self, path: &Path) -> bool; // Walk up to closest existing ancestor to canonicalize.
+    L313: pub fn check_command(&self, cmd: &str) -> Option<&'static str>;
+    L395: pub fn authorize(&self, violation: &str) -> bool;
   }
-  L421: mod tests;
-  L495: mod hardening_tests;
+  L417: mod tests;
+  L491: mod hardening_tests;
 ```
 
 ### `src/skill.rs`
@@ -378,7 +383,7 @@
     L138: pub fn load(skill_name: &str) -> Option<Self>;
     L142: pub fn select_interactive(active_skills: &[String]) -> Option<SkillAction>;
   }
-  L291: mod nested_skill_tests;
+  L293: mod nested_skill_tests;
 ```
 
 ### `src/spinner.rs`
@@ -390,11 +395,11 @@
   L019: impl InlineSpinner {
     L020: pub fn new() -> Self;
     L024: pub fn start(&mut self, msg: &str);
-    L071: pub fn update(&self, msg: &str);
-    L078: pub fn stop(&mut self);
+    L068: pub fn update(&self, msg: &str);
+    L075: pub fn stop(&mut self);
   }
-  L093: impl Drop for InlineSpinner {
-    L094: fn drop(&mut self);
+  L090: impl Drop for InlineSpinner {
+    L091: fn drop(&mut self);
   }
 ```
 
@@ -418,10 +423,10 @@
   L169: pub fn get_auto_compact() -> bool;
   L173: pub fn set_auto_compact(enabled: bool);
   L179: pub fn parse_compact_cmd(raw: &str) -> Option<CompactCmd>;
-  L509: pub fn compact_messages(workspace: Option<&Path>, history: &mut Vec<ChatMessage>, keep_turns: usize) -> usize; // Deterministically keeps `history[0]` (KV prefix) + last `keep_turns` turn groups; archives dropped turns to `.rs/history.md`.
-  L635: pub fn auto_compact_if_needed(workspace: &Path, history: &mut Vec<ChatMessage>, used_tokens: usize, max_ctx: usize ,) -> usize;
-  L647: mod tests;
-  L830: mod history_perm_tests;
+  L512: pub fn compact_messages(workspace: Option<&Path>, history: &mut Vec<ChatMessage>, keep_turns: usize) -> usize; // Deterministically keeps `history[0]` (KV prefix) + last `keep_turns` turn groups; archives dropped turns to `.rs/history.md`.
+  L631: pub fn auto_compact_if_needed(workspace: &Path, history: &mut Vec<ChatMessage>, used_tokens: usize, max_ctx: usize ,) -> usize;
+  L643: mod tests;
+  L824: mod history_perm_tests;
 ```
 
 ### `src/stream.rs`
@@ -440,20 +445,20 @@
 
 ### `src/tools.rs`
 ```rust
-  L061: pub fn is_env_tool_blocked(fn_name: &str, args: &Value, boundary: &SecurityBoundary) -> bool;
-  L085: pub fn is_read_only_tool(name: &str) -> bool;
-  L090: pub fn get_tools_schema(tier: &ToolTier, delegate: bool) -> Value;
-  L121: pub async fn get_tools_schema_with_mcp(tier: &ToolTier, delegate: bool, mcp_servers: &[String], mcp_tools: &[String] ,) -> Value;
-  L307: impl Drop for SubagentDepthGuard {
-    L308: fn drop(&mut self);
+  L056: pub fn is_env_tool_blocked(fn_name: &str, args: &Value, boundary: &SecurityBoundary) -> bool;
+  L080: pub fn is_read_only_tool(name: &str) -> bool;
+  L085: pub fn get_tools_schema(tier: &ToolTier, delegate: bool) -> Value;
+  L114: pub async fn get_tools_schema_with_mcp(tier: &ToolTier, delegate: bool, mcp_servers: &[String], mcp_tools: &[String] ,) -> Value;
+  L302: impl Drop for SubagentDepthGuard {
+    L303: fn drop(&mut self);
   }
-  L313: pub fn read_task_spec(target_dir: &Path) -> Option<String>;
-  L328: pub fn is_task_complete(text: &str) -> bool;
-  L362: pub fn resilient_replace(original: &str, old_str: &str, new_str: &str) -> Result<String, String>; // 3-Stage Resilient Replacer (Exact -> Indent-Delta Whitespace -> Fuzzy)
-  L506: pub async fn execute_tool(name: &str, raw_args: &str, workspace: &Path, boundary: &SecurityBoundary ,) -> Result<String, String>;
-  L560: pub async fn execute_tool_with_auth(name: &str, raw_args: &str, workspace: &Path, boundary: &SecurityBoundary, preauthorized_cmd: bool ,) -> Result<String, String>;
-  L1110: mod tests;
-  L1283: mod hardening_tests;
+  L308: pub fn read_task_spec(target_dir: &Path) -> Option<String>;
+  L323: pub fn is_task_complete(text: &str) -> bool;
+  L357: pub fn resilient_replace(original: &str, old_str: &str, new_str: &str) -> Result<String, String>; // 3-Stage Resilient Replacer (Exact -> Indent-Delta Whitespace -> Fuzzy)
+  L501: pub async fn execute_tool(name: &str, raw_args: &str, workspace: &Path, boundary: &SecurityBoundary ,) -> Result<String, String>;
+  L556: pub async fn execute_tool_with_auth(name: &str, raw_args: &str, workspace: &Path, boundary: &SecurityBoundary, preauthorized_cmd: bool ,) -> Result<String, String>;
+  L1112: mod tests;
+  L1273: mod hardening_tests;
 ```
 
 ### `src/ui.rs`
@@ -464,13 +469,13 @@
   L232: pub fn format_endpoint(base_url: &str) -> String;
   L245: pub fn set_endpoint(base_url: &str);
   L251: pub fn render_frame(model: &str, profile: &str, style: usize, progress: f64) ->(Vec<String>, usize);
-  L811: pub fn draw_box(model: &str, profile: &str, style: usize, animate: bool) -> Option<char>;
-  L815: pub fn draw_box_with_meta(model: &str, profile: &str, meta: Option<&str>, style: usize, animate: bool) -> Option<char>;
-  L949: pub enum InputResult { Line(String), Eof }
-  L956: impl Drop for InputGuard {
-    L957: fn drop(&mut self);
+  L833: pub fn draw_box(model: &str, profile: &str, style: usize, animate: bool) -> Option<char>;
+  L837: pub fn draw_box_with_meta(model: &str, profile: &str, meta: Option<&str>, style: usize, animate: bool) -> Option<char>;
+  L969: pub enum InputResult { Line(String), Eof }
+  L976: impl Drop for InputGuard {
+    L977: fn drop(&mut self);
   }
-  L965: pub fn read_ruled_input(status_line: &str, history: &[String], initial_char: Option<char>, minimal: bool ,) -> io :: Result<InputResult>;
-  L1230: pub fn authorize_prompt(violation: &str) -> bool;
-  L1313: mod tests;
+  L985: pub fn read_ruled_input(status_line: &str, history: &[String], initial_char: Option<char>, minimal: bool ,) -> io :: Result<InputResult>;
+  L1247: pub fn authorize_prompt(violation: &str) -> bool;
+  L1337: mod tests;
 ```

@@ -68,9 +68,9 @@
   .sb-top { justify-content: flex-start; padding-right: 10px; }
   .rs-bar { justify-content: flex-end; }
   .tb-left, .tb-right { display: flex; align-items: center; gap: 6px; min-width: 0; }
-  .brand { font-weight: 600; letter-spacing: .2px; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; color: var(--text); white-space: nowrap; background: var(--card); border: 1px solid var(--border); border-radius: 999px; cursor: default; transition: background .12s, border-color .12s; }
+  .brand { font-weight: 600; letter-spacing: .2px; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; color: var(--text); white-space: nowrap; background: var(--card); border: 1px solid transparent; border-radius: 999px; cursor: default; transition: background .12s, border-color .12s; }
   .brand.clickable { cursor: pointer; }
-  .brand.clickable:hover { background: var(--topbar-hover, color-mix(in srgb, var(--text) 13%, var(--bg))); border-color: var(--border); }
+  .brand.clickable:hover { background: var(--topbar-hover, color-mix(in srgb, var(--text) 13%, var(--bg))); border-color: transparent; }
   .tele { font-family: var(--mono); font-size: 12px; color: var(--text); white-space: nowrap; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: 6px; user-select: none; }
   .tele strong { color: var(--text); font-weight: 500; }
   #tb-proj, #tb-proj-mini, #tb-profile, #tb-bg-pill, #tb-ch, #tb-spd, #tb-ctx { background: transparent; border: 1px solid transparent; border-radius: 999px; padding: 2px 9px; gap: 1.5ch; transition: background .12s, border-color .12s; }
@@ -206,11 +206,12 @@
   .proj-item.active { background: var(--active-bg, var(--user-bg)); border-color: var(--active-border, var(--user-border)); }
   .proj-left { display: flex; align-items: center; gap: 9px; min-width: 0; flex: 1; min-height: 18px; }
   .proj-badge { width: 18px; height: 18px; border-radius: 4px; background: var(--card); border: 1px solid var(--border); color: var(--icon-color, var(--muted)); font-size: 9.5px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; text-transform: uppercase; }
-  .proj-badge.bot { border-radius: 999px; }
+  .proj-badge.bot { border-radius: 999px; border-color: transparent; }
   .proj-badge.bot.lg { background: transparent; border: none; border-radius: 0; }
   .proj-badge.lg { width: 32px; height: 32px; font-size: 12px; }
   .proj-item:not(.active):hover .proj-badge.bot { color: var(--text); }
   .proj-item.active .proj-badge { background: var(--accent-bg); border-color: var(--accent); color: var(--accent); }
+  .proj-item.active .proj-badge.bot { border-color: transparent; }
   .proj-item.active .proj-badge.bot.lg { background: transparent; border-color: transparent; }
   .proj-name { font-weight: 500; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .proj-meta { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
@@ -3924,12 +3925,32 @@ function renderModalTab() {
       pane.appendChild(row);
     }
   } else if (ACTIVE_TAB === "mcp") {
-    pane.innerHTML = `<div style="font-weight:600">MCP Servers (plugins/mcp/servers.json)</div><div class="muted">Servers spawned over stdio by <code>src/mcp.rs</code> when attached to a profile.</div>`;
+    const apProf = STATE?.active_project?.profile_name || "";
+    const activeMcp = STATE?.active_project?.mcp_servers || [];
+    const canToggle = Boolean(apProf && apProf !== "chat");
+    const toggleProfileMcp = (md, srv, enable) => {
+      const lines = md.split(/\r?\n/);
+      if (lines[0]?.trim() !== "---") return enable ? `---\nmcp: ${srv}\n---\n${md}` : md;
+      const end = lines.slice(1).findIndex((l) => l.trim() === "---") + 1;
+      if (end <= 0) return md;
+      const idx = lines.slice(1, end).findIndex((l) => /^mcp\s*:/i.test(l.trim())) + 1;
+      const cur = idx > 0 ? lines[idx].split(":").slice(1).join(":").split("#")[0].split(",").map((s) => s.trim()).filter(Boolean) : [];
+      const next = enable ? (cur.includes(srv) ? cur : [...cur, srv]) : cur.filter((x) => x !== srv);
+      if (idx > 0) {
+        if (next.length) lines[idx] = `mcp: ${next.join(", ")}`;
+        else lines.splice(idx, 1);
+      } else if (next.length) {
+        lines.splice(end, 0, `mcp: ${next.join(", ")}`);
+      }
+      return lines.join("\n");
+    };
+    pane.innerHTML = `<div style="font-weight:600">MCP Servers (plugins/mcp/servers.json)</div><div class="muted">${canToggle ? `Toggle updates <code>mcp:</code> in <code>profiles/${esc(apProf)}.md</code>.` : "Select an agent profile to attach MCP servers."}</div>`;
     for (const m of STATE.mcp_servers) {
+      const on = canToggle && activeMcp.includes(m.name);
       const row = document.createElement("div");
-      row.className = "setting-row";
-      row.innerHTML = `<div style="min-width:0"><strong>${esc(m.name)}</strong><div class="muted" style="font-family:var(--mono);overflow:hidden;text-overflow:ellipsis">${esc(m.command)} ${esc((m.args||[]).join(" "))}</div></div><button class="btn btn-sm">Inspect Tools</button>`;
-      row.querySelector("button").onclick = async (e) => {
+      row.className = "setting-row" + (on ? " active-slot" : "");
+      row.innerHTML = `<div style="min-width:0"><strong>${esc(m.name)}</strong><div class="muted" style="font-family:var(--mono);overflow:hidden;text-overflow:ellipsis">${esc(m.command)} ${esc((m.args||[]).join(" "))}</div></div><div style="display:flex;align-items:center;gap:8px;flex-shrink:0;"><button type="button" class="btn btn-sm mcp-insp">Inspect Tools</button>${canToggle ? `<button type="button" class="switch mcp-tog ${on ? "on" : ""}" title="Toggle ${esc(m.name)} in ${esc(apProf)}"></button>` : ""}</div>`;
+      row.querySelector(".mcp-insp").onclick = async (e) => {
         e.target.textContent = "Probing...";
         try {
           const res = await api("/api/settings/mcp", { inspect: m.name });
@@ -3938,6 +3959,13 @@ function renderModalTab() {
           $("modal-file").classList.add("open");
         } catch (err) { resetFileModal(); $("mf-title").textContent = "MCP Error"; $("mf-body").textContent = err.message; $("modal-file").classList.add("open"); }
         e.target.textContent = "Inspect Tools";
+      };
+      const sw = row.querySelector(".mcp-tog");
+      if (sw) sw.onclick = async () => {
+        const res = await api(`/api/profile?name=${encodeURIComponent(apProf)}`);
+        const nextMd = toggleProfileMcp(res.content || "", m.name, !on);
+        await api("/api/profile/save", { name: apProf, content: nextMd });
+        await loadState();
       };
       pane.appendChild(row);
     }
@@ -4546,6 +4574,9 @@ function defaultActionsFor(ap) {
   if (ap.is_agent) {
     defs.push({ cmd: "/task", desc: ap.task_md ? "Run TASK.md" : "Start autonomous goal" });
     defs.push({ cmd: "/sub", desc: "Delegate sub-task" });
+  }
+  if (ap.mcp_servers?.length) {
+    defs.push({ cmd: "Run next board task", desc: "MCP" });
   }
   if (isBotMode()) {
     defs.push({ cmd: "/call", desc: "Open peer bot picker" });

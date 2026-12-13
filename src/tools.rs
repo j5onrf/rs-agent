@@ -41,10 +41,7 @@ async fn run_bounded_read<F>(timeout_secs: u64, op_name: &str, f: F) -> Result<S
 where
     F: FnOnce() -> Result<String, String> + Send + 'static,
 {
-    let _permit = READ_SEMAPHORE
-        .acquire()
-        .await
-        .map_err(|_| format!("{op_name} concurrency guard closed"))?;
+    let _permit = READ_SEMAPHORE.acquire().await.map_err(|_| format!("{op_name} concurrency guard closed"))?;
     match timeout(Duration::from_secs(timeout_secs), tokio::task::spawn_blocking(f)).await {
         Ok(Ok(res)) => res,
         Ok(Err(e)) => Err(format!("{op_name} task failed: {e}")),
@@ -53,9 +50,7 @@ where
 }
 
 fn is_env_path(p: &Path) -> bool {
-    p.file_name()
-        .and_then(|n| n.to_str())
-        .is_some_and(|n| n == ".env" || n.starts_with(".env."))
+    p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n == ".env" || n.starts_with(".env."))
 }
 
 pub fn is_env_tool_blocked(fn_name: &str, args: &Value, boundary: &SecurityBoundary) -> bool {
@@ -96,9 +91,7 @@ fn matches_mcp_allowlist(full_name: &str, mcp_servers: &[String], allowlist: &[S
         return true;
     }
     mcp_servers.iter().any(|srv| {
-        full_name
-            .strip_prefix(&format!("mcp_{}_", srv))
-            .is_some_and(|short| allowlist.iter().any(|w| w == short))
+        full_name.strip_prefix(&format!("mcp_{}_", srv)).is_some_and(|short| allowlist.iter().any(|w| w == short))
     })
 }
 
@@ -294,11 +287,13 @@ struct SubagentDepthGuard;
 impl SubagentDepthGuard {
     fn enter() -> Option<Self> {
         SUBAGENT_DEPTH
-            .fetch_update(
-                std::sync::atomic::Ordering::SeqCst,
-                std::sync::atomic::Ordering::SeqCst,
-                |d| if d < 1 { Some(d + 1) } else { None },
-            )
+            .fetch_update(std::sync::atomic::Ordering::SeqCst, std::sync::atomic::Ordering::SeqCst, |d| {
+                if d < 1 {
+                    Some(d + 1)
+                } else {
+                    None
+                }
+            })
             .ok()
             .map(|_| Self)
     }
@@ -550,7 +545,8 @@ fn sandboxed_shell_command(cmd: &str, workspace: &Path, boundary: &SecurityBound
         }
     }
     let env_path = crate::config::get_env_path();
-    if env_path.is_file() && (env_path.starts_with(&ws) || boundary.extra_roots.iter().any(|r| env_path.starts_with(r))) {
+    if env_path.is_file() && (env_path.starts_with(&ws) || boundary.extra_roots.iter().any(|r| env_path.starts_with(r)))
+    {
         c.args(["--ro-bind", "/dev/null"]).arg(&env_path);
     }
     c.arg("--chdir").arg(&ws).args(["--", "sh", "-c", cmd]);
@@ -651,7 +647,9 @@ pub async fn execute_tool_with_auth(
                                         let ws = workspace;
                                         let bnd = &sub_boundary;
                                         futs.push(async move {
-                                            let res = Box::pin(execute_tool_with_auth(&c_name, &c_args, ws, bnd, false)).await;
+                                            let res =
+                                                Box::pin(execute_tool_with_auth(&c_name, &c_args, ws, bnd, false))
+                                                    .await;
                                             (c_id, res)
                                         });
                                     }
@@ -977,7 +975,12 @@ pub async fn execute_tool_with_auth(
                                             let rel = path.strip_prefix(root).unwrap_or(&path).display();
                                             let lt = line.trim();
                                             if lt.chars().count() > 240 {
-                                                matches.push(format!("{}:{}: {}…", rel, idx + 1, char_slice_head(lt, 240)));
+                                                matches.push(format!(
+                                                    "{}:{}: {}…",
+                                                    rel,
+                                                    idx + 1,
+                                                    char_slice_head(lt, 240)
+                                                ));
                                             } else {
                                                 matches.push(format!("{}:{}: {}", rel, idx + 1, lt));
                                             }
@@ -1106,7 +1109,6 @@ pub async fn execute_tool_with_auth(
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1167,19 +1169,18 @@ mod tests {
         assert!(tail_neg.contains("Lines 8-10 of 10"));
         assert!(tail_neg.contains("line 8") && tail_neg.contains("line 10") && !tail_neg.contains("line 7"));
 
-        let tail_kw = execute_tool_with_auth("read_file", r#"{"path":"log.txt","tail":2}"#, &tmp, &bnd, true)
-            .await
-            .unwrap();
+        let tail_kw =
+            execute_tool_with_auth("read_file", r#"{"path":"log.txt","tail":2}"#, &tmp, &bnd, true).await.unwrap();
         assert!(tail_kw.contains("Lines 9-10 of 10"));
 
-        let empty_tail = execute_tool_with_auth("read_file", r#"{"path":"empty.txt","line_start":-5}"#, &tmp, &bnd, true)
-            .await
-            .unwrap();
+        let empty_tail =
+            execute_tool_with_auth("read_file", r#"{"path":"empty.txt","line_start":-5}"#, &tmp, &bnd, true)
+                .await
+                .unwrap();
         assert!(empty_tail.contains("(0 lines)"));
 
-        let complete = execute_tool_with_auth("search_code", r#"{"pattern":"line 10"}"#, &tmp, &bnd, true)
-            .await
-            .unwrap();
+        let complete =
+            execute_tool_with_auth("search_code", r#"{"pattern":"line 10"}"#, &tmp, &bnd, true).await.unwrap();
         assert!(complete.contains("1 match(es) — search complete"));
 
         let none = execute_tool_with_auth("search_code", r#"{"pattern":"does_not_exist_xyz"}"#, &tmp, &bnd, true)
@@ -1190,9 +1191,7 @@ mod tests {
         let cap = get_context_ceilings().search_cap;
         let many = (1..=(cap + 2)).map(|i| format!("hit_{i}")).collect::<Vec<_>>().join("\n");
         fs::write(tmp.join("many.txt"), &many).unwrap();
-        let capped = execute_tool_with_auth("search_code", r#"{"pattern":"hit_"}"#, &tmp, &bnd, true)
-            .await
-            .unwrap();
+        let capped = execute_tool_with_auth("search_code", r#"{"pattern":"hit_"}"#, &tmp, &bnd, true).await.unwrap();
         assert!(capped.contains(&format!("capped at {cap} matches; more exist")));
 
         let _ = fs::remove_dir_all(&tmp);
@@ -1205,14 +1204,11 @@ mod tests {
         fs::create_dir_all(&tmp).unwrap();
         let bnd = SecurityBoundary::new_headless(&tmp);
 
-        let err = execute_tool_with_auth("read_file", r#"{"path":".env"}"#, &tmp, &bnd, true)
-            .await
-            .unwrap_err();
+        let err = execute_tool_with_auth("read_file", r#"{"path":".env"}"#, &tmp, &bnd, true).await.unwrap_err();
         assert!(err.contains("zero-trust"));
 
-        let cmd_err = execute_tool_with_auth("run_command", r#"{"command":"cat .env"}"#, &tmp, &bnd, true)
-            .await
-            .unwrap_err();
+        let cmd_err =
+            execute_tool_with_auth("run_command", r#"{"command":"cat .env"}"#, &tmp, &bnd, true).await.unwrap_err();
         assert!(cmd_err.contains("zero-trust"));
         let _ = fs::remove_dir_all(&tmp);
     }
@@ -1225,16 +1221,14 @@ mod tests {
         let bnd = SecurityBoundary::new_headless(&tmp);
 
         fs::write(tmp.join("blob.pyc"), b"\x00\x01\x02\x03binary").unwrap();
-        let bin_err = execute_tool_with_auth("read_file", r#"{"path":"blob.pyc"}"#, &tmp, &bnd, true)
-            .await
-            .unwrap_err();
+        let bin_err =
+            execute_tool_with_auth("read_file", r#"{"path":"blob.pyc"}"#, &tmp, &bnd, true).await.unwrap_err();
         assert!(bin_err.contains("Binary file"));
 
         let f = fs::File::create(tmp.join("huge.log")).unwrap();
         f.set_len(2 * 1024 * 1024 + 1).unwrap();
-        let big_err = execute_tool_with_auth("read_file", r#"{"path":"huge.log"}"#, &tmp, &bnd, true)
-            .await
-            .unwrap_err();
+        let big_err =
+            execute_tool_with_auth("read_file", r#"{"path":"huge.log"}"#, &tmp, &bnd, true).await.unwrap_err();
         assert!(big_err.contains("too large"));
         let _ = fs::remove_dir_all(&tmp);
     }
@@ -1250,16 +1244,12 @@ mod tests {
         mid_bin.push(0);
         mid_bin.extend_from_slice(b"tail");
         fs::write(tmp.join("mid.bin"), mid_bin).unwrap();
-        let bin_err = execute_tool_with_auth("read_file", r#"{"path":"mid.bin"}"#, &tmp, &bnd, true)
-            .await
-            .unwrap_err();
+        let bin_err = execute_tool_with_auth("read_file", r#"{"path":"mid.bin"}"#, &tmp, &bnd, true).await.unwrap_err();
         assert!(bin_err.contains("Binary file"));
 
         let minified = "x".repeat(700_000);
         fs::write(tmp.join("min.js"), &minified).unwrap();
-        let clamped = execute_tool_with_auth("read_file", r#"{"path":"min.js"}"#, &tmp, &bnd, true)
-            .await
-            .unwrap();
+        let clamped = execute_tool_with_auth("read_file", r#"{"path":"min.js"}"#, &tmp, &bnd, true).await.unwrap();
         assert!(clamped.contains(".rs/scratchpad.log"));
         assert!(clamped.len() < minified.len());
 

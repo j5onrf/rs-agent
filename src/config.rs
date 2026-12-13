@@ -257,7 +257,13 @@ impl ProviderConfig {
                         &get_env_val(&env_content, &format!("{}_URL", pfx)).unwrap_or_else(|| def_url.to_string()),
                     );
 
-                    return ProviderConfig { base_url, api_key: api_key.trim().to_string(), model, fallback_models, max_tokens };
+                    return ProviderConfig {
+                        base_url,
+                        api_key: api_key.trim().to_string(),
+                        model,
+                        fallback_models,
+                        max_tokens,
+                    };
                 }
             }
         }
@@ -287,7 +293,13 @@ impl ProviderConfig {
                         .unwrap_or_else(|| "default".to_string());
                     let (model, fallback_models) = parse_model_list(&raw_model);
 
-                    return ProviderConfig { base_url, api_key: api_key.trim().to_string(), model, fallback_models, max_tokens };
+                    return ProviderConfig {
+                        base_url,
+                        api_key: api_key.trim().to_string(),
+                        model,
+                        fallback_models,
+                        max_tokens,
+                    };
                 }
             }
         }
@@ -323,7 +335,6 @@ pub fn load_global_instructions() -> Option<String> {
     }
     None
 }
-
 
 #[cfg(test)]
 mod tests {

@@ -1354,13 +1354,23 @@ struct TurnStats {
     tps: f64,
 }
 
+fn format_mcp_hud(part: &str) -> String {
+    let raw = part.strip_prefix("mcp:").unwrap_or(part);
+    let servers = raw.split('(').next().unwrap_or(raw).trim();
+    if servers.contains(',') || servers.is_empty() {
+        "mcp".to_string()
+    } else {
+        servers.chars().take(3).collect()
+    }
+}
+
 fn rail_hud_summary(prof: &Profile, is_agent: bool) -> String {
     let mut p = prof.clone();
     p.reasoning_budget = None;
     p.hud_summary(is_agent)
         .split(" · ")
         .filter(|part| is_agent || (*part != "no tools" && *part != "pure chat"))
-        .map(|part| if part.starts_with("mcp:") { "mcp" } else { part })
+        .map(|part| if part.starts_with("mcp:") { format_mcp_hud(part) } else { part.to_string() })
         .collect::<Vec<_>>()
         .join(" · ")
 }
@@ -4922,6 +4932,7 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
                     "collaborators": if rail_cfg.bot_mode { resolve_collaborators(&app.root, &sess.project_name, &sess.profile_name).0 } else { Vec::new() },
                     "inbound_call_linked": inbound_call_linked,
                     "active_skills": sess.active_skills,
+                    "mcp_servers": sess.mcp_servers,
                     "history": sess.ui_history,
                     "last_stats": sess.last_stats
                 }),
@@ -7760,6 +7771,13 @@ mod tests {
         assert_eq!(clean.get("emptyproj").unwrap().len(), 0);
         assert!(!clean.contains_key("../bad"));
     }
+    #[test]
+    fn test_format_mcp_hud_short_tags() {
+        assert_eq!(format_mcp_hud("mcp:kanzo"), "kan");
+        assert_eq!(format_mcp_hud("mcp:kanzo(3)"), "kan");
+        assert_eq!(format_mcp_hud("mcp:web,kanzo"), "mcp");
+    }
+
     #[test]
     fn test_rail_hud_summary_omits_reasoning_budget() {
         let agent = Profile::parse("---\nadapters: true\nreasoning_budget: 350\n---\nhi");

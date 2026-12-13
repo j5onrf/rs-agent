@@ -225,7 +225,9 @@ impl Skill {
             };
 
             print!("\r\x1b[2K\r\n");
-            print!("\r\x1b[2K  \x1b[2m:: Enter: toggle/select | ↑/↓: navigate | Type: filter | Esc: cancel\x1b[0m\x1b[J");
+            print!(
+                "\r\x1b[2K  \x1b[2m:: Enter: toggle/select | ↑/↓: navigate | Type: filter | Esc: cancel\x1b[0m\x1b[J"
+            );
             let _ = stdout.flush();
 
             last_rendered_lines = item_lines + 4;

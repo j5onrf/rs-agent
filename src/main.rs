@@ -291,8 +291,7 @@ fn print_inline_diff(old_text: &str, new_text: &str) {
         return;
     }
 
-    let diff_w =
-        crossterm::terminal::size().map(|(w, _)| (w as usize).saturating_sub(16)).unwrap_or(68).clamp(32, 76);
+    let diff_w = crossterm::terminal::size().map(|(w, _)| (w as usize).saturating_sub(16)).unwrap_or(68).clamp(32, 76);
 
     if prefix > 0 {
         println!("       \x1b[2m{:>3}   {}\x1b[0m", prefix, old_lines[prefix - 1]);
@@ -400,7 +399,11 @@ async fn execute_tool_batch(
 
             let pre_edit = if (fn_name == "edit_file" || fn_name == "write_file") && !brief.is_empty() {
                 let p = boundary.resolve_path(&brief);
-                if !boundary.is_outside(&p) { fs::read_to_string(&p).ok() } else { None }
+                if !boundary.is_outside(&p) {
+                    fs::read_to_string(&p).ok()
+                } else {
+                    None
+                }
             } else {
                 None
             };
@@ -450,8 +453,6 @@ async fn execute_tool_batch(
 
     executed
 }
-
-
 
 fn handle_new_project(name: &str, intents_arg: Option<&str>) -> anyhow::Result<()> {
     let slug = name.trim().to_lowercase().replace(' ', "-");
@@ -567,12 +568,7 @@ async fn execute_task_loop(
             history.push(ChatMessage::user("Continue with the next action."));
         }
         let used_tok = stats.prompt_tokens + stats.completion_tokens;
-        let d = state::auto_compact_if_needed(
-            target_dir,
-            history,
-            used_tok,
-            rs_agent::config::get_max_tokens(),
-        );
+        let d = state::auto_compact_if_needed(target_dir, history, used_tok, rs_agent::config::get_max_tokens());
         if d > 0 {
             println!("  \x1b[2m[compact] Archived {} older turn(s) to .rs/history.md\x1b[0m", d);
         }
@@ -612,8 +608,7 @@ async fn run_session(target_dir: &Path, is_agent_init: bool) -> anyhow::Result<(
             } else if Profile::load(&dir_name).is_some() {
                 c.profile_name = dir_name;
             } else if !ws_candidates.is_empty() {
-                c.profile_name =
-                    Profile::resolve_for_workspace(&dir_name, &provider.model, Some(&provider.base_url));
+                c.profile_name = Profile::resolve_for_workspace(&dir_name, &provider.model, Some(&provider.base_url));
             } else if std::io::IsTerminal::is_terminal(&std::io::stdin()) {
                 if let Some(selected) = Profile::select_interactive(target_dir, &c.profile_name) {
                     c.profile_name = selected;
@@ -656,7 +651,8 @@ async fn run_session(target_dir: &Path, is_agent_init: bool) -> anyhow::Result<(
     let mut active_skills: Vec<String> = Vec::new();
     let mut current_box_style = state::get_box_style();
     let mut hud_meta = active_profile.hud_summary(cfg.is_agent);
-    let mut buffered_char = ui::draw_box_with_meta(&provider.model, &second_line, Some(&hud_meta), current_box_style, true);
+    let mut buffered_char =
+        ui::draw_box_with_meta(&provider.model, &second_line, Some(&hud_meta), current_box_style, true);
 
     let mut system_prompt =
         rs_agent::profile::build_system_prompt(&active_profile, target_dir, cfg.is_agent, &active_skills);
@@ -817,7 +813,13 @@ async fn run_session(target_dir: &Path, is_agent_init: bool) -> anyhow::Result<(
                         print!("\x1b]0;rs-agent: {}\x07", second_line);
                         print!("\x1b[H\x1b[2J");
                         println!();
-                        ui::draw_box_with_meta(&provider.model, &second_line, Some(&hud_meta), current_box_style, false);
+                        ui::draw_box_with_meta(
+                            &provider.model,
+                            &second_line,
+                            Some(&hud_meta),
+                            current_box_style,
+                            false,
+                        );
                         let _ = io::stdout().flush();
                     } else {
                         println!("  \x1b[2mModel unchanged.\x1b[0m\n");
@@ -893,7 +895,15 @@ async fn run_session(target_dir: &Path, is_agent_init: bool) -> anyhow::Result<(
                     state::clear_workspace_session(target_dir);
                     history.push(ChatMessage::system(&system_prompt));
                     active_tools = if cfg.is_agent {
-                        Some(tools::get_tools_schema_with_mcp(&cfg.tier, cfg.delegate, &new_mcp, &active_profile.mcp_tools).await)
+                        Some(
+                            tools::get_tools_schema_with_mcp(
+                                &cfg.tier,
+                                cfg.delegate,
+                                &new_mcp,
+                                &active_profile.mcp_tools,
+                            )
+                            .await,
+                        )
                     } else {
                         None
                     };
@@ -1145,7 +1155,11 @@ async fn run_session(target_dir: &Path, is_agent_init: bool) -> anyhow::Result<(
             last_used_tokens = stats.prompt_tokens + stats.completion_tokens;
             had_success = true;
             if tool_calls.is_none() || tool_calls.as_ref().map(|v| v.is_empty()).unwrap_or(true) {
-                let stat_str = renderer.finish_with_print(&stats, history_char_count(&history), current_box_style != 7 && current_box_style != 8);
+                let stat_str = renderer.finish_with_print(
+                    &stats,
+                    history_char_count(&history),
+                    current_box_style != 7 && current_box_style != 8,
+                );
                 last_stat_line = Some(stat_str);
 
                 let used_model = client.last_model();
