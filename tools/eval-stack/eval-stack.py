@@ -615,8 +615,9 @@ def detect_default_profile(model_name: str, profiles: list[str]) -> str:
 
 
 def select_profile_interactive(profiles: list[str], default_key: str) -> str:
+    menu_items = list(profiles) + ["__COMPARE__"]
     current_idx = next((i for i, p in enumerate(profiles) if p == default_key), 0)
-    num_opts = len(profiles)
+    num_opts = len(menu_items)
     last_lines = 0
 
     try:
@@ -656,8 +657,10 @@ def select_profile_interactive(profiles: list[str], default_key: str) -> str:
                 "\n\033[1;36mSelect rs-agent Profile to Benchmark:\033[0m \033[2m(↑/↓ navigate, Enter run, Esc default, q abort)\033[0m\n"
             )
 
-            for idx, p in enumerate(profiles):
-                if "/" in p:
+            for idx, p in enumerate(menu_items):
+                if p == "__COMPARE__":
+                    display_p = "[Compare recent runs]"
+                elif "/" in p:
                     folder, stem = p.split("/", 1)
                     display_p = f"{folder} / {stem}"
                 else:
@@ -671,7 +674,8 @@ def select_profile_interactive(profiles: list[str], default_key: str) -> str:
                 sys.stderr.write(prefix)
                 lines_count += 1
 
-            sys.stderr.write(f"\n\033[2m:: Enter: confirm [{profiles[current_idx]}]  Esc: default  q: abort\033[0m\n")
+            cur_label = "[Compare recent runs]" if menu_items[current_idx] == "__COMPARE__" else menu_items[current_idx]
+            sys.stderr.write(f"\n\033[2m:: Enter: confirm [{cur_label}]  Esc: default  q: abort\033[0m\n")
             lines_count += 2
             sys.stderr.flush()
 
@@ -693,11 +697,12 @@ def select_profile_interactive(profiles: list[str], default_key: str) -> str:
                 sys.stderr.write(f"\033[{last_lines}A\r\033[J\nBenchmark aborted.\n")
                 sys.exit(0)
             elif key == "\x1b":
+                current_idx = next((i for i, p in enumerate(profiles) if p == default_key), 0)
                 break
 
         sys.stderr.write(f"\033[{last_lines}A\r\033[J")
         sys.stderr.flush()
-        return profiles[current_idx]
+        return menu_items[current_idx]
     finally:
         sys.stderr.write("\033[?25h")
         sys.stderr.flush()
@@ -1003,10 +1008,7 @@ def main():
         sys.exit(1)
 
     model_name, endpoint = get_current_model_info()
-    if not model_name:
-        sys.stderr.write(f"Error: No local model server responding on {endpoint}. Start llama-server first.\n")
-        sys.exit(1)
-    default_p = detect_default_profile(model_name, profiles)
+    default_p = detect_default_profile(model_name, profiles) if model_name else profiles[0]
 
     chosen_prof = None
     if args.profile:
@@ -1018,6 +1020,18 @@ def main():
 
     if not chosen_prof:
         chosen_prof = select_profile_interactive(profiles, default_key=default_p)
+        if chosen_prof == "__COMPARE__":
+            show_compare(8)
+            return
+        if not args.tag and sys.stdin.isatty():
+            with contextlib.suppress(EOFError):
+                tag_in = input("Optional run tag (Enter for none): ").strip()
+                if tag_in:
+                    args.tag = tag_in
+
+    if not model_name:
+        sys.stderr.write(f"Error: No local model server responding on {endpoint}. Start llama-server first.\n")
+        sys.exit(1)
 
     fm = parse_profile_frontmatter(chosen_prof)
     is_purebash = fm["purebash"]
