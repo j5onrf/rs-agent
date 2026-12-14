@@ -1293,7 +1293,7 @@ function brandMarkSvg(c, ap, size = 17) {
 const normCc = (v) => (v === true || v === "compact" || v === "on") ? "on" : (v === "off" || v === "full" ? "off" : "auto");
 const normHp = (v) => (v === true || v === "on" || v === "pills") ? "on" : (v === false || v === "off" || v === "flat" ? "off" : "auto");
 const normLr = (v) => (v === "autohide" || v === "always") ? v : "off";
-const normGr = (v) => (v === "off" ? "off" : "3d");
+const normGr = (v) => (v === "off" || v === "3d-hover" || v === "3d-static") ? v : "3d";
 const normCw = (v) => {
   const s = String(v ?? "").trim().toLowerCase();
   if (s === "compact" || s === "768" || s === "768px" || s === "narrow") return "compact";
@@ -2500,7 +2500,7 @@ function buildUserEl(text, images, uiIdx) {
   return u;
 }
 
-function mountEmpty3d(target, ap) {
+function mountEmpty3d(target, ap, grMode = "3d") {
   const cfg = getAppearance(), N = 16, stack = document.createElement("div");
   stack.className = "hg3d-stack";
   for (let i = 0; i < N; i++) {
@@ -2515,48 +2515,63 @@ function mountEmpty3d(target, ap) {
   root.className = "hg3d";
   root.appendChild(stack);
   target.prepend(root);
-  if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+  if (grMode === "3d-static" || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
     stack.style.transform = "rotateX(-8.00deg) rotateY(8.00deg)";
     return;
   }
-  let t = 0, rx = -8, ry = 0, mx = 0, my = 0, near = false, miss = 0, last = performance.now(), prevTr = "";
-  const onMove = (e) => { mx = e.clientX; my = e.clientY; near = true; };
-  const onLeave = () => { near = false; };
+  const hoverOnly = grMode === "3d-hover", BOX = 140, clamp = (v) => Math.max(-1, Math.min(1, v));
+  let t = 0, rx = -8, ry = hoverOnly ? 8 : 0, mx = 0, my = 0, near = false, miss = 0, rafId = 0, last = performance.now(), prevTr = "";
+  if (hoverOnly) stack.style.transform = prevTr = "rotateX(-8.00deg) rotateY(8.00deg)";
+  const kick = () => { if (!rafId && !document.hidden) { last = performance.now(); rafId = requestAnimationFrame(frame); } };
+  const cleanup = () => {
+    cancelAnimationFrame(rafId); rafId = 0;
+    document.removeEventListener("mousemove", onMove);
+    document.documentElement.removeEventListener("mouseleave", onLeave);
+  };
+  const inBox = (x, y) => {
+    const r = root.getBoundingClientRect();
+    return x > r.left - BOX && x < r.right + BOX && y > r.top - BOX && y < r.bottom + BOX ? r : null;
+  };
+  const onMove = (e) => {
+    if (!root.isConnected) return cleanup();
+    mx = e.clientX; my = e.clientY;
+    const wasNear = near;
+    near = !hoverOnly || Boolean(inBox(mx, my));
+    if (hoverOnly && (near || wasNear)) kick();
+  };
+  const onLeave = () => { const wasNear = near; near = false; if (hoverOnly && wasNear) kick(); };
   document.addEventListener("mousemove", onMove, { passive: true });
   document.documentElement.addEventListener("mouseleave", onLeave);
-  const BOX = 140, clamp = (v) => Math.max(-1, Math.min(1, v));
-  (function frame(now) {
+  function frame(now) {
+    rafId = 0;
     if (!root.isConnected) {
-      if (++miss < 3) return requestAnimationFrame(frame);
-      document.removeEventListener("mousemove", onMove);
-      document.documentElement.removeEventListener("mouseleave", onLeave);
-      return;
+      if (!hoverOnly && ++miss < 3) return kick();
+      return cleanup();
     }
     miss = 0;
-    if (document.hidden) {
-      last = now;
-      return requestAnimationFrame(frame);
-    }
+    if (document.hidden) { last = now; if (!hoverOnly) rafId = requestAnimationFrame(frame); return; }
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now; t += dt;
-    let ty = 14 * Math.sin(t * 0.6), tx = -8;
+    let ty = hoverOnly ? 8 : 14 * Math.sin(t * 0.6), tx = -8;
     if (near) {
-      const r = root.getBoundingClientRect();
-      if (mx > r.left - BOX && mx < r.right + BOX && my > r.top - BOX && my < r.bottom + BOX) {
+      const r = inBox(mx, my);
+      if (r) {
         ty = clamp((mx - r.left - r.width / 2) / (r.width / 2 + BOX)) * 40;
         tx = -clamp((my - r.top - r.height / 2) / (r.height / 2 + BOX)) * 25;
+      } else if (hoverOnly) {
+        near = false;
       }
     }
-    const alpha = Math.min(1, dt * 6);
+    const alpha = Math.min(1, dt * (hoverOnly ? 8 : 6));
     ry += (ty - ry) * alpha;
     rx += (tx - rx) * alpha;
+    const settled = hoverOnly && !near && Math.abs(ty - ry) < 0.03 && Math.abs(tx - rx) < 0.03;
+    if (settled) { ry = ty; rx = tx; }
     const tr = `rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
-    if (tr !== prevTr) {
-      stack.style.transform = tr;
-      prevTr = tr;
-    }
-    requestAnimationFrame(frame);
-  })(performance.now());
+    if (tr !== prevTr) { stack.style.transform = tr; prevTr = tr; }
+    if (!settled) rafId = requestAnimationFrame(frame);
+  }
+  if (!hoverOnly) kick();
 }
 
 function createEmpty() {
@@ -2572,15 +2587,15 @@ function createEmpty() {
   const tagTxt = STATE?.ui_prefs?.project_descriptions?.[ap.name] || ap.tagline;
   const sub = tagTxt ? `<div class="empty-sub">${esc(tagTxt)}</div>` : "";
   const cfg = getAppearance();
-  const grMode = normGr(cfg.greeting);
-  const iconRaw = grMode === "3d" ? "" : `<span class="empty-icon">${brandMarkSvg(cfg, ap, 36)}</span>`;
+  const grMode = normGr(cfg.greeting), is3d = grMode !== "off";
+  const iconRaw = is3d ? "" : `<span class="empty-icon">${brandMarkSvg(cfg, ap, 36)}</span>`;
 
   d.innerHTML = `<div class="empty-title">${iconRaw}<span>What should we ${verb} in ${esc(projDisplay(ap.name))}?</span></div>${sub}`;
-  if (grMode === "3d") mountEmpty3d(d, ap);
+  if (is3d) mountEmpty3d(d, ap, grMode);
 
-  d.querySelector(grMode === "3d" ? ".hg3d" : ".empty-icon")?.addEventListener("dblclick", () => {
+  d.querySelector(is3d ? ".hg3d" : ".empty-icon")?.addEventListener("dblclick", () => {
     window.getSelection()?.removeAllRanges();
-    applyAppearance({ greeting: grMode === "3d" ? "off" : "3d" });
+    applyAppearance({ greeting: is3d ? "off" : "3d-hover" });
   });
   return d;
 }
@@ -4318,7 +4333,9 @@ function renderModalTab() {
     layRow.innerHTML = `<div><strong>Layout</strong><div class="muted">Chat width, composer bar, pills, and greeting</div></div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;align-items:center;">
         <select id="ap-greeting" class="comp-select">
-          <option value="3d" ${curGr==="3d"?"selected":""}>Greeting: 3D Icon</option>
+          <option value="3d" ${curGr==="3d"?"selected":""}>Greeting: 3D Sway</option>
+          <option value="3d-hover" ${curGr==="3d-hover"?"selected":""}>Greeting: 3D Hover</option>
+          <option value="3d-static" ${curGr==="3d-static"?"selected":""}>Greeting: 3D Static</option>
           <option value="off" ${curGr==="off"?"selected":""}>Greeting: Off</option>
         </select>
         <select id="ap-chat-width" class="comp-select">
