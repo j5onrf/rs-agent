@@ -73,12 +73,13 @@
   .brand.clickable:hover { background: var(--topbar-hover, color-mix(in srgb, var(--text) 13%, var(--bg))); border-color: transparent; }
   .tele { font-family: var(--mono); font-size: 12px; color: var(--text); white-space: nowrap; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: 6px; user-select: none; }
   .tele strong { color: var(--text); font-weight: 500; }
-  #tb-proj, #tb-proj-mini, #tb-profile, #tb-bg-pill, #tb-ch, #tb-spd, #tb-ctx { background: transparent; border: 1px solid transparent; border-radius: 999px; padding: 2px 9px; gap: 1.5ch; transition: background .12s, border-color .12s; }
+  #tb-proj, :where(.topbar) :is(.tele, .tb-hud-chip, .tb-peer-chip) { background: transparent; border: 1px solid transparent; border-radius: 999px; padding: 2px 9px; gap: 1.5ch; transition: background .12s, border-color .12s, color .12s; }
   #tb-proj, #tb-proj-mini { min-width: 0; overflow: hidden; }
   #tb-proj { padding: 0 2px; border: none; }
+  #tb-profile, #tb-profile:hover { padding: 0; border: none; background: transparent; gap: 6px; }
   #tb-proj strong, #tb-proj-mini strong { overflow: hidden; text-overflow: ellipsis; }
   #tb-proj-mini { cursor: pointer; display: none; }
-  #tb-proj-mini:hover, #tb-ch:hover, #tb-spd:hover, #tb-ctx:hover { background: var(--topbar-hover, color-mix(in srgb, var(--text) 13%, var(--bg))); border-color: transparent; }
+  :where(.topbar) :is(.tele, .tb-hud-chip, .tb-peer-chip):hover { background: var(--topbar-hover, color-mix(in srgb, var(--text) 13%, var(--bg))); border-color: transparent; }
   #btn-open-proj, #btn-open-task, #tb-prev, #tb-next { display: none; }
   .main:has(#sidebar-left.hidden) #btn-open-proj, .main:has(#sidebar-left.hidden) #tb-proj-mini, .main:has(#sidebar-left.hidden) #tb-prev, .main:has(#sidebar-left.hidden) #tb-next { display: inline-flex; }
   .main:has(#sidebar-right.hidden) #btn-open-task { display: inline-flex; }
@@ -119,7 +120,7 @@
   .dsp-rs-row:hover { background: var(--hover); }
   #tb-bg-pill { cursor: pointer; }
   #tb-bg-pill:hover { background: var(--topbar-hover, color-mix(in srgb, var(--text) 13%, var(--bg))); border-color: transparent; }
-  .tb-hud-chip, .tb-peer-chip { cursor: pointer; transition: color .12s ease; }
+  .tb-hud-chip, .tb-peer-chip { border: 1px solid transparent; border-radius: 999px; padding: 2px 9px; cursor: pointer; transition: color .12s ease, background .12s, border-color .12s; }
   .tb-hud-chip:hover, .tb-peer-chip:hover { color: var(--accent); }
   #modal-file { z-index: 55; }
   .file-edit-ta { width: 100%; min-height: min(calc(65vh / var(--zoom, 1)), 520px); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; font-family: var(--mono); font-size: 12px; color: var(--text); line-height: 1.5; resize: vertical; outline: none; tab-size: 2; box-sizing: border-box; }
@@ -148,9 +149,10 @@
   .btn-icon:hover { background: var(--topbar-hover, var(--hover)); border-color: transparent; color: var(--text); }
   :is(.topbar, .sb-top, .rs-bar) .btn-icon { background: transparent; border: 1px solid transparent; border-radius: 999px; color: var(--tb-icon, var(--text)); width: 26px; height: 26px; padding: 0; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; transition: background .12s, color .12s, border-color .12s; }
   :is(.topbar, .sb-top, .rs-bar) .btn-icon:hover { background: var(--topbar-hover, color-mix(in srgb, var(--text) 13%, var(--bg))); color: var(--text); border-color: transparent; }
-  body.hud-pills :is(#tb-proj, #tb-proj-mini, #tb-profile, #tb-dsp, #tb-bg-pill, #tb-ch, #tb-spd, #tb-ctx, .diff-pill) { background: var(--card); border: 1px solid var(--border); padding: 2px 9px; }
+  body.hud-pills :is(#tb-proj, .diff-pill), body.hud-pills :where(.topbar) :is(.tele, .tb-hud-chip, .tb-peer-chip) { background: var(--card); border: 1px solid var(--border); padding: 2px 9px; }
   body.hud-pills #tb-proj { padding: 2px 9px; border: 1px solid var(--border); }
-  body.hud-pills :is(#tb-proj-mini, #tb-ch, #tb-spd, #tb-ctx, .diff-pill):hover { background: var(--hover); border-color: var(--border); }
+  body.hud-pills #tb-profile, body.hud-pills #tb-profile:hover { background: transparent; border: none; padding: 0; }
+  body.hud-pills .diff-pill:hover, body.hud-pills :where(.topbar) :is(.tele, .tb-hud-chip, .tb-peer-chip):hover { background: var(--hover); border-color: var(--border); }
   body.hud-pills #tb-bg-pill:hover { background: var(--hover); border-color: color-mix(in srgb, var(--cyan) 45%, var(--border)); }
   body.hud-pills :is(.topbar, .sb-top, .rs-bar) .btn-icon { background: var(--card); border-color: var(--border); color: var(--icon-color, var(--muted)); }
   body.hud-pills :is(.topbar, .sb-top, .rs-bar) .btn-icon:hover { background: var(--hover); color: var(--text); border-color: color-mix(in srgb, var(--accent) 30%, var(--border)); }
@@ -167,8 +169,8 @@
 
   /* Main 3-pane body */
   .main { flex: 1; display: flex; min-height: 0; position: relative; }
-  .sidebar-left { width: 230px; min-width: 200px; background: var(--panel); border-right: 1px solid var(--border); display: flex; flex-direction: column; min-height: 0; }
-  .sidebar-right { width: 230px; min-width: 200px; background: var(--panel); border-left: 1px solid var(--border); display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+  .sidebar-left { width: 230px; min-width: 200px; background: var(--panel); display: flex; flex-direction: column; min-height: 0; }
+  .sidebar-right { width: 230px; min-width: 200px; background: var(--panel); display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
   .sidebar-left.hidden, .sidebar-right.hidden { display: none; }
   .sec-head { padding: 4px 10px 6px 12px; font-size: 11px; font-weight: 600; color: var(--muted); display: flex; justify-content: space-between; align-items: center; }
   .sec-lbl { background: transparent; border: none; padding: 2px 5px; margin-left: -5px; border-radius: 5px; font: inherit; font-size: 12px; font-weight: 600; color: var(--muted); cursor: pointer; transition: background .12s, color .12s; }
@@ -259,7 +261,7 @@
   .rs-bot .rs-tab { padding: 2px 4px; }
   .rs-tab.active { background: var(--card); border-color: var(--border); color: var(--text); }
   .rs-top .rs-tab.active, .rs-bot .rs-tab.active { background: var(--hover); border-color: transparent; }
-  .sidebar-right:has(#diff-pane-list.open) { width: 320px; }
+  .sidebar-right:not(.hidden):has(#diff-pane-list.open) { width: 320px; }
   .diff-pane-list { flex: 1; overflow-y: auto; padding: 4px 8px 10px; display: none; flex-direction: column; gap: 8px; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--muted) 35%, transparent) transparent; }
   .diff-pane-list.open { display: flex; }
   .d-file { border: 1px solid var(--border); border-radius: 10px; background: var(--panel); overflow: hidden; flex-shrink: 0; transition: background .12s, border-color .12s; }
@@ -340,8 +342,51 @@
   /* Hide Topbar: bar leaves layout; the 8px ::after strip at the top edge is the hover zone */
   body.topbar-hover .topbar { position: absolute; top: 0; left: 0; right: 0; z-index: 30; transform: translateY(-100%); transition: transform .15s ease .25s; }
   body.topbar-hover .topbar::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 8px; }
-  body.topbar-hover .topbar:hover, body.topbar-hover .topbar:focus-within, body.topbar-hover .topbar.peek { transform: translateY(0); transition-delay: .12s; box-shadow: 0 6px 18px rgba(0, 0, 0, .35); }
-  @media (prefers-reduced-motion: reduce) { body.topbar-hover .topbar { transition-duration: 0s; } }
+  body.topbar-hover .topbar:hover, body.topbar-hover .topbar:focus-within, body.topbar-hover .topbar.peek { transform: translateY(0); transition-delay: .12s; }
+  /* Minimal docked left/right icon bars when closed (mirrors topbar autohide) */
+  .rail-only, .rs-rail { display: none; }
+  .rb-svg.outline path { vector-effect: non-scaling-stroke; }
+  .rb-svg.outline .rb-eye-glow { fill: none; stroke: currentColor; }
+  :is(body.left-rail-auto, body.left-rail-always) .sidebar-left.hidden, :is(body.right-rail-auto, body.right-rail-always) .sidebar-right.hidden { display: flex; width: 46px; min-width: 0; flex-shrink: 0; align-items: center; overflow: visible; background: var(--topbar-bg, var(--bg)); }
+  :is(body.left-rail-auto, body.left-rail-always) .sidebar-left.hidden :is(.sec-head, .proj-meta, .proj-name, .proj-acts, .upd-wrap, #btn-brand-settings, #tb-proj),
+  :is(body.right-rail-auto, body.right-rail-always) .sidebar-right.hidden :is(.rs-top, .rs-bot, #rs-diffs-pill),
+  :is(body.left-rail-auto, body.left-rail-always):not(.topbar-hover) .sidebar-left.hidden .sb-top,
+  :is(body.right-rail-auto, body.right-rail-always):not(.topbar-hover) .sidebar-right.hidden .rs-bar { display: none; }
+  :is(body.left-rail-auto, body.left-rail-always) .sidebar-left.hidden .sb-top, :is(body.right-rail-auto, body.right-rail-always) .sidebar-right.hidden .rs-bar { width: 100%; padding: 0; justify-content: center; }
+  :is(body.left-rail-auto, body.left-rail-always) .sidebar-left.hidden .proj-list { width: 100%; padding: 6px 4px; }
+  :is(body.left-rail-auto, body.left-rail-always) .sidebar-left.hidden .proj-item { width: 34px; height: 34px; padding: 0; margin: 0 auto 4px; justify-content: center; position: relative; }
+  :is(body.left-rail-auto, body.left-rail-always) .sidebar-left.hidden .proj-left { flex: 0 0 auto; justify-content: center; gap: 0; }
+  :is(body.left-rail-auto, body.left-rail-always) .sidebar-left.hidden .proj-badge { display: inline-flex; width: 20px; height: 20px; font-size: 10px; }
+  :is(body.left-rail-auto, body.left-rail-always) .sidebar-left.hidden .proj-badge svg { width: 14px; height: 14px; }
+  :is(body.left-rail-auto, body.left-rail-always) .sidebar-left.hidden .proj-item:has(.proj-status.running, .proj-status.waiting)::after { content: ""; position: absolute; right: 4px; top: 4px; width: 6px; height: 6px; border-radius: 50%; background: var(--cyan); }
+  :is(body.left-rail-auto, body.left-rail-always) .sidebar-left.hidden .proj-item:has(.proj-status.waiting)::after { background: var(--warn-text, var(--accent)); }
+  :is(body.left-rail-auto, body.left-rail-always) .sidebar-left.hidden .sb-foot { width: 100%; justify-content: center; padding: 6px 0 8px; }
+  :is(body.left-rail-auto, body.left-rail-always) .sidebar-left.hidden .sb-foot .btn-icon { opacity: 1; }
+  :is(body.right-rail-auto, body.right-rail-always) .sidebar-right.hidden .rs-rail { display: flex; flex: 1; width: 100%; flex-direction: column; align-items: center; padding: 6px 4px; gap: 4px; overflow-y: auto; }
+  .rs-rail-btn { width: 34px; height: 34px; padding: 0; border-radius: 6px; border: 1px solid transparent; background: transparent; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; position: relative; flex-shrink: 0; }
+  .rs-rail-btn:hover { background: var(--hover); color: var(--text); }
+  .rs-rail-btn.active { background: var(--active-bg, var(--user-bg)); border-color: var(--active-border, var(--user-border)); color: var(--text); }
+  .rs-rail-btn.has-dot::after { content: ""; position: absolute; right: 5px; top: 5px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+  .rs-rail-sep { width: 20px; height: 1px; background: var(--border); margin: 2px 0; flex-shrink: 0; }
+  #rs-rail-dsp.has-dot::after { background: var(--cyan); }
+  body:not(.diff-sidebar) #rs-rail-diffs { display: none; }
+  body.left-rail-auto .sidebar-left.hidden, body.right-rail-auto .sidebar-right.hidden { position: absolute; top: 40px; bottom: 0; z-index: 29; transition: transform .15s ease .25s; }
+  body.left-rail-auto .sidebar-left.hidden { left: 0; transform: translateX(-100%); }
+  body.right-rail-auto .sidebar-right.hidden { right: 0; transform: translateX(100%); }
+  body.left-rail-auto .sidebar-left.hidden::after, body.right-rail-auto .sidebar-right.hidden::after { content: ""; position: absolute; top: 0; bottom: 0; width: 8px; }
+  body.left-rail-auto .sidebar-left.hidden::after { left: 100%; }
+  body.right-rail-auto .sidebar-right.hidden::after { right: 100%; }
+  body.left-rail-auto .sidebar-left.hidden:hover, body.left-rail-auto .sidebar-left.hidden:focus-within,
+  body.right-rail-auto .sidebar-right.hidden:hover, body.right-rail-auto .sidebar-right.hidden:focus-within { transform: translateX(0); transition-delay: .12s; }
+  :is(body.left-rail-auto.topbar-hover .sidebar-left.hidden, body.right-rail-auto.topbar-hover .sidebar-right.hidden) { top: 0; }
+  :is(body.left-rail-auto.topbar-hover .sidebar-left.hidden, body.right-rail-auto.topbar-hover .sidebar-right.hidden):is(:hover, :focus-within) { z-index: 31; }
+  body.left-rail-always:not(.topbar-hover) .sidebar-left.hidden { position: absolute; top: 40px; left: 0; bottom: 0; z-index: 29; }
+  body.right-rail-always:not(.topbar-hover) .sidebar-right.hidden { position: absolute; top: 40px; right: 0; bottom: 0; z-index: 29; }
+  body.left-rail-always:not(.topbar-hover) .main:has(#sidebar-left.hidden) .center { margin-left: 46px; }
+  body.left-rail-always:not(.topbar-hover) .main:has(#sidebar-left.hidden) .topbar { margin-left: -46px; }
+  body.right-rail-always:not(.topbar-hover) .main:has(#sidebar-right.hidden) .center { margin-right: 46px; }
+  body.right-rail-always:not(.topbar-hover) .main:has(#sidebar-right.hidden) .topbar { margin-right: -46px; }
+  @media (prefers-reduced-motion: reduce) { body.topbar-hover .topbar, body.left-rail-auto .sidebar-left.hidden, body.right-rail-auto .sidebar-right.hidden { transition-duration: 0s; } }
   body.stream-fade .center::before { content: ""; position: absolute; top: 40px; left: 0; right: 10px; height: 22px; background: linear-gradient(to bottom, var(--bg) 0%, color-mix(in srgb, var(--bg) 65%, transparent) 45%, transparent 100%); pointer-events: none; z-index: 5; }
   body.stream-fade.topbar-hover .center::before { top: 0; }
   body.stream-fade .composer-wrap::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 22px; background: linear-gradient(to top, var(--bg) 0%, color-mix(in srgb, var(--bg) 65%, transparent) 45%, transparent 100%); pointer-events: none; z-index: 5; }
@@ -798,6 +843,14 @@
         <button type="button" class="tele diff-pill" id="rs-diffs-pill" title="Toggle Diffs / Files"></button>
         <button class="btn btn-sm btn-icon" id="btn-toggle-task" aria-label="Toggle workspace panel"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="11" rx="2"/><line x1="10" y1="2.5" x2="10" y2="13.5"/></svg></button>
       </div>
+      <div class="rs-rail" id="rs-rail">
+        <button type="button" class="rs-rail-btn" id="rs-rail-files" data-rs-top="files" aria-label="Files"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4.5a1.5 1.5 0 0 1 1.5-1.5H6l1.3 1.5h5.2A1.5 1.5 0 0 1 14 6v6a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 12z"/></svg></button>
+        <button type="button" class="rs-rail-btn" id="rs-rail-diffs" data-rs-top="diffs" aria-label="Diffs"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="4.5" cy="4" r="1.5"/><circle cx="4.5" cy="12" r="1.5"/><circle cx="11.5" cy="11" r="1.5"/><path d="M4.5 5.5v5"/><path d="M6 4h3a2.5 2.5 0 0 1 2.5 2.5V9.5"/></svg></button>
+        <div class="rs-rail-sep"></div>
+        <button type="button" class="rs-rail-btn" id="rs-rail-acts" data-rs-bot="acts" aria-label="Actions"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2L4.5 9H8l-1 5 4.5-7H8z"/></svg></button>
+        <button type="button" class="rs-rail-btn" id="rs-rail-mem" data-rs-bot="mem" aria-label="Memory"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="2.5" width="10" height="11" rx="1.8"/><line x1="5.5" y1="6" x2="10.5" y2="6"/><line x1="5.5" y1="8.8" x2="9" y2="8.8"/></svg></button>
+        <button type="button" class="rs-rail-btn" id="rs-rail-dsp" data-rs-bot="dsp" aria-label="Dispatch" style="display:none;"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v3.2l2.2 1.3"/></svg></button>
+      </div>
       <div class="rs-top">
         <div class="rs-head">
           <div class="rs-tabs">
@@ -1155,6 +1208,8 @@ const DEFAULT_APPEARANCE = {
   autoHideScroll: false,
   streamFade: false,
   hideTopbar: false,
+  leftRail: "off",
+  rightRail: "off",
   streamResponse: true,
   compactComposer: "auto",
   hudPills: "auto",
@@ -1199,7 +1254,7 @@ function packBots() {
 function getBadgeMode(cfg) {
   const b = (cfg || getAppearance()).microBots;
   if (b === "bot" || b === "rail" || b === "none" || b === false) return "bot";
-  return b === "plush" ? "plush" : "vector";
+  return (b === "plush" || b === "outline") ? b : "vector";
 }
 
 function showBotIcons(cfg) {
@@ -1237,6 +1292,7 @@ function brandMarkSvg(c, ap, size = 17) {
 
 const normCc = (v) => (v === true || v === "compact" || v === "on") ? "on" : (v === "off" || v === "full" ? "off" : "auto");
 const normHp = (v) => (v === true || v === "on" || v === "pills") ? "on" : (v === false || v === "off" || v === "flat" ? "off" : "auto");
+const normLr = (v) => (v === "autohide" || v === "always") ? v : "off";
 const normGr = (v) => (v === "off" ? "off" : "3d");
 const normCw = (v) => {
   const s = String(v ?? "").trim().toLowerCase();
@@ -1385,6 +1441,11 @@ function applyAppearance(next) {
     clearTimeout(topbarPeekTimer);
     document.querySelector(".topbar")?.classList.remove("peek");
   }
+  const lr = normLr(cfg.leftRail), rr = normLr(cfg.rightRail);
+  document.body.classList.toggle("left-rail-auto", lr === "autohide");
+  document.body.classList.toggle("left-rail-always", lr === "always");
+  document.body.classList.toggle("right-rail-auto", rr === "autohide");
+  document.body.classList.toggle("right-rail-always", rr === "always");
   syncComposerMode(cfg);
   document.body.classList.toggle("diff-sidebar", cfg.diffView === "sidebar");
   const att = $("btn-attach");
@@ -1725,21 +1786,24 @@ function botSvgFromEntry(bot, size = 12, fill = "currentColor", defs = "") {
   const vx = vbParts[0] || "0", vy = vbParts[1] || "0", vw = vbParts[2] || "16", vh = vbParts[3] || "16";
   const eyes = bot.eyes || "";
   const crest = bot.crest || "";
-  const isPlush = getBadgeMode() === "plush";
+  const mode = getBadgeMode(), isPlush = mode === "plush", isOutline = mode === "outline";
   const pDef = isPlush
     ? `<radialGradient id="${id}p" cx="34%" cy="26%" r="72%"><stop offset="0%" stop-color="#fff" stop-opacity="0.52"/><stop offset="48%" stop-color="#fff" stop-opacity="0.06"/><stop offset="100%" stop-color="#000" stop-opacity="0.34"/></radialGradient>`
     : "";
-  const maskDef = eyes
+  const maskDef = !isOutline && eyes
     ? `<mask id="${id}"><rect x="${vx}" y="${vy}" width="${vw}" height="${vh}" fill="white"/><path class="rb-eye" d="${eyes}" fill="black"/></mask>`
     : "";
-  const maskAttr = eyes ? ` mask="url(#${id})"` : "";
-  return `<svg class="rb-svg" width="${size}" height="${size}" viewBox="${vb}" fill="${fill}" aria-hidden="true">
+  const maskAttr = !isOutline && eyes ? ` mask="url(#${id})"` : "";
+  const svgStyle = isOutline
+    ? `fill="none" stroke="${fill}" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"`
+    : `fill="${fill}"`;
+  return `<svg class="rb-svg${isOutline ? " outline" : ""}" width="${size}" height="${size}" viewBox="${vb}" ${svgStyle} aria-hidden="true">
     ${defs}<defs>${pDef}${maskDef}</defs>
     <g class="rb-bot-grp">
       ${crest ? `<path class="rb-crest" d="${crest}"/>` : ""}
       <path class="rb-shell" d="${bot.shell}"${maskAttr}/>
       ${isPlush ? `<path class="rb-shell" d="${bot.shell}" fill="url(#${id}p)"${maskAttr} style="pointer-events:none"/>` : ""}
-      ${eyes ? `<path class="rb-eye-glow" d="${eyes}" fill="var(--accent)"/>` : ""}
+      ${eyes ? `<path class="rb-eye-glow" d="${eyes}" ${isOutline ? `fill="none" stroke="${fill}" stroke-width="1.05"` : `fill="var(--accent)"`}/>` : ""}
     </g>
   </svg>`;
 }
@@ -1933,7 +1997,9 @@ function renderAll() {
     const profileDesc = STATE.profile_descriptions?.[p.profile_name] || "";
     const shownRaw = customDesc || (showDesc ? profileDesc : "");
     const pDesc = shortDesc(shownRaw);
-    const badgeHtml = !iconsOn ? "" : `<span class="proj-badge bot${pDesc ? " lg" : ""}">${botSvg(p.name, pDesc ? 32 : 12)}</span>`;
+    const badgeHtml = iconsOn
+      ? `<span class="proj-badge bot${pDesc ? " lg" : ""}">${botSvg(p.name, pDesc ? 32 : 12)}</span>`
+      : `<span class="proj-badge rail-only">${esc(dname.slice(0, 1))}</span>`;
     const callBtn = isBotMode() && p.name !== ap.name
       ? `<button type="button" class="proj-call" title="Call ${esc(dname)}"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 3.5h11v7.5h-6l-3 2.5V11H2.5z"/></svg></button>`
       : "";
@@ -2001,11 +2067,7 @@ function renderAll() {
         botRows = rows.join("");
       }
 
-      hc.innerHTML = `<div class="ph-top"><span>${esc(dname)}</span></div><div class="ph-row"><span>Profile</span><span>${esc(p.profile_name)}</span></div><div class="ph-row"><span>Workspace</span><span>${filesTxt}</span></div>${extRow}${botRows}${gitRow}`;
-      const z = el.currentCSSZoom || (parseFloat(document.documentElement.style.zoom) || 100) / 100;
-      hc.style.left = `${r.right / z + 8}px`;
-      hc.style.top = `${Math.min(r.top / z, window.innerHeight / z - 160)}px`;
-      hc.classList.add("open");
+      showHoverCard(el, `<div class="ph-top"><span>${esc(dname)}</span></div><div class="ph-row"><span>Profile</span><span>${esc(p.profile_name)}</span></div><div class="ph-row"><span>Workspace</span><span>${filesTxt}</span></div>${extRow}${botRows}${gitRow}`, false, 160);
     };
     el.onmouseleave = () => hc.classList.remove("open");
     plist.appendChild(el);
@@ -2701,6 +2763,23 @@ function collectSessionDiffs() {
   return Array.from(byFile.values()).reverse();
 }
 
+function showHoverCard(el, html, fromRight = false, padY = 110) {
+  const hc = $("proj-hover");
+  if (!hc || !el) return;
+  const r = el.getBoundingClientRect(), z = el.currentCSSZoom || (parseFloat(document.documentElement.style.zoom) || 100) / 100;
+  hc.innerHTML = html;
+  hc.style.left = fromRight ? "auto" : `${r.right / z + 8}px`;
+  hc.style.right = fromRight ? `${window.innerWidth / z - r.left / z + 8}px` : "auto";
+  hc.style.top = `${Math.min(r.top / z, window.innerHeight / z - padY)}px`;
+  hc.classList.add("open");
+}
+function syncRightRail() {
+  const dspBtn = $("rs-rail-dsp");
+  if (dspBtn) dspBtn.style.display = STATE?.dispatch?.enabled ? "inline-flex" : "none";
+  ["files", "diffs", "acts", "mem", "dsp"].forEach((k) => $(`rs-rail-${k}`)?.classList.toggle("active", $(`rs-tab-${k}`)?.classList.contains("active") === true));
+  $("rs-rail-diffs")?.classList.toggle("has-dot", $("rs-diffs-pill")?.classList.contains("has-diffs") === true);
+  dspBtn?.classList.toggle("has-dot", (STATE?.dispatch_running || []).length > 0);
+}
 function switchRsTopTab(tab) {
   const isDiffs = tab === "diffs";
   $("rs-tab-files")?.classList.toggle("active", !isDiffs);
@@ -2708,6 +2787,7 @@ function switchRsTopTab(tab) {
   const fl = $("file-list"), dl = $("diff-pane-list");
   if (fl) fl.style.display = isDiffs ? "none" : "flex";
   if (dl) dl.classList.toggle("open", isDiffs);
+  syncRightRail();
 }
 
 function renderDiffsPane(focusPath = "") {
@@ -2731,6 +2811,7 @@ function renderDiffsPane(focusPath = "") {
     el.innerHTML = pillHtml;
     el.classList.toggle("has-diffs", diffs.length > 0);
   }
+  syncRightRail();
   const list = $("diff-pane-list");
   if (!list) return;
   list.innerHTML = "";
@@ -4168,6 +4249,8 @@ function renderModalTab() {
       && (ap.autoHideScroll === true) === DEFAULT_APPEARANCE.autoHideScroll
       && (ap.streamFade === true) === DEFAULT_APPEARANCE.streamFade
       && (ap.hideTopbar === true) === DEFAULT_APPEARANCE.hideTopbar
+      && normLr(ap.leftRail) === DEFAULT_APPEARANCE.leftRail
+      && normLr(ap.rightRail) === DEFAULT_APPEARANCE.rightRail
       && (ap.streamResponse !== false) === DEFAULT_APPEARANCE.streamResponse
       && normCc(ap.compactComposer) === DEFAULT_APPEARANCE.compactComposer
       && normHp(ap.hudPills) === DEFAULT_APPEARANCE.hudPills
@@ -4180,8 +4263,8 @@ function renderModalTab() {
     ctrlHead.innerHTML = `<div><div style="font-weight:600">Interface &amp; Layout</div><div class="muted">Fonts, logo, RailBot style, and sidebar density</div></div><button class="btn btn-sm" id="btn-reset-appearance" ${isApDef ? "disabled" : ""}>↺ Reset defaults</button>`;
     pane.appendChild(ctrlHead);
     $("btn-reset-appearance").onclick = async () => {
-      const { uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, botAnim, showDesc, showThink, showAttach, showMic, voiceAutoSend, autoHideScroll, streamFade, hideTopbar, streamResponse, compactComposer, hudPills, chatWidth, greeting, zoom, diffView } = DEFAULT_APPEARANCE;
-      applyAppearance({ uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, botAnim, showDesc, showThink, showAttach, showMic, voiceAutoSend, autoHideScroll, streamFade, hideTopbar, streamResponse, compactComposer, hudPills, chatWidth, greeting, zoom, diffView });
+      const { uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, botAnim, showDesc, showThink, showAttach, showMic, voiceAutoSend, autoHideScroll, streamFade, hideTopbar, leftRail, rightRail, streamResponse, compactComposer, hudPills, chatWidth, greeting, zoom, diffView } = DEFAULT_APPEARANCE;
+      applyAppearance({ uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, botAnim, showDesc, showThink, showAttach, showMic, voiceAutoSend, autoHideScroll, streamFade, hideTopbar, leftRail, rightRail, streamResponse, compactComposer, hudPills, chatWidth, greeting, zoom, diffView });
       try { await api("/api/settings/ui", { bot_mode: true }); } catch {}
       await loadState();
     };
@@ -4271,30 +4354,41 @@ function renderModalTab() {
         <div class="rs-tabs">
           <button class="rs-tab ${badgeMode==="vector"?"active":""}" id="btn-bots-vector">Vector</button>
           <button class="rs-tab ${badgeMode==="plush"?"active":""}" id="btn-bots-plush">Plush</button>
+          <button class="rs-tab ${badgeMode==="outline"?"active":""}" id="btn-bots-outline">Outline</button>
           <button class="rs-tab ${badgeMode==="bot"?"active":""}" id="btn-bots-bot">Bot</button>
         </div>
         <button class="btn btn-sm" id="btn-logo-toggle">${curLogo === "d" ? "Accent" : "Mono"}</button>
         <select id="ap-bot-anim" class="comp-select" ${isCompact ? "disabled" : ""}>${animOpts.map(([v, l]) => `<option value="${v}" ${(isCompact ? v==="off" : curAnim===v)?"selected":""}>${l}</option>`).join("")}</select>
       </div>`;
     pane.appendChild(botRow);
-    const setBotStyle = (microBots) => { applyAppearance({ microBots }); renderAll(); renderModalTab(); };
-    $("btn-bots-vector").onclick = () => setBotStyle("vector");
-    $("btn-bots-plush").onclick = () => setBotStyle("plush");
-    $("btn-bots-bot").onclick = () => setBotStyle("bot");
+    ["vector", "plush", "outline", "bot"].forEach((m) => { $(`btn-bots-${m}`).onclick = () => { applyAppearance({ microBots: m }); renderAll(); renderModalTab(); }; });
     $("btn-logo-toggle").onclick = () => { applyAppearance({ logoStyle: curLogo === "d" ? "a" : "d" }); renderModalTab(); };
     $("ap-bot-anim").onchange = (e) => { applyAppearance({ botAnim: e.target.value }); renderModalTab(); };
 
     const curDv = (ap.diffView || DEFAULT_APPEARANCE.diffView) === "inline" ? "inline" : "sidebar";
+    const curLr = normLr(ap.leftRail), curRr = normLr(ap.rightRail);
     const panelRow = document.createElement("div");
     panelRow.className = "setting-row";
-    panelRow.innerHTML = `<div><strong>Panels &amp; Bots</strong><div class="muted">Sidebar density, diff view, and /call peer bots</div></div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
+    panelRow.innerHTML = `<div><strong>Panels &amp; Bots</strong><div class="muted">Sidebar density, icon bars, diff view, and /call peer bots</div></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;align-items:center;">
         <button class="btn btn-sm" id="btn-desc">Sidebar: ${ap.showDesc !== false ? "Detailed" : "Compact"}</button>
+        <select id="ap-left-rail" class="comp-select">
+          <option value="off" ${curLr==="off"?"selected":""}>Left Bar: Off</option>
+          <option value="autohide" ${curLr==="autohide"?"selected":""}>Left Bar: Auto-Hide</option>
+          <option value="always" ${curLr==="always"?"selected":""}>Left Bar: Always</option>
+        </select>
+        <select id="ap-right-rail" class="comp-select">
+          <option value="off" ${curRr==="off"?"selected":""}>Right Bar: Off</option>
+          <option value="autohide" ${curRr==="autohide"?"selected":""}>Right Bar: Auto-Hide</option>
+          <option value="always" ${curRr==="always"?"selected":""}>Right Bar: Always</option>
+        </select>
         <button class="btn btn-sm" id="btn-diff">Diffs: ${curDv === "inline" ? "Inline" : "Sidebar"}</button>
         <button class="btn btn-sm" id="btn-bot-features">/call Bots: ${isBotMode() ? "On" : "Off"}</button>
       </div>`;
     pane.appendChild(panelRow);
     $("btn-desc").onclick = () => { applyAppearance({ showDesc: ap.showDesc === false }); renderAll(); renderModalTab(); };
+    $("ap-left-rail").onchange = (e) => { applyAppearance({ leftRail: e.target.value }); renderModalTab(); };
+    $("ap-right-rail").onchange = (e) => { applyAppearance({ rightRail: e.target.value }); renderModalTab(); };
     $("btn-diff").onclick = () => { applyAppearance({ diffView: curDv === "inline" ? "sidebar" : "inline" }); renderAll(); renderModalTab(); };
     $("btn-bot-features").onclick = async () => {
       try {
@@ -4426,6 +4520,30 @@ document.querySelector(".topbar")?.addEventListener("dblclick", (e) => {
   window.getSelection()?.removeAllRanges();
   applyAppearance({ hideTopbar: !document.body.classList.contains("topbar-hover") });
 });
+document.querySelector(".composer")?.addEventListener("dblclick", (e) => {
+  if (e.target.closest("button, a, input, select, .pop, .ac-pop, .queue-strip, .img-strip")) return;
+  if (e.target.closest("textarea") && $("msg-input")?.value) return;
+  window.getSelection()?.removeAllRanges();
+  applyAppearance({ compactComposer: document.body.classList.contains("comp-compact") ? "off" : "on" });
+});
+[
+  ["#sidebar-left", "leftRail", "left-rail-auto", "btn-toggle-proj"],
+  ["#sidebar-right", "rightRail", "right-rail-auto", "btn-toggle-task"],
+].forEach(([sel, key, cls, toggleId]) => {
+  document.querySelector(sel)?.addEventListener("dblclick", (e) => {
+    if (e.target.closest("button, a, input, select, textarea, .proj-item, .file-row, .d-file, .act-row, .dsp-rs-row")) return;
+    const sb = document.querySelector(sel);
+    if (!sb) return;
+    window.getSelection()?.removeAllRanges();
+    $("proj-hover")?.classList.remove("open");
+    if (!sb.classList.contains("hidden")) {
+      applyAppearance({ [key]: "always" });
+      $(toggleId)?.click();
+    } else {
+      applyAppearance({ [key]: document.body.classList.contains(cls) ? "always" : "autohide" });
+    }
+  });
+});
 let wasNarrow = window.innerWidth <= 860;
 if (wasNarrow) {
   $("sidebar-left").classList.add("hidden");
@@ -4546,6 +4664,7 @@ function switchRsTab(tab) {
   $("rs-pane-acts")?.classList.toggle("open", isActs);
   $("rs-pane-mem")?.classList.toggle("open", isMem);
   $("rs-pane-dsp")?.classList.toggle("open", isDsp);
+  syncRightRail();
 
   const ap = STATE?.active_project;
   const hasTask = Boolean(ap?.is_agent && ap?.task_md);
@@ -4558,6 +4677,23 @@ function switchRsTab(tab) {
 if ($("rs-tab-acts")) $("rs-tab-acts").onclick = () => switchRsTab("acts");
 if ($("rs-tab-mem")) $("rs-tab-mem").onclick = () => switchRsTab("mem");
 if ($("rs-tab-dsp")) $("rs-tab-dsp").onclick = () => switchRsTab("dsp");
+const rsRailTips = {
+  "rs-rail-files": (ap) => { const f = ap?.files || []; return `<div class="ph-top"><span>Files</span></div><div class="ph-row"><span>Workspace</span><span>${f.length} ${f.length === 1 ? "file" : "files"}</span></div>` + (f[0] ? `<div class="ph-row"><span>Top</span><span style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(f[0])}</span></div>` : ""); },
+  "rs-rail-diffs": () => `<div class="ph-top"><span>Diffs</span></div><div class="ph-row"><span>Session</span><span>${esc($("rs-tab-diffs")?.textContent || "0 diffs")}</span></div><div class="ph-row"><span>Lines</span><span>${esc($("rs-diffs-pill")?.textContent?.trim() || "clean")}</span></div>`,
+  "rs-rail-acts": (ap) => `<div class="ph-top"><span>Actions</span></div><div class="ph-row"><span>Saved</span><span>${(STATE?.ui_prefs?.project_actions?.[ap?.name || ""] || []).length}</span></div>`,
+  "rs-rail-mem": (ap) => { const n = (ap?.memory || "").trim().length; return `<div class="ph-top"><span>Memory</span></div><div class="ph-row"><span>Status</span><span>${n ? `${n} chars` : "empty"}</span></div>`; },
+  "rs-rail-dsp": () => { const j = STATE?.dispatch?.jobs || [], r = (STATE?.dispatch_running || []).length; return `<div class="ph-top"><span>Dispatch</span></div><div class="ph-row"><span>Jobs</span><span>${j.length}${r ? ` (${r} running)` : ""}</span></div>`; },
+};
+document.querySelectorAll("#rs-rail .rs-rail-btn").forEach((btn) => {
+  btn.onclick = () => {
+    $("proj-hover")?.classList.remove("open");
+    if ($("sidebar-right")?.classList.contains("hidden")) $("btn-toggle-task")?.click();
+    if (btn.dataset.rsTop) { switchRsTopTab(btn.dataset.rsTop); if (btn.dataset.rsTop === "diffs") renderDiffsPane(); }
+    else if (btn.dataset.rsBot) switchRsTab(btn.dataset.rsBot);
+  };
+  btn.onmouseenter = () => { if ($("sidebar-right")?.classList.contains("hidden") && rsRailTips[btn.id]) showHoverCard(btn, rsRailTips[btn.id](STATE?.active_project), true); };
+  btn.onmouseleave = () => $("proj-hover")?.classList.remove("open");
+});
 
 let actionsBusy = false;
 
@@ -4724,6 +4860,7 @@ function renderDispatchHud() {
     rsTab.style.display = enabled ? "inline-flex" : "none";
     if (!enabled && rsTab.classList.contains("active")) switchRsTab("acts");
   }
+  syncRightRail();
   if (!enabled) {
     if (pill) pill.style.display = "none";
     stopDispatchPoll();
@@ -5365,7 +5502,10 @@ $("btn-export-md").onclick = async () => {
     $("modal-file").classList.add("open");
   } catch (err) { alert(err.message); }
 };
-$("btn-settings").onclick = () => openSettings();
+const setBtn = $("btn-settings");
+setBtn.onclick = () => { $("proj-hover")?.classList.remove("open"); openSettings(); };
+setBtn.onmouseenter = () => { if ($("sidebar-left")?.classList.contains("hidden")) showHoverCard(setBtn, `<div class="ph-top"><span>Settings</span></div><div class="ph-row"><span>Left Bar</span><span>${esc(normLr(getAppearance().leftRail))}</span></div>`, false, 70); };
+setBtn.onmouseleave = () => $("proj-hover")?.classList.remove("open");
 function renderBotPicker() {
   const ap = STATE?.active_project;
   if (!ap) return;
