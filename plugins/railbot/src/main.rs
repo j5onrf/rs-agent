@@ -6679,6 +6679,9 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
                         let title =
                             if fn_name == "edit_file" { "Zero Trust: edit file" } else { "Zero Trust: write file" };
                         Some((title, brief.clone(), false))
+                    } else if fn_name.starts_with("mcp_") && !allow_cmds {
+                        let detail = if brief.is_empty() { dsp_truncate(&final_args, 160) } else { brief.clone() };
+                        Some(("Zero Trust: MCP tool", detail, false))
                     } else {
                         None
                     };
@@ -8854,6 +8857,8 @@ fn dispatch_tool_allowed(fn_name: &str, allow_edits: bool, allow_cmds: bool) -> 
         Err("Unattended dispatch blocked 'delegate_task' (workspace security requires approval)".into())
     } else if matches!(fn_name, "edit_file" | "write_file") && !allow_edits {
         Err(format!("Unattended dispatch blocked '{fn_name}' (workspace security requires edits/auto)"))
+    } else if fn_name.starts_with("mcp_") && !allow_cmds {
+        Err(format!("Unattended dispatch blocked '{fn_name}' (workspace security requires auto)"))
     } else {
         Ok(())
     }
@@ -9438,6 +9443,9 @@ mod dispatch_tests {
         assert!(dispatch_tool_allowed("edit_file", true, false).is_ok());
         assert!(dispatch_tool_allowed("run_command", true, false).is_err());
         assert!(dispatch_tool_allowed("run_command", true, true).is_ok());
+        assert!(dispatch_tool_allowed("mcp_browser_open", false, false).is_err());
+        assert!(dispatch_tool_allowed("mcp_browser_open", true, false).is_err());
+        assert!(dispatch_tool_allowed("mcp_browser_open", true, true).is_ok());
     }
 
     #[test]
