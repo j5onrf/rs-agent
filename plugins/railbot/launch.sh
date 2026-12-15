@@ -47,15 +47,24 @@ fi
 
 LOG_FILE="${XDG_RUNTIME_DIR:-/tmp}/railbot-$(id -u).log"
 if ! curl -sf --noproxy '*' "http://127.0.0.1:$PORT/api/health" >/dev/null 2>&1; then
-    nohup setsid "$BIN" >"$LOG_FILE" 2>&1 </dev/null &
-    SRV_PID=$!
+    SRV_PID=""
+    if command -v systemd-run >/dev/null 2>&1 && [ -n "${XDG_RUNTIME_DIR:-}" ] \
+        && systemd-run --user --quiet --collect sh -c 'exec "$1" >"$2" 2>&1 </dev/null' _ "$BIN" "$LOG_FILE"; then
+        :
+    else
+        nohup setsid "$BIN" >"$LOG_FILE" 2>&1 </dev/null &
+        SRV_PID=$!
+        disown "$SRV_PID" 2>/dev/null || true
+    fi
     ready=0
     for _ in $(seq 1 100); do
         if curl -sf --noproxy '*' "http://127.0.0.1:$PORT/api/health" >/dev/null 2>&1; then
             ready=1
             break
         fi
-        kill -0 "$SRV_PID" 2>/dev/null || break
+        if [ -n "$SRV_PID" ]; then
+            kill -0 "$SRV_PID" 2>/dev/null || break
+        fi
         sleep 0.05
     done
     if [ "$ready" -ne 1 ]; then
@@ -77,8 +86,19 @@ URL="http://127.0.0.1:$PORT/${PROJ:+?project=$PROJ}"
 if [ "$MODE" = "app" ]; then
     if command -v omarchy-launch-webapp >/dev/null 2>&1; then
         nohup setsid omarchy-launch-webapp "$URL" >/dev/null 2>&1 </dev/null &
+        disown -a 2>/dev/null || true
         exit 0
     fi
+    launch_detached_gui() {
+        if command -v uwsm >/dev/null 2>&1; then
+            uwsm app -- "$@" >/dev/null 2>&1 </dev/null &
+        elif command -v systemd-run >/dev/null 2>&1 && [ -n "${XDG_RUNTIME_DIR:-}" ]; then
+            systemd-run --user --quiet --collect "$@" >/dev/null 2>&1 </dev/null || nohup setsid "$@" >/dev/null 2>&1 </dev/null &
+        else
+            nohup setsid "$@" >/dev/null 2>&1 </dev/null &
+        fi
+        disown -a 2>/dev/null || true
+    }
     if command -v xdg-settings >/dev/null 2>&1; then
         DESKTOP=$(xdg-settings get default-web-browser 2>/dev/null || true)
         if [ -n "$DESKTOP" ]; then
@@ -86,7 +106,7 @@ if [ "$MODE" = "app" ]; then
             case "${BIN_CMD##*/}" in
                 *chrom*|*brave*|*vivaldi*|*edge*|*thorium*|*helium*|*opera*)
                     if command -v "$BIN_CMD" >/dev/null 2>&1; then
-                        nohup setsid "$BIN_CMD" --app="$URL" --new-window >/dev/null 2>&1 </dev/null &
+                        launch_detached_gui "$BIN_CMD" --app="$URL" --new-window
                         exit 0
                     fi
                     ;;
@@ -95,14 +115,21 @@ if [ "$MODE" = "app" ]; then
     fi
     for browser in chromium chromium-browser google-chrome google-chrome-stable brave brave-bin brave-browser brave-origin brave-origin-bin vivaldi vivaldi-stable microsoft-edge thorium-browser ungoogled-chromium; do
         if command -v "$browser" >/dev/null 2>&1; then
-            nohup setsid "$browser" --app="$URL" --new-window >/dev/null 2>&1 </dev/null &
+            launch_detached_gui "$browser" --app="$URL" --new-window
             exit 0
         fi
     done
 fi
 
-if command -v xdg-open >/dev/null 2>&1; then
-    nohup xdg-open "$URL" >/dev/null 2>&1 </dev/null &
+if command -v uwsm >/dev/null 2>&1 && command -v xdg-open >/dev/null 2>&1; then
+    uwsm app -- xdg-open "$URL" >/dev/null 2>&1 </dev/null &
+    disown -a 2>/dev/null || true
+elif command -v systemd-run >/dev/null 2>&1 && [ -n "${XDG_RUNTIME_DIR:-}" ] && command -v xdg-open >/dev/null 2>&1; then
+    systemd-run --user --quiet --collect xdg-open "$URL" >/dev/null 2>&1 </dev/null || nohup setsid xdg-open "$URL" >/dev/null 2>&1 </dev/null &
+    disown -a 2>/dev/null || true
+elif command -v xdg-open >/dev/null 2>&1; then
+    nohup setsid xdg-open "$URL" >/dev/null 2>&1 </dev/null &
+    disown -a 2>/dev/null || true
 elif command -v open >/dev/null 2>&1; then
     open "$URL"
 else

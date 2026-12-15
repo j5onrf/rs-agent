@@ -24,6 +24,8 @@
   "heading_tracking": "-0.02em",
   "line_height": "1.6",
   "chat_width": "976px",
+  "scrollbar": "rail",
+  "hud_pills": "off",
   "composer_mode": "full",
   "hover": "#2e3033",
   "composer_border": "transparent",
