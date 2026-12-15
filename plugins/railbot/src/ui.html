@@ -4098,6 +4098,29 @@ function renderModalTab() {
         } catch (err) { alert(err.message); await loadState(); }
       });
     };
+    const fmKeys = [
+      ["description", "Short tagline shown under the profile"],
+      ["ctx", "Context ceiling override (e.g. 64k, 65536, 1m)"],
+      ["reasoning_budget", "Tokens (0-10000) or tier (low..xhigh)"],
+      ["core4 / purebash", "true — 4-tool or single run_command schema"],
+      ["adapters", "true — heal JSON, paths & gutters for local models"],
+      ["memory", "true — inject .rs/memory.md into system prompt"],
+      ["delegate", "true — attach delegate_task sub-agent (del)"],
+      ["mcp / mcp_tools", "Attach MCP server(s) and optional tool allowlist"],
+      ["provider", "Pin a provider slot for this profile"],
+      ["collaborators / call_mode", "Peer /call targets and mode (none, last_turn, full)"]
+    ];
+    const fmBox = document.createElement("details");
+    fmBox.className = "setting-row";
+    fmBox.style.display = "block";
+    fmBox.innerHTML = `<summary style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;list-style:none;">
+        <div><strong>Frontmatter Keys</strong><div class="muted">Optional YAML keys for <code>profiles/*.md</code></div></div>
+        <span class="muted" style="font-size:11px;">Reference ▾</span>
+      </summary>
+      <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:11.5px;align-items:baseline;">
+        ${fmKeys.map(([k, d]) => `<code style="white-space:nowrap;">${esc(k)}</code><span class="muted">${esc(d)}</span>`).join("")}
+      </div>`;
+    pane.appendChild(fmBox);
   } else if (ACTIVE_TAB === "skills") {
     const active = STATE.active_project.active_skills || [];
     pane.innerHTML = `<div><div style="font-weight:600">Skills (${active.length} active)</div><div class="muted">Attached skills are injected into the system prompt for the next turn.</div></div><input class="skills-filter" id="modal-skills-filter" placeholder="Filter skills..." value="${esc(skillFilter)}" /><div id="modal-skills-list" style="display:flex;flex-direction:column;gap:8px;"></div>`;

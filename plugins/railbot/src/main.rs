@@ -495,32 +495,6 @@ fn parse_botpack_json(raw: &str, url: Option<&str>) -> Result<(Value, Option<Str
     Ok((out, single_id))
 }
 
-async fn cached_multi_local(http: &reqwest::Client, local_port: u16) -> bool {
-    static CACHE: std::sync::OnceLock<std::sync::Mutex<Option<(Instant, u16, bool)>>> = std::sync::OnceLock::new();
-    let lock = CACHE.get_or_init(|| std::sync::Mutex::new(None));
-    if let Ok(g) = lock.lock() {
-        if let Some((ts, port, val)) = *g {
-            if port == local_port && ts.elapsed() < std::time::Duration::from_secs(5) {
-                return val;
-            }
-        }
-    }
-    let m_url = format!("http://127.0.0.1:{local_port}/v1/models");
-    let val = match http.get(&m_url).timeout(std::time::Duration::from_millis(100)).send().await {
-        Ok(resp) if resp.status().is_success() => resp
-            .json::<Value>()
-            .await
-            .ok()
-            .and_then(|v| v.get("data")?.as_array().map(|a| a.len() > 1))
-            .unwrap_or(false),
-        _ => false,
-    };
-    if let Ok(mut g) = lock.lock() {
-        *g = Some((Instant::now(), local_port, val));
-    }
-    val
-}
-
 fn load_botpack(path: &Path) -> Value {
     type BpCache = Option<(PathBuf, Option<std::time::SystemTime>, u64, Value)>;
     static CACHE: std::sync::OnceLock<std::sync::Mutex<BpCache>> = std::sync::OnceLock::new();
@@ -1365,14 +1339,17 @@ fn format_mcp_hud(part: &str) -> String {
 }
 
 fn rail_hud_summary(prof: &Profile, is_agent: bool) -> String {
-    let mut p = prof.clone();
-    p.reasoning_budget = None;
-    p.hud_summary(is_agent)
-        .split(" · ")
-        .filter(|part| is_agent || (*part != "no tools" && *part != "pure chat"))
-        .map(|part| if part.starts_with("mcp:") { format_mcp_hud(part) } else { part.to_string() })
-        .collect::<Vec<_>>()
-        .join(" · ")
+    if !is_agent {
+        return String::new();
+    }
+    let mut parts = Vec::new();
+    if prof.delegate {
+        parts.push("del".to_string());
+    }
+    if !prof.mcp_servers.is_empty() {
+        parts.push(format_mcp_hud(&format!("mcp:{}", prof.mcp_servers.join(","))));
+    }
+    parts.join(" · ")
 }
 
 fn reasoning_to_string(r: &Option<ReasoningSetting>) -> String {
@@ -4940,8 +4917,6 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
             )
         };
 
-        let multi_local =
-            if rail_cfg.local_script.is_some() { true } else { cached_multi_local(&app.http, get_local_port()).await };
         let ap_prof = sess_val["profile_name"].as_str().unwrap_or("chat").to_string();
         let provider = resolve_active_project_provider(
             &app.root,
@@ -5008,8 +4983,7 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
                     "project_rescue": rail_cfg.project_rescue,
                     "trust_all": rail_cfg.trust_all,
                     "model_projects": rail_cfg.model_projects,
-                    "model_unlinked": rail_cfg.model_unlinked,
-                    "local_hud": multi_local
+                    "model_unlinked": rail_cfg.model_unlinked
                 }
             }),
         )
@@ -7782,15 +7756,15 @@ mod tests {
     }
 
     #[test]
-    fn test_rail_hud_summary_omits_reasoning_budget() {
-        let agent = Profile::parse("---\nadapters: true\nreasoning_budget: 350\n---\nhi");
-        assert_eq!(rail_hud_summary(&agent, true), "adp");
-        let mcp = Profile::parse("---\nmcp: browser, web\nmemory: true\n---\nhi");
-        assert_eq!(rail_hud_summary(&mcp, true), "mem · mcp");
-        let chat = Profile::parse("---\nreasoning_budget: 250\n---\nhi");
+    fn test_rail_hud_summary_keeps_del_and_mcp_only() {
+        let agent = Profile::parse("---\ncore4: true\nadapters: true\nmemory: true\nreasoning_budget: 350\n---\nhi");
+        assert_eq!(rail_hud_summary(&agent, true), "");
+        let del_mcp = Profile::parse("---\ndelegate: true\nmcp: browser, web\nmemory: true\n---\nhi");
+        assert_eq!(rail_hud_summary(&del_mcp, true), "del · mcp");
+        let single_mcp = Profile::parse("---\nmcp: kanzo\nadapters: true\n---\nhi");
+        assert_eq!(rail_hud_summary(&single_mcp, true), "kan");
+        let chat = Profile::parse("---\ndelegate: true\nmcp: kanzo\nreasoning_budget: 250\n---\nhi");
         assert_eq!(rail_hud_summary(&chat, false), "");
-        let chat_mem = Profile::parse("---\nmemory: true\n---\nhi");
-        assert_eq!(rail_hud_summary(&chat_mem, false), "mem");
     }
     #[test]
     fn test_active_project_collabs_drops_deleted_and_hidden_projects() {
