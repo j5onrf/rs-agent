@@ -65,9 +65,11 @@ export T3CODE_HOME="${T3CODE_HOME:-$HOME/.t3}"
 
 cd "$TARGET_WORKSPACE"
 
-# Web Mode: Starts headless server via AppImage --web
+# Web Mode: Run T3 CLI web server (opens in browser) when available, else AppImage --web
 if [[ "$MODE" == "web" ]]; then
-    if [[ -d "$T3_BIN" && "$(uname -s)" == "Darwin" ]]; then
+    if [[ -n "$T3_CLI" && -x "$T3_CLI" ]]; then
+        exec "$T3_CLI" --mode web "$TARGET_WORKSPACE"
+    elif [[ -d "$T3_BIN" && "$(uname -s)" == "Darwin" ]]; then
         open -a "$T3_BIN" --args --web "$TARGET_WORKSPACE"
         exit 0
     else

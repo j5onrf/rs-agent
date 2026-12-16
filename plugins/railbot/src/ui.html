@@ -213,6 +213,8 @@
   .proj-item { padding: 5px 8px; border-radius: 6px; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 3px; border: 1px solid transparent; }
   .proj-item:hover { background: var(--hover); }
   .proj-item.active { background: var(--active-bg, var(--user-bg)); border-color: var(--active-border, var(--user-border)); }
+  .swarm-btn-merge { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+  .swarm-btn-drop:hover { color: var(--err-text); border-color: rgba(239,68,68,.45); }
   .proj-left { display: flex; align-items: center; gap: 9px; min-width: 0; flex: 1; min-height: 18px; }
   .proj-badge { width: 18px; height: 18px; border-radius: 4px; background: var(--card); border: 1px solid var(--border); color: var(--icon-color, var(--muted)); font-size: 9.5px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; text-transform: uppercase; }
   .proj-badge.bot { border-radius: 999px; border-color: transparent; }
@@ -1318,7 +1320,7 @@ function showBotIcons(cfg) {
 }
 
 function isBotMode() {
-  return STATE?.ui_prefs?.bot_mode !== false;
+  return STATE?.ui_prefs?.bot_mode === true;
 }
 
 function isVoiceEnabled() {
@@ -1927,12 +1929,35 @@ function getPeerLinkInfo(ap, cols) {
 }
 
 
+const SWARM_COLORS = ["#60a5fa", "#a78bfa", "#34d399", "#fbbf24", "#f472b6", "#38bdf8"];
+function swarmColor(sw) {
+  return SWARM_COLORS[(sw?.color || 0) % SWARM_COLORS.length];
+}
+function swarmIconSvg(isMaster, size = 14, color = "currentColor") {
+  return isMaster
+    ? `<svg width="${size}" height="${size}" viewBox="0 0 16 16" fill="none" stroke="${color}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="3.5" r="2"/><circle cx="3.5" cy="12" r="2"/><circle cx="12.5" cy="12" r="2"/><path d="M7 5.2 4.5 10.2M9 5.2l2.5 5"/></svg>`
+    : `<svg width="${size}" height="${size}" viewBox="0 0 16 16" fill="none" stroke="${color}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="4.5" cy="3.5" r="1.8"/><circle cx="4.5" cy="12.5" r="1.8"/><circle cx="11.5" cy="6.5" r="1.8"/><path d="M4.5 5.3v5.4M4.5 9c3 0 7-.5 7-0.7"/></svg>`;
+}
+async function finishSwarmWorker(name, action) {
+  if (action === "discard") {
+    const sw = STATE?.ui_prefs?.project_swarms?.[name];
+    const brInfo = sw?.branch ? ` (branch '${sw.branch}')` : "";
+    if (!confirm(`Discard worktree '${name}'${brInfo}?\n\nAll unmerged edits in this worker will be permanently deleted.`)) return;
+  }
+  try {
+    const res = await api("/api/swarm/finish", { name, action });
+    await loadState(res.master || "chat");
+  } catch (err) { alert(err.message); }
+}
+
 function renderTopbarProfile(ap) {
   if (!ap) return;
   const dispName = projDisplay(ap.name);
   const hudParts = String(ap.hud_summary || "").split(" · ").filter(Boolean);
   const cols = (ap.is_agent && isBotMode() && Array.isArray(ap.collaborators)) ? ap.collaborators : [];
   const peerInfo = getPeerLinkInfo(ap, cols);
+  const sw = STATE?.ui_prefs?.project_swarms?.[ap.name] || null;
+  const isSwarmWorker = Boolean(sw && sw.branch);
 
   const projHtml = `<strong>${esc(dispName)}</strong>`;
   $("tb-proj").innerHTML = projHtml;
@@ -1958,7 +1983,21 @@ function renderTopbarProfile(ap) {
     };
     tp.appendChild(peerSpan);
   }
-  tp.style.display = (hudParts.length || peerInfo) ? "inline-flex" : "none";
+  if (isSwarmWorker) {
+    const mBtn = document.createElement("span");
+    mBtn.className = "tb-hud-chip swarm-btn-merge";
+    mBtn.textContent = `merge → ${projDisplay(sw.master)}`;
+    mBtn.title = `Squash-merge branch '${sw.branch}' into '${sw.master}' and remove worktree`;
+    mBtn.onclick = () => finishSwarmWorker(ap.name, "merge");
+    tp.appendChild(mBtn);
+    const dBtn = document.createElement("span");
+    dBtn.className = "tb-hud-chip swarm-btn-drop";
+    dBtn.textContent = "discard";
+    dBtn.title = `Discard worktree '${ap.name}' and delete '${sw.branch}'`;
+    dBtn.onclick = () => finishSwarmWorker(ap.name, "discard");
+    tp.appendChild(dBtn);
+  }
+  tp.style.display = (hudParts.length || peerInfo || isSwarmWorker) ? "inline-flex" : "none";
   $("tb-proj").removeAttribute("title");
   $("tb-proj-mini").removeAttribute("title");
   tp.removeAttribute("title");
@@ -2056,18 +2095,28 @@ function renderAll() {
     plist.innerHTML = `<div class="muted" style="padding:10px 8px;display:flex;flex-direction:column;gap:6px;"><span>No visible projects.</span><button class="btn btn-sm" id="btn-empty-proj-mgr">Manage Projects</button></div>`;
     $("btn-empty-proj-mgr").onclick = () => openSettings("projects");
   }
+  const swarmsMap = STATE.ui_prefs?.project_swarms || {};
   shownProjects.forEach((p) => {
+    const sw = swarmsMap[p.name] || null;
+    const swColor = sw ? swarmColor(sw) : "";
+    const isSwMaster = Boolean(sw && !sw.branch);
     const el = document.createElement("div");
-    el.className = "proj-item" + (p.name === ap.name ? " active" : "");
+    el.className = "proj-item" + (p.name === ap.name ? " active" : "") + (sw ? " swarm-item" : "");
+    if (swColor) el.style.setProperty("--swarm-c", swColor);
     el.dataset.proj = p.name;
     const dname = projDisplay(p.name);
     const customDesc = STATE.ui_prefs?.project_descriptions?.[p.name] || "";
     const profileDesc = STATE.profile_descriptions?.[p.profile_name] || "";
     const shownRaw = customDesc || (showDesc ? profileDesc : "");
     const pDesc = shortDesc(shownRaw);
-    const badgeHtml = iconsOn
-      ? `<span class="proj-badge bot${pDesc ? " lg" : ""}">${botSvg(p.name, pDesc ? 32 : 12)}</span>`
-      : `<span class="proj-badge rail-only">${esc(dname.slice(0, 1))}</span>`;
+    const swIconCol = swColor ? `color-mix(in srgb, ${swColor} 78%, var(--text))` : "currentColor";
+    const subTxt = isSwMaster ? (pDesc ? `${pDesc} · master` : "master") : pDesc;
+    const hasCustomBot = Boolean(STATE?.ui_prefs?.project_bots?.[p.name]);
+    const badgeHtml = (sw && !hasCustomBot)
+      ? `<span class="proj-badge bot${subTxt ? " lg" : ""}" style="color:${swIconCol};">${swarmIconSvg(isSwMaster, subTxt ? 22 : 14, swIconCol)}</span>`
+      : (iconsOn
+        ? `<span class="proj-badge bot${subTxt ? " lg" : ""}"${sw ? ` style="color:${swIconCol};"` : ""}>${botSvg(p.name, subTxt ? 32 : 12)}</span>`
+        : `<span class="proj-badge rail-only"${sw ? ` style="color:${swIconCol};"` : ""}>${esc(dname.slice(0, 1))}</span>`);
     const callBtn = isBotMode() && p.name !== ap.name
       ? `<button type="button" class="proj-call" title="Call ${esc(dname)}"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 3.5h11v7.5h-6l-3 2.5V11H2.5z"/></svg></button>`
       : "";
@@ -2076,8 +2125,8 @@ function renderAll() {
       : (p.file_count > 0
         ? `<button class="proj-del" title="Delete ${p.file_count} file(s)"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5h11"/><path d="M6 2.5h4"/><path d="M4.5 4.5l.7 9h5.6l.7-9"/></svg></button>`
         : "");
-    const nameHtml = pDesc
-      ? `<span class="proj-meta"><span class="proj-name">${esc(dname)}</span><span class="proj-sub" title="${esc(shownRaw)}">${esc(pDesc)}</span></span>`
+    const nameHtml = subTxt
+      ? `<span class="proj-meta"><span class="proj-name">${esc(dname)}</span><span class="proj-sub" title="${esc(shownRaw || subTxt)}">${esc(subTxt)}</span></span>`
       : `<span class="proj-name">${esc(dname)}</span>`;
     el.innerHTML = `<div class="proj-left">${badgeHtml}${nameHtml}</div><div class="proj-acts">${callBtn}${delBtn}<span class="proj-status"></span><span class="proj-dot ${p.dirty ? "dirty" : ""}"></span></div>`;
     el.onclick = () => { hc.classList.remove("open"); loadState(p.name); };
@@ -2135,7 +2184,16 @@ function renderAll() {
         botRows = rows.join("");
       }
 
-      showHoverCard(el, `<div class="ph-top"><span>${esc(dname)}</span></div><div class="ph-row"><span>Profile</span><span>${esc(p.profile_name)}</span></div><div class="ph-row"><span>Workspace</span><span>${filesTxt}</span></div>${extRow}${botRows}${gitRow}`, false, 160);
+      let swarmRow = "";
+      if (sw) {
+        if (isSwMaster) {
+          const wCount = Object.values(swarmsMap).filter((x) => x.master === p.name && x.branch).length;
+          swarmRow = `<div class="ph-row"><span>Swarm</span><span style="color:${swColor};font-weight:600;">Master (${wCount} worker${wCount === 1 ? "" : "s"})</span></div>`;
+        } else {
+          swarmRow = `<div class="ph-row"><span>Swarm</span><span style="color:${swColor};">Worker → ${esc(sw.master)}</span></div>`;
+        }
+      }
+      showHoverCard(el, `<div class="ph-top"><span>${esc(dname)}</span></div><div class="ph-row"><span>Profile</span><span>${esc(p.profile_name)}</span></div><div class="ph-row"><span>Workspace</span><span>${filesTxt}</span></div>${extRow}${swarmRow}${botRows}${gitRow}`, false, 160);
     };
     el.onmouseleave = () => hc.classList.remove("open");
     plist.appendChild(el);
@@ -3648,6 +3706,44 @@ function renderModalTab() {
     $("btn-proj-show-all").onclick = () => patchProjPrefs({ hidden_projects: [] });
     $("btn-proj-hide-all").onclick = () => patchProjPrefs({ hidden_projects: STATE.projects.map((p) => p.name).filter((n) => n !== "chat") });
 
+    const profOpts = (STATE.profiles || ["chat"]).filter((x) => x !== "chat");
+    const optsFor = (idx) => (profOpts.length ? profOpts : ["chat"])
+      .map((pr, i) => `<option value="${esc(pr)}" ${i === (idx % Math.max(1, profOpts.length)) ? "selected" : ""}>${esc(pr)}</option>`)
+      .join("");
+    const swCard = document.createElement("div");
+    swCard.className = "setting-row";
+    swCard.style.cssText = "flex-direction:column;align-items:stretch;gap:8px;";
+    swCard.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <div><strong>Swarm Git Tree</strong><div class="muted">Create 1 master git repo + 2 isolated worktree workers</div></div>
+        <button type="button" class="btn btn-primary btn-sm" id="btn-start-swarm">Start Swarm (3)</button>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+        <input id="sw-base" placeholder="base slug (e.g. app)" style="flex:1;min-width:130px;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:4px 8px;font-size:12px;" />
+        <select id="sw-p0" class="comp-select" title="Master profile">${optsFor(0)}</select>
+        <select id="sw-p1" class="comp-select" title="Worker 1 profile">${optsFor(1)}</select>
+        <select id="sw-p2" class="comp-select" title="Worker 2 profile">${optsFor(2)}</select>
+      </div>
+      <div class="muted" id="sw-err" style="color:var(--err-text);display:none;"></div>`;
+    pane.appendChild(swCard);
+    $("btn-start-swarm").onclick = async () => {
+      const base = $("sw-base").value.trim().toLowerCase();
+      const errEl = $("sw-err");
+      if (!base) { errEl.textContent = "Enter a base project name (letters, numbers, - or _)."; errEl.style.display = "block"; $("sw-base").focus(); return; }
+      errEl.style.display = "none";
+      try {
+        const res = await api("/api/swarm/create", {
+          base,
+          master_profile: $("sw-p0").value,
+          worker_profiles: [$("sw-p1").value, $("sw-p2").value],
+        });
+        $("modal-settings").classList.remove("open");
+        await loadState(res.master || base);
+      } catch (err) {
+        errEl.textContent = err.message;
+        errEl.style.display = "block";
+      }
+    };
+
     const dl = document.createElement("datalist");
     dl.id = "proj-labels-dl";
     dl.innerHTML = allLabels.map((l) => `<option value="${esc(l)}"></option>`).join("");
@@ -3733,12 +3829,34 @@ function renderModalTab() {
         ${descLineHtml}
         <div class="proj-tags"></div>
       </div>
-      <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+      <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+        ${(() => {
+          const sw = STATE.ui_prefs?.project_swarms?.[p.name];
+          if (sw && sw.branch) {
+            return `<button type="button" class="btn btn-sm btn-primary btn-sw-merge" title="Merge into ${esc(sw.master)}">Merge</button><button type="button" class="btn btn-sm btn-danger btn-sw-drop" title="Discard worktree">Discard</button>`;
+          }
+          if (p.has_git && p.name !== "chat") {
+            return `<button type="button" class="btn btn-sm btn-sw-fork" title="Fork a new git worktree worker from ${esc(p.name)}">+ Fork</button>`;
+          }
+          return "";
+        })()}
         ${isBotMode() ? `<select class="comp-select proj-prov" title="Peer provider used when calling this bot" style="max-width:148px;font-size:11px;">
           ${opts.map(([id, lbl]) => `<option value="${esc(id)}" ${curProv === id ? "selected" : ""}>${esc(lbl)}</option>`).join("")}
         </select>` : ""}
         <button class="switch ${isVis ? "on" : ""}"></button>
       </div>`;
+      const swMergeBtn = row.querySelector(".btn-sw-merge");
+      if (swMergeBtn) swMergeBtn.onclick = () => finishSwarmWorker(p.name, "merge");
+      const swDropBtn = row.querySelector(".btn-sw-drop");
+      if (swDropBtn) swDropBtn.onclick = () => finishSwarmWorker(p.name, "discard");
+      const swForkBtn = row.querySelector(".btn-sw-fork");
+      if (swForkBtn) swForkBtn.onclick = async () => {
+        try {
+          const res = await api("/api/swarm/fork", { master: p.name });
+          $("modal-settings").classList.remove("open");
+          await loadState(res.worker || p.name);
+        } catch (err) { alert(err.message); }
+      };
 
       const editDesc = (anchorEl) => {
         const inp = document.createElement("input");
@@ -4036,7 +4154,20 @@ function renderModalTab() {
   } else if (ACTIVE_TAB === "profiles") {
     const ap = STATE.active_project;
     const locked = ap.name === "chat";
+    const botOn = isBotMode();
     pane.innerHTML = `<div style="font-weight:600">Workspace Profile</div><div class="muted">${locked ? "The base <code>chat</code> workspace is locked to the <code>chat</code> profile." : "Select which profile in <code>profiles/*.md</code> drives the active project."}</div>`;
+    const botRow = document.createElement("div");
+    botRow.className = "setting-row";
+    botRow.innerHTML = `<div><strong>Peer Bots (/call)</strong><div class="muted">Enable multi-agent consultation, /call commands, and collaborator links</div></div>
+      <button type="button" class="switch ${botOn ? "on" : ""}" id="prof-bot-mode-switch" role="switch" aria-checked="${botOn}"></button>`;
+    pane.appendChild(botRow);
+    $("prof-bot-mode-switch").onclick = async () => {
+      try {
+        const res = await api("/api/settings/ui", { bot_mode: !botOn });
+        if (STATE?.ui_prefs) STATE.ui_prefs.bot_mode = res.bot_mode;
+      } catch {}
+      await loadState(); renderModalTab();
+    };
     if (!locked) {
       const siblings = (STATE.projects || []).filter((p) => p.name !== ap.name && p.name !== "chat");
       const rawRescue = STATE.ui_prefs?.project_rescue?.[ap.name] || "";
@@ -4527,7 +4658,7 @@ function renderModalTab() {
     const curLr = normLr(ap.leftRail), curRr = normLr(ap.rightRail);
     const panelRow = document.createElement("div");
     panelRow.className = "setting-row";
-    panelRow.innerHTML = `<div><strong>Panels &amp; Bots</strong><div class="muted">Sidebar density, icon bars, diff view, and /call peer bots</div></div>
+    panelRow.innerHTML = `<div><strong>Panels</strong><div class="muted">Sidebar density, icon bars, and diff view</div></div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;align-items:center;">
         <button class="btn btn-sm" id="btn-desc">Sidebar: ${ap.showDesc !== false ? "Detailed" : "Compact"}</button>
         <select id="ap-left-rail" class="comp-select">
@@ -4541,20 +4672,12 @@ function renderModalTab() {
           <option value="always" ${curRr==="always"?"selected":""}>Right Bar: Always</option>
         </select>
         <button class="btn btn-sm" id="btn-diff">Diffs: ${curDv === "inline" ? "Inline" : "Sidebar"}</button>
-        <button class="btn btn-sm" id="btn-bot-features">/call Bots: ${isBotMode() ? "On" : "Off"}</button>
       </div>`;
     pane.appendChild(panelRow);
     $("btn-desc").onclick = () => { applyAppearance({ showDesc: ap.showDesc === false }); renderAll(); renderModalTab(); };
     $("ap-left-rail").onchange = (e) => { applyAppearance({ leftRail: e.target.value }); renderModalTab(); };
     $("ap-right-rail").onchange = (e) => { applyAppearance({ rightRail: e.target.value }); renderModalTab(); };
     $("btn-diff").onclick = () => { applyAppearance({ diffView: curDv === "inline" ? "sidebar" : "inline" }); renderAll(); renderModalTab(); };
-    $("btn-bot-features").onclick = async () => {
-      try {
-        const res = await api("/api/settings/ui", { bot_mode: !isBotMode() });
-        if (STATE?.ui_prefs) STATE.ui_prefs.bot_mode = res.bot_mode;
-      } catch {}
-      await loadState(); renderModalTab();
-    };
 
     const chatRow = document.createElement("div");
     chatRow.className = "setting-row";

@@ -1132,6 +1132,9 @@ pub fn build_system_prompt(profile: &Profile, workspace: &Path, is_agent: bool, 
     } else {
         profile.system_prompt.clone()
     };
+    if is_agent && workspace.join(".git").is_file() {
+        prompt.push_str("\nNote: This workspace is an isolated git worktree; RailBot handles git diff/merge on the host, so do not run git commands or inspect parent directories.");
+    }
 
     if let Some(global_rules) = crate::config::load_global_instructions() {
         prompt.push_str(&format!("\n\n---\nGLOBAL SYSTEM INSTRUCTIONS:\n{}", global_rules));
@@ -1159,6 +1162,20 @@ pub fn build_system_prompt(profile: &Profile, workspace: &Path, is_agent: bool, 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_build_system_prompt_adds_worktree_hint_only_for_git_file() {
+        let tmp = std::env::temp_dir().join(format!("rs_prof_wt_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(tmp.join("wt")).unwrap();
+        fs::create_dir_all(tmp.join("repo/.git")).unwrap();
+        fs::write(tmp.join("wt/.git"), "gitdir: ../repo/.git/worktrees/wt\n").unwrap();
+        let prof = Profile::parse("ROLE: Coder.");
+        assert!(build_system_prompt(&prof, &tmp.join("wt"), true, &[]).contains("isolated git worktree"));
+        assert!(!build_system_prompt(&prof, &tmp.join("repo"), true, &[]).contains("isolated git worktree"));
+        assert!(!build_system_prompt(&prof, &tmp.join("wt"), false, &[]).contains("isolated git worktree"));
+        let _ = fs::remove_dir_all(&tmp);
+    }
 
     #[test]
     fn test_profile_parses_cloud_effort_and_core4() {

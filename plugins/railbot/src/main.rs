@@ -27,10 +27,6 @@ use rs_agent::ui::format_endpoint;
 
 const UI_HTML: &str = include_str!("ui.html");
 
-fn default_true() -> bool {
-    true
-}
-
 fn is_false(b: &bool) -> bool {
     !*b
 }
@@ -42,11 +38,20 @@ struct ActionItem {
     desc: String,
 }
 
+#[derive(Clone, Serialize, Deserialize, PartialEq, Eq)]
+struct SwarmLink {
+    master: String,
+    #[serde(default)]
+    branch: String,
+    #[serde(default)]
+    color: u8,
+}
+
 #[derive(Clone, Serialize, Deserialize)]
 struct RailConfig {
     #[serde(default)]
     show_right_panel: bool,
-    #[serde(default = "default_true")]
+    #[serde(default)]
     bot_mode: bool,
     #[serde(default)]
     voice_enabled: bool,
@@ -76,6 +81,8 @@ struct RailConfig {
     project_roots: HashMap<String, Vec<String>>,
     #[serde(default, skip_serializing_if = "HashMap::is_empty")]
     project_rescue: HashMap<String, String>,
+    #[serde(default, skip_serializing_if = "HashMap::is_empty")]
+    project_swarms: HashMap<String, SwarmLink>,
     #[serde(default, skip_serializing_if = "is_false")]
     trust_all: bool,
     #[serde(default, skip_serializing_if = "HashMap::is_empty")]
@@ -90,7 +97,7 @@ impl Default for RailConfig {
     fn default() -> Self {
         Self {
             show_right_panel: false,
-            bot_mode: true,
+            bot_mode: false,
             voice_enabled: false,
             last_project: None,
             hidden_projects: Vec::new(),
@@ -105,6 +112,7 @@ impl Default for RailConfig {
             project_security: HashMap::new(),
             project_roots: HashMap::new(),
             project_rescue: HashMap::new(),
+            project_swarms: HashMap::new(),
             trust_all: false,
             model_projects: HashMap::new(),
             model_unlinked: Vec::new(),
@@ -3053,6 +3061,139 @@ fn list_workspace_files(dir: &Path, root: &Path, include_rs: bool, out: &mut Vec
     }
 }
 
+fn run_git_cmd(dir: &Path, args: &[&str]) -> std::result::Result<String, String> {
+    let out = std::process::Command::new("git")
+        .arg("-C")
+        .arg(dir)
+        .args(args)
+        .output()
+        .map_err(|e| format!("git spawn failed: {e}"))?;
+    if out.status.success() {
+        Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
+    } else {
+        let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
+        let stdout = String::from_utf8_lossy(&out.stdout).trim().to_string();
+        Err(if !err.is_empty() {
+            err
+        } else if !stdout.is_empty() {
+            stdout
+        } else {
+            format!("git {} failed", args.first().copied().unwrap_or("cmd"))
+        })
+    }
+}
+
+fn ensure_rs_git_excluded(master_dir: &Path) {
+    let exclude = master_dir.join(".git/info/exclude");
+    if let Some(parent) = exclude.parent() {
+        let _ = fs::create_dir_all(parent);
+    }
+    let cur = fs::read_to_string(&exclude).unwrap_or_default();
+    if !cur.lines().any(|l| matches!(l.trim(), ".rs" | ".rs/")) {
+        let mut next = cur;
+        if !next.is_empty() && !next.ends_with('\n') {
+            next.push('\n');
+        }
+        next.push_str(".rs/\n");
+        let _ = atomic_write(&exclude, &next);
+    }
+}
+
+fn swarm_init_master_repo(master_dir: &Path) -> std::result::Result<(), String> {
+    fs::create_dir_all(master_dir).map_err(|e| e.to_string())?;
+    set_project_git(master_dir, true).map_err(|e| e.to_string())?;
+    ensure_rs_git_excluded(master_dir);
+    if run_git_cmd(master_dir, &["rev-parse", "--verify", "HEAD"]).is_err() {
+        run_git_cmd(
+            master_dir,
+            &["-c", "user.name=RailBot", "-c", "user.email=railbot@local", "commit", "--allow-empty", "-m", "init"],
+        )?;
+    }
+    Ok(())
+}
+
+fn swarm_spawn_worktree(master_dir: &Path, wt_dir: &Path, branch: &str) -> std::result::Result<(), String> {
+    run_git_cmd(master_dir, &["worktree", "add", "-b", branch, &wt_dir.display().to_string(), "HEAD"])?;
+    Ok(())
+}
+
+fn swarm_remove_worktree(master_dir: &Path, wt_dir: &Path, branch: &str) {
+    if master_dir.is_dir() {
+        let _ = run_git_cmd(master_dir, &["worktree", "remove", "--force", &wt_dir.display().to_string()]);
+        if !branch.is_empty() {
+            let _ = run_git_cmd(master_dir, &["branch", "-D", branch]);
+        }
+    }
+    if wt_dir.exists() {
+        let _ = fs::remove_dir_all(wt_dir);
+    }
+}
+
+fn swarm_checkpoint_master(master_dir: &Path, master_name: &str) -> std::result::Result<(), (u16, String)> {
+    ensure_rs_git_excluded(master_dir);
+    let dirty = run_git_cmd(master_dir, &["status", "--porcelain"]).map_err(|e| (500, e))?;
+    if !dirty.is_empty() {
+        run_git_cmd(master_dir, &["add", "-A"]).map_err(|e| (500, e))?;
+        let msg = format!("swarm: checkpoint {master_name}");
+        run_git_cmd(master_dir, &["-c", "user.name=RailBot", "-c", "user.email=railbot@local", "commit", "-m", &msg])
+            .map_err(|e| (500, e))?;
+    }
+    Ok(())
+}
+
+fn swarm_squash_merge_worker(
+    master_dir: &Path,
+    wt_dir: &Path,
+    worker_name: &str,
+    branch: &str,
+) -> std::result::Result<(), (u16, String)> {
+    ensure_rs_git_excluded(master_dir);
+    let wt_dirty = run_git_cmd(wt_dir, &["status", "--porcelain"]).map_err(|e| (500, e))?;
+    if !wt_dirty.is_empty() {
+        run_git_cmd(wt_dir, &["add", "-A"]).map_err(|e| (500, e))?;
+        let msg = format!("swarm: {worker_name}");
+        run_git_cmd(wt_dir, &["-c", "user.name=RailBot", "-c", "user.email=railbot@local", "commit", "-m", &msg])
+            .map_err(|e| (500, e))?;
+    }
+    let ahead = run_git_cmd(master_dir, &["rev-list", "--count", &format!("HEAD..{branch}")]).map_err(|e| (500, e))?;
+    if ahead.trim() == "0" {
+        return Err((400, format!("No changes to merge in '{worker_name}'")));
+    }
+    let master_name = master_dir.file_name().and_then(|n| n.to_str()).unwrap_or("master");
+    swarm_checkpoint_master(&master_dir, master_name)?;
+    if let Err(e) = run_git_cmd(master_dir, &["merge", "--squash", branch]) {
+        let _ = run_git_cmd(master_dir, &["reset", "--merge"]);
+        return Err((409, format!("Merge conflict (master left clean): {e}")));
+    }
+    let merge_msg = format!("swarm: merge {worker_name}");
+    run_git_cmd(master_dir, &["-c", "user.name=RailBot", "-c", "user.email=railbot@local", "commit", "-m", &merge_msg])
+        .map_err(|e| (500, e))?;
+    Ok(())
+}
+
+fn next_swarm_color(cfg: &RailConfig) -> u8 {
+    let used: HashSet<u8> = cfg.project_swarms.values().map(|s| s.color % 6).collect();
+    (0..6u8).find(|c| !used.contains(c)).unwrap_or((cfg.project_swarms.len() % 6) as u8)
+}
+
+fn save_profile_ws_cfg(proj_dir: &Path, prof_name: &str) -> std::result::Result<(), (u16, String)> {
+    if prof_name.is_empty() || prof_name.contains("..") {
+        return Err((400, "Invalid profile name".into()));
+    }
+    let Some(prof) = Profile::load(prof_name) else {
+        return Err((400, format!("Profile '{prof_name}' not found")));
+    };
+    let is_agent = !is_chat_profile(prof_name);
+    let cfg = WorkspaceConfig {
+        profile_name: if is_agent { prof_name.to_string() } else { "chat".into() },
+        is_agent,
+        tier: prof.tier,
+        adapters: prof.adapters,
+        delegate: prof.delegate,
+    };
+    cfg.save(proj_dir).map_err(|e| (500, e.to_string()))
+}
+
 fn set_project_git(proj_dir: &Path, enable: bool) -> Result<bool> {
     let git_path = proj_dir.join(".git");
     if enable {
@@ -4981,6 +5122,7 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
                     "project_security": rail_cfg.project_security,
                     "project_roots": rail_cfg.project_roots,
                     "project_rescue": rail_cfg.project_rescue,
+                    "project_swarms": rail_cfg.project_swarms,
                     "trust_all": rail_cfg.trust_all,
                     "model_projects": rail_cfg.model_projects,
                     "model_unlinked": rail_cfg.model_unlinked
@@ -5348,6 +5490,228 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
         return write_http_json(&mut stream, 200, &json!({ "ok": true })).await;
     }
 
+    if method == "POST" && path == "/api/swarm/create" {
+        let base = payload.get("base").and_then(|v| v.as_str()).unwrap_or("").trim().to_ascii_lowercase();
+        if !is_valid_slug(&base) || base == "chat" {
+            return write_http_err(&mut stream, 400, "Invalid swarm base slug").await;
+        }
+        let w1 = format!("{base}-1");
+        let w2 = format!("{base}-2");
+        if !is_valid_slug(&w1) || !is_valid_slug(&w2) {
+            return write_http_err(&mut stream, 400, "Swarm name too long").await;
+        }
+        let master_prof = payload.get("master_profile").and_then(|v| v.as_str()).unwrap_or("lfm3").trim().to_string();
+        let wp_arr = payload.get("worker_profiles").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+        let p1 = wp_arr.first().and_then(|v| v.as_str()).unwrap_or(&master_prof).trim().to_string();
+        let p2 = wp_arr.get(1).and_then(|v| v.as_str()).unwrap_or(&master_prof).trim().to_string();
+        let master_dir = app.root.join("projects").join(&base);
+        let w1_dir = app.root.join("projects").join(&w1);
+        let w2_dir = app.root.join("projects").join(&w2);
+        let b1 = format!("swarm/{w1}");
+        let b2 = format!("swarm/{w2}");
+
+        let setup_res: std::result::Result<u8, (u16, String)> = (|| {
+            let _guard = RAIL_CFG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+            let cfg_path = app.root.join("plugins/railbot/config.json");
+            let mut rcfg =
+                RailConfig::load_for_write(&cfg_path).map_err(|e| (500, format!("Corrupt rail config: {e}")))?;
+            for slug in [&base, &w1, &w2] {
+                if rcfg.project_paths.contains_key(slug) || app.root.join("projects").join(slug).exists() {
+                    return Err((409, format!("Project '{slug}' already exists")));
+                }
+            }
+            for prof_n in [&master_prof, &p1, &p2] {
+                if prof_n.is_empty() || prof_n.contains("..") || Profile::load(prof_n).is_none() {
+                    return Err((400, format!("Profile '{prof_n}' not found")));
+                }
+            }
+            let color = next_swarm_color(&rcfg);
+            let rollback = || {
+                swarm_remove_worktree(&master_dir, &w1_dir, &b1);
+                swarm_remove_worktree(&master_dir, &w2_dir, &b2);
+                let _ = fs::remove_dir_all(&master_dir);
+            };
+            if let Err(e) = swarm_init_master_repo(&master_dir) {
+                rollback();
+                return Err((500, e));
+            }
+            if let Err(e) = save_profile_ws_cfg(&master_dir, &master_prof) {
+                rollback();
+                return Err(e);
+            }
+            for (wt_d, br, pr) in [(&w1_dir, &b1, &p1), (&w2_dir, &b2, &p2)] {
+                if let Err(e) = swarm_spawn_worktree(&master_dir, wt_d, br) {
+                    rollback();
+                    return Err((500, e));
+                }
+                if let Err(e) = save_profile_ws_cfg(wt_d, pr) {
+                    rollback();
+                    return Err(e);
+                }
+            }
+            rcfg.project_swarms.insert(base.clone(), SwarmLink { master: base.clone(), branch: String::new(), color });
+            rcfg.project_swarms.insert(w1.clone(), SwarmLink { master: base.clone(), branch: b1.clone(), color });
+            rcfg.project_swarms.insert(w2.clone(), SwarmLink { master: base.clone(), branch: b2.clone(), color });
+            let grp: String = format!("swarm-{base}").chars().take(24).collect();
+            for slug in [&base, &w1, &w2] {
+                rcfg.project_labels.entry(slug.clone()).or_default().push(grp.clone());
+            }
+            rcfg.last_project = Some(base.clone());
+            rcfg.save(&cfg_path).map_err(|e| (500, e.to_string()))?;
+            Ok(color)
+        })();
+        let color = match setup_res {
+            Ok(c) => c,
+            Err((status, msg)) => return write_http_err(&mut stream, status, &msg).await,
+        };
+        {
+            let mut lock = app.sessions.lock().await;
+            lock.remove(&base);
+            lock.remove(&w1);
+            lock.remove(&w2);
+        }
+        *app.active_project.lock().await = base.clone();
+        return write_http_json(
+            &mut stream,
+            200,
+            &json!({ "ok": true, "master": base, "workers": [w1, w2], "color": color }),
+        )
+        .await;
+    }
+
+    if method == "POST" && path == "/api/swarm/fork" {
+        let master = payload.get("master").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+        if !is_valid_slug(&master) || master == "chat" {
+            return write_http_err(&mut stream, 400, "Invalid master project").await;
+        }
+        let prof_req = payload.get("profile").and_then(|v| v.as_str()).map(str::trim).unwrap_or("").to_string();
+
+        let fork_res: std::result::Result<(String, u8), (u16, String)> = (|| {
+            let _guard = RAIL_CFG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+            let cfg_path = app.root.join("plugins/railbot/config.json");
+            let mut rcfg =
+                RailConfig::load_for_write(&cfg_path).map_err(|e| (500, format!("Corrupt rail config: {e}")))?;
+            if let Some(existing) = rcfg.project_swarms.get(&master) {
+                if !existing.branch.is_empty() && existing.master != master {
+                    return Err((400, "Cannot fork from a worker worktree; fork from master".into()));
+                }
+            }
+            let master_dir = project_dir_in(&app.root, &rcfg, &master);
+            if !master_dir.is_dir() {
+                return Err((404, format!("Project '{master}' not found")));
+            }
+            let prof_name = if prof_req.is_empty() {
+                let ws_c = resolve_project_cfg(&app.root.join("profiles"), &master_dir, &master);
+                if ws_c.profile_name.is_empty() {
+                    "gem35".to_string()
+                } else {
+                    ws_c.profile_name
+                }
+            } else {
+                prof_req.clone()
+            };
+            if prof_name.is_empty() || prof_name.contains("..") || Profile::load(&prof_name).is_none() {
+                return Err((400, format!("Profile '{prof_name}' not found")));
+            }
+            let worker = (1..=20)
+                .map(|i| format!("{master}-{i}"))
+                .find(|s| {
+                    is_valid_slug(s)
+                        && !rcfg.project_paths.contains_key(s)
+                        && !app.root.join("projects").join(s).exists()
+                })
+                .ok_or_else(|| (409, "No available worker slot for this master".to_string()))?;
+            let wt_dir = app.root.join("projects").join(&worker);
+            let branch = format!("swarm/{worker}");
+            let color = rcfg.project_swarms.get(&master).map(|s| s.color).unwrap_or_else(|| next_swarm_color(&rcfg));
+
+            swarm_init_master_repo(&master_dir).map_err(|e| (500, e))?;
+            swarm_checkpoint_master(&master_dir, &master)?;
+            if let Err(e) = swarm_spawn_worktree(&master_dir, &wt_dir, &branch) {
+                swarm_remove_worktree(&master_dir, &wt_dir, &branch);
+                return Err((500, e));
+            }
+            if let Err(e) = save_profile_ws_cfg(&wt_dir, &prof_name) {
+                swarm_remove_worktree(&master_dir, &wt_dir, &branch);
+                return Err(e);
+            }
+            rcfg.project_swarms.entry(master.clone()).or_insert_with(|| SwarmLink {
+                master: master.clone(),
+                branch: String::new(),
+                color,
+            });
+            rcfg.project_swarms.insert(worker.clone(), SwarmLink { master: master.clone(), branch, color });
+            let grp: String = format!("swarm-{master}").chars().take(24).collect();
+            for slug in [&master, &worker] {
+                let entry = rcfg.project_labels.entry(slug.clone()).or_default();
+                if !entry.iter().any(|x| x == &grp) {
+                    entry.push(grp.clone());
+                }
+            }
+            rcfg.last_project = Some(worker.clone());
+            rcfg.save(&cfg_path).map_err(|e| (500, e.to_string()))?;
+            Ok((worker, color))
+        })();
+        let (worker, color) = match fork_res {
+            Ok(v) => v,
+            Err((status, msg)) => return write_http_err(&mut stream, status, &msg).await,
+        };
+        app.sessions.lock().await.remove(&worker);
+        *app.active_project.lock().await = worker.clone();
+        return write_http_json(
+            &mut stream,
+            200,
+            &json!({ "ok": true, "master": master, "worker": worker, "color": color }),
+        )
+        .await;
+    }
+
+    if method == "POST" && path == "/api/swarm/finish" {
+        let name = payload.get("name").and_then(|v| v.as_str()).unwrap_or("").trim();
+        let action = payload.get("action").and_then(|v| v.as_str()).unwrap_or("").trim();
+        if !is_valid_slug(name) || !matches!(action, "merge" | "discard") {
+            return write_http_err(&mut stream, 400, "Invalid swarm action or project").await;
+        }
+        let rcfg = RailConfig::load(&app.root.join("plugins/railbot/config.json"));
+        let Some(sw) = rcfg.project_swarms.get(name).cloned() else {
+            return write_http_err(&mut stream, 404, "Not a swarm worktree project").await;
+        };
+        if sw.branch.is_empty() || sw.master == name {
+            return write_http_err(&mut stream, 400, "Cannot merge or discard swarm master").await;
+        }
+        let master_dir = project_dir_in(&app.root, &rcfg, &sw.master);
+        let wt_dir = project_dir_in(&app.root, &rcfg, name);
+        if !master_dir.is_dir() || !wt_dir.is_dir() {
+            return write_http_err(&mut stream, 404, "Swarm directory missing on disk").await;
+        }
+        if action == "merge" {
+            if let Err((status, msg)) = swarm_squash_merge_worker(&master_dir, &wt_dir, name, &sw.branch) {
+                return write_http_err(&mut stream, status, &msg).await;
+            }
+        }
+        swarm_remove_worktree(&master_dir, &wt_dir, &sw.branch);
+        let cfg_res: std::result::Result<(), (u16, String)> = (|| {
+            let _guard = RAIL_CFG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+            let cfg_path = app.root.join("plugins/railbot/config.json");
+            let mut cfg = RailConfig::load_for_write(&cfg_path).map_err(|e| (500, e.to_string()))?;
+            if !sweep_rail_config(&app.root, &mut cfg, Some(name)).is_empty() {
+                cfg.save(&cfg_path).map_err(|e| (500, e.to_string()))?;
+            }
+            Ok(())
+        })();
+        if let Err((status, msg)) = cfg_res {
+            return write_http_err(&mut stream, status, &msg).await;
+        }
+        if let Some(s) = app.sessions.lock().await.remove(name) {
+            s.cancel_flag.store(true, Ordering::SeqCst);
+        }
+        let mut active = app.active_project.lock().await;
+        if *active == name {
+            *active = if master_dir.is_dir() { sw.master.clone() } else { "chat".into() };
+        }
+        return write_http_json(&mut stream, 200, &json!({ "ok": true, "master": sw.master })).await;
+    }
+
     if method == "POST" && path == "/api/project/create" {
         let name = payload.get("name").and_then(|v| v.as_str()).unwrap_or("").trim().to_ascii_lowercase();
         let prof_name = payload.get("profile").and_then(|v| v.as_str()).unwrap_or("lfm3").trim();
@@ -5495,7 +5859,15 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
         {
             return write_http_err(&mut stream, 403, "Forbidden project path").await;
         }
-        fs::remove_dir_all(&proj_dir)?;
+        if let Some(sw) = rcfg.project_swarms.get(name) {
+            if !sw.branch.is_empty() && sw.master != name {
+                let mdir = project_dir_in(&app.root, &rcfg, &sw.master);
+                swarm_remove_worktree(&mdir, &proj_dir, &sw.branch);
+            }
+        }
+        if proj_dir.exists() {
+            fs::remove_dir_all(&proj_dir)?;
+        }
         let res: std::result::Result<(), (u16, String)> = (|| {
             let _guard = RAIL_CFG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
             let cfg_path = app.root.join("plugins/railbot/config.json");
@@ -7705,7 +8077,7 @@ mod tests {
         let _ = fs::remove_dir_all(&tmp);
     }
     #[test]
-    fn test_rail_config_bot_mode_defaults_true_and_persists_false() {
+    fn test_rail_config_bot_mode_defaults_false_and_persists_true() {
         let tmp = std::env::temp_dir().join(format!("rs_rail_botmode_{}", std::process::id()));
         let _ = fs::remove_dir_all(&tmp);
         fs::create_dir_all(tmp.join("profiles")).unwrap();
@@ -7714,11 +8086,11 @@ mod tests {
         fs::create_dir_all(tmp.join("plugins/railbot")).unwrap();
 
         let p = tmp.join("plugins/railbot/config.json");
-        assert!(RailConfig::load(&p).bot_mode);
-        let mut cfg = RailConfig::default();
-        cfg.bot_mode = false;
-        cfg.save(&p).unwrap();
         assert!(!RailConfig::load(&p).bot_mode);
+        let mut cfg = RailConfig::default();
+        cfg.bot_mode = true;
+        cfg.save(&p).unwrap();
+        assert!(RailConfig::load(&p).bot_mode);
         let _ = fs::remove_dir_all(&tmp);
     }
     #[test]
@@ -7788,6 +8160,43 @@ mod tests {
         assert_eq!(active.get("gem35"), Some(&Vec::new()));
         let _ = fs::remove_dir_all(&tmp);
     }
+    #[test]
+    fn test_swarm_worktree_lifecycle_and_conflict_rollback() {
+        let tmp = std::env::temp_dir().join(format!("rs_rail_swarm_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        let master = tmp.join("projects/app");
+        let w1 = tmp.join("projects/app-1");
+        let w2 = tmp.join("projects/app-2");
+        swarm_init_master_repo(&master).unwrap();
+        fs::write(master.join("index.html"), "<h1>hi</h1>\n").unwrap();
+        run_git_cmd(&master, &["add", "index.html"]).unwrap();
+        run_git_cmd(&master, &["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-m", "base"]).unwrap();
+
+        swarm_spawn_worktree(&master, &w1, "swarm/app-1").unwrap();
+        swarm_spawn_worktree(&master, &w2, "swarm/app-2").unwrap();
+        fs::create_dir_all(w1.join(".rs")).unwrap();
+        fs::write(w1.join(".rs/config.json"), "{}").unwrap();
+        fs::write(w1.join("styles.css"), "body { color: red; }\n").unwrap();
+        fs::write(w2.join("index.html"), "<h1>conflict-a</h1>\n").unwrap();
+
+        // Worker 1 merges cleanly and .rs/config.json is never committed
+        swarm_squash_merge_worker(&master, &w1, "app-1", "swarm/app-1").unwrap();
+        swarm_remove_worktree(&master, &w1, "swarm/app-1");
+        assert!(master.join("styles.css").is_file());
+        assert!(!master.join(".rs/config.json").exists());
+        assert!(!w1.exists());
+
+        // Worker 2 conflicts with an overlapping master edit and rolls back cleanly
+        fs::write(master.join("index.html"), "<h1>conflict-b</h1>\n").unwrap();
+        run_git_cmd(&master, &["add", "index.html"]).unwrap();
+        run_git_cmd(&master, &["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-m", "master-edit"]).unwrap();
+        let err = swarm_squash_merge_worker(&master, &w2, "app-2", "swarm/app-2").unwrap_err();
+        assert_eq!(err.0, 409);
+        assert!(run_git_cmd(&master, &["status", "--porcelain"]).unwrap().is_empty());
+        swarm_remove_worktree(&master, &w2, "swarm/app-2");
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
     #[test]
     fn test_set_project_git_init_and_remove() {
         let tmp = std::env::temp_dir().join(format!("rs_rail_proj_git_{}", std::process::id()));
