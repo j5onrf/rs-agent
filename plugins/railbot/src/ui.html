@@ -155,7 +155,7 @@
   body.hud-pills .diff-pill:hover, body.hud-pills :where(.topbar) :is(.tele, .tb-hud-chip, .tb-peer-chip):hover { background: var(--hover); border-color: var(--border); }
   body.hud-pills #tb-bg-pill:hover { background: var(--hover); border-color: color-mix(in srgb, var(--cyan) 45%, var(--border)); }
   body.hud-pills :is(.topbar, .sb-top, .rs-bar) .btn-icon { background: var(--card); border-color: var(--border); color: var(--icon-color, var(--muted)); }
-  body.hud-pills :is(.topbar, .sb-top, .rs-bar) .btn-icon:hover { background: var(--hover); color: var(--text); border-color: color-mix(in srgb, var(--accent) 30%, var(--border)); }
+  body.hud-pills :is(.topbar, .sb-top, .rs-bar) .btn-icon:hover { background: var(--hover); color: var(--text); border-color: var(--border); }
   :is(.topbar, .rs-bar) .btn-icon.btn-compact-ui.on { color: var(--accent); }
   body.hud-pills.hud-pills-sq :is(.topbar, .sb-top, .rs-bar) .btn-icon { border-radius: 6px; }
   body.hud-pills.hud-pills-sq :is(#tb-proj, .diff-pill), body.hud-pills.hud-pills-sq :where(.topbar) :is(.tele, .tb-hud-chip, .tb-peer-chip) { border-radius: 6px; }
@@ -213,7 +213,7 @@
   .proj-item { padding: 5px 8px; border-radius: 6px; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 3px; border: 1px solid transparent; }
   .proj-item:hover { background: var(--hover); }
   .proj-item.active { background: var(--active-bg, var(--user-bg)); border-color: var(--active-border, var(--user-border)); }
-  .swarm-btn-merge { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+  .swarm-btn-merge { color: var(--text); }
   .swarm-btn-drop:hover { color: var(--err-text); border-color: rgba(239,68,68,.45); }
   .proj-left { display: flex; align-items: center; gap: 9px; min-width: 0; flex: 1; min-height: 18px; }
   .proj-badge { width: 18px; height: 18px; border-radius: 4px; background: var(--card); border: 1px solid var(--border); color: var(--icon-color, var(--muted)); font-size: 9.5px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; text-transform: uppercase; }
@@ -222,7 +222,7 @@
   .proj-badge.lg { width: 32px; height: 32px; font-size: 12px; }
   .proj-item:not(.active):hover .proj-badge.bot { color: var(--text); }
   .proj-item.active .proj-badge { background: var(--accent-bg); border-color: var(--accent); color: var(--accent); }
-  .proj-item.active .proj-badge.bot { border-color: transparent; }
+  .proj-item.active .proj-badge.bot { border-color: transparent; color: var(--text); }
   .proj-item.active .proj-badge.bot.lg { background: transparent; border-color: transparent; }
   .proj-name { font-weight: 500; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .proj-meta { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
@@ -380,7 +380,7 @@
   body.hud-pills:is(.left-rail-auto, .left-rail-always) .sidebar-left.hidden .proj-item:not(.active),
   body.hud-pills .rs-rail-btn:not(.active) { background: var(--card); border-color: var(--border); }
   body.hud-pills:is(.left-rail-auto, .left-rail-always) .sidebar-left.hidden .proj-item:not(.active):hover,
-  body.hud-pills .rs-rail-btn:not(.active):hover { background: var(--hover); border-color: color-mix(in srgb, var(--accent) 30%, var(--border)); color: var(--text); }
+  body.hud-pills .rs-rail-btn:not(.active):hover { background: var(--hover); border-color: var(--border); color: var(--text); }
   .rs-rail-btn.has-dot::after { content: ""; position: absolute; right: 5px; top: 5px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
   .rs-rail-sep { width: 20px; height: 1px; background: var(--border); margin: 2px 0; flex-shrink: 0; }
   #rs-rail-dsp.has-dot::after { background: var(--cyan); }
@@ -757,7 +757,7 @@
   .setting-row:hover { background: var(--card); border-color: color-mix(in srgb, var(--text) 14%, var(--border)); }
   .setting-row strong { font-weight: 500; }
   .setting-row select, .comp-select { background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; font: inherit; font-size: 12px; color: var(--text); outline: none; cursor: pointer; transition: border-color .12s, background .12s; }
-  .setting-row select:hover, .comp-select:hover { background: var(--hover); border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); }
+  .setting-row select:hover, .comp-select:hover { background: var(--hover); border-color: color-mix(in srgb, var(--text) 18%, var(--border)); }
   .setting-row select:focus, .comp-select:focus { border-color: var(--accent); }
   .setting-row.active-slot { border-color: color-mix(in srgb, var(--accent) 50%, transparent); background: var(--accent-bg); }
   .field { display: flex; flex-direction: column; gap: 5px; }
@@ -879,7 +879,7 @@
                 <div class="pop" id="pop-reasoning" role="menu"></div>
               </div>
               <div class="pop-wrap" id="sec-pop-wrap">
-                <button type="button" class="micro-pill" id="btn-sec-pill" aria-haspopup="menu" aria-expanded="false" title="Security: Zero Trust" style="gap:6px;"><span class="sec-dot"></span><span id="sec-val">Ask</span><svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4.5 6.5L8 10l3.5-3.5"/></svg></button>
+                <button type="button" class="micro-pill" id="btn-sec-pill" aria-haspopup="menu" aria-expanded="false" title="Security: Allow All" style="gap:6px;"><span class="sec-dot"></span><span id="sec-val">Auto</span><svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4.5 6.5L8 10l3.5-3.5"/></svg></button>
                 <div class="pop" id="pop-sec" role="menu"></div>
               </div>
               <button type="button" class="comp-ghost icon" id="btn-attach" aria-label="Attach file or image"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></button>
@@ -1929,14 +1929,10 @@ function getPeerLinkInfo(ap, cols) {
 }
 
 
-const SWARM_COLORS = ["#60a5fa", "#a78bfa", "#34d399", "#fbbf24", "#f472b6", "#38bdf8"];
-function swarmColor(sw) {
-  return SWARM_COLORS[(sw?.color || 0) % SWARM_COLORS.length];
-}
-function swarmIconSvg(isMaster, size = 14, color = "currentColor") {
+function swarmIconSvg(isMaster, size = 12) {
   return isMaster
-    ? `<svg width="${size}" height="${size}" viewBox="0 0 16 16" fill="none" stroke="${color}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="3.5" r="2"/><circle cx="3.5" cy="12" r="2"/><circle cx="12.5" cy="12" r="2"/><path d="M7 5.2 4.5 10.2M9 5.2l2.5 5"/></svg>`
-    : `<svg width="${size}" height="${size}" viewBox="0 0 16 16" fill="none" stroke="${color}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="4.5" cy="3.5" r="1.8"/><circle cx="4.5" cy="12.5" r="1.8"/><circle cx="11.5" cy="6.5" r="1.8"/><path d="M4.5 5.3v5.4M4.5 9c3 0 7-.5 7-0.7"/></svg>`;
+    ? `<svg width="${size}" height="${size}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="3.5" r="2"/><circle cx="3.5" cy="12" r="2"/><circle cx="12.5" cy="12" r="2"/><path d="M7 5.2 4.5 10.2M9 5.2l2.5 5"/></svg>`
+    : `<svg width="${size}" height="${size}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="4.5" cy="3.5" r="1.8"/><circle cx="4.5" cy="12.5" r="1.8"/><circle cx="11.5" cy="6.5" r="1.8"/><path d="M4.5 5.3v5.4M4.5 9c3 0 7-.5 7-0.7"/></svg>`;
 }
 async function finishSwarmWorker(name, action) {
   if (action === "discard") {
@@ -2098,25 +2094,21 @@ function renderAll() {
   const swarmsMap = STATE.ui_prefs?.project_swarms || {};
   shownProjects.forEach((p) => {
     const sw = swarmsMap[p.name] || null;
-    const swColor = sw ? swarmColor(sw) : "";
     const isSwMaster = Boolean(sw && !sw.branch);
     const el = document.createElement("div");
-    el.className = "proj-item" + (p.name === ap.name ? " active" : "") + (sw ? " swarm-item" : "");
-    if (swColor) el.style.setProperty("--swarm-c", swColor);
+    el.className = "proj-item" + (p.name === ap.name ? " active" : "");
     el.dataset.proj = p.name;
     const dname = projDisplay(p.name);
     const customDesc = STATE.ui_prefs?.project_descriptions?.[p.name] || "";
     const profileDesc = STATE.profile_descriptions?.[p.profile_name] || "";
     const shownRaw = customDesc || (showDesc ? profileDesc : "");
     const pDesc = shortDesc(shownRaw);
-    const swIconCol = swColor ? `color-mix(in srgb, ${swColor} 78%, var(--text))` : "currentColor";
-    const subTxt = isSwMaster ? (pDesc ? `${pDesc} · master` : "master") : pDesc;
     const hasCustomBot = Boolean(STATE?.ui_prefs?.project_bots?.[p.name]);
-    const badgeHtml = (sw && !hasCustomBot)
-      ? `<span class="proj-badge bot${subTxt ? " lg" : ""}" style="color:${swIconCol};">${swarmIconSvg(isSwMaster, subTxt ? 22 : 14, swIconCol)}</span>`
+    const badgeHtml = (sw && !hasCustomBot && iconsOn)
+      ? `<span class="proj-badge bot${pDesc ? " lg" : ""}">${swarmIconSvg(isSwMaster, pDesc ? 22 : 12)}</span>`
       : (iconsOn
-        ? `<span class="proj-badge bot${subTxt ? " lg" : ""}"${sw ? ` style="color:${swIconCol};"` : ""}>${botSvg(p.name, subTxt ? 32 : 12)}</span>`
-        : `<span class="proj-badge rail-only"${sw ? ` style="color:${swIconCol};"` : ""}>${esc(dname.slice(0, 1))}</span>`);
+        ? `<span class="proj-badge bot${pDesc ? " lg" : ""}">${botSvg(p.name, pDesc ? 32 : 12)}</span>`
+        : `<span class="proj-badge rail-only">${esc(dname.slice(0, 1))}</span>`);
     const callBtn = isBotMode() && p.name !== ap.name
       ? `<button type="button" class="proj-call" title="Call ${esc(dname)}"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 3.5h11v7.5h-6l-3 2.5V11H2.5z"/></svg></button>`
       : "";
@@ -2125,8 +2117,8 @@ function renderAll() {
       : (p.file_count > 0
         ? `<button class="proj-del" title="Delete ${p.file_count} file(s)"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5h11"/><path d="M6 2.5h4"/><path d="M4.5 4.5l.7 9h5.6l.7-9"/></svg></button>`
         : "");
-    const nameHtml = subTxt
-      ? `<span class="proj-meta"><span class="proj-name">${esc(dname)}</span><span class="proj-sub" title="${esc(shownRaw || subTxt)}">${esc(subTxt)}</span></span>`
+    const nameHtml = pDesc
+      ? `<span class="proj-meta"><span class="proj-name">${esc(dname)}</span><span class="proj-sub" title="${esc(shownRaw)}">${esc(pDesc)}</span></span>`
       : `<span class="proj-name">${esc(dname)}</span>`;
     el.innerHTML = `<div class="proj-left">${badgeHtml}${nameHtml}</div><div class="proj-acts">${callBtn}${delBtn}<span class="proj-status"></span><span class="proj-dot ${p.dirty ? "dirty" : ""}"></span></div>`;
     el.onclick = () => { hc.classList.remove("open"); loadState(p.name); };
@@ -2188,9 +2180,9 @@ function renderAll() {
       if (sw) {
         if (isSwMaster) {
           const wCount = Object.values(swarmsMap).filter((x) => x.master === p.name && x.branch).length;
-          swarmRow = `<div class="ph-row"><span>Swarm</span><span style="color:${swColor};font-weight:600;">Master (${wCount} worker${wCount === 1 ? "" : "s"})</span></div>`;
+          swarmRow = `<div class="ph-row"><span>Swarm</span><span>Master (${wCount} worker${wCount === 1 ? "" : "s"})</span></div>`;
         } else {
-          swarmRow = `<div class="ph-row"><span>Swarm</span><span style="color:${swColor};">Worker → ${esc(sw.master)}</span></div>`;
+          swarmRow = `<div class="ph-row"><span>Swarm</span><span>Worker → ${esc(sw.master)}</span></div>`;
         }
       }
       showHoverCard(el, `<div class="ph-top"><span>${esc(dname)}</span></div><div class="ph-row"><span>Profile</span><span>${esc(p.profile_name)}</span></div><div class="ph-row"><span>Workspace</span><span>${filesTxt}</span></div>${extRow}${swarmRow}${botRows}${gitRow}`, false, 160);
@@ -2246,7 +2238,7 @@ function renderAll() {
     secWrap.style.display = ap.is_agent ? "inline-flex" : "none";
     const trustAll = Boolean(STATE.ui_prefs?.trust_all);
     const ov = STATE.ui_prefs?.project_security?.[ap.name];
-    const curMode = ov === "zero" ? "zero" : (ov === "edits" ? "edits" : (ov === "allow" ? "allow" : (trustAll ? "global" : "zero")));
+    const curMode = ov === "zero" ? "zero" : (ov === "edits" ? "edits" : (ov === "allow" ? "allow" : (trustAll ? "global" : "allow")));
     const SEC_MODES = [
       { id: "zero", short: "Ask", label: "Zero Trust", sub: "Confirm all", desc: "Confirm edits, commands, and /sub.", warn: false },
       { id: "edits", short: "Edits", label: "Auto-accept edits", sub: "Confirm cmds", desc: "Auto-apply file edits; confirm commands & /sub.", warn: false },
@@ -3707,8 +3699,8 @@ function renderModalTab() {
     $("btn-proj-hide-all").onclick = () => patchProjPrefs({ hidden_projects: STATE.projects.map((p) => p.name).filter((n) => n !== "chat") });
 
     const profOpts = (STATE.profiles || ["chat"]).filter((x) => x !== "chat");
-    const optsFor = (idx) => (profOpts.length ? profOpts : ["chat"])
-      .map((pr, i) => `<option value="${esc(pr)}" ${i === (idx % Math.max(1, profOpts.length)) ? "selected" : ""}>${esc(pr)}</option>`)
+    const optsFor = (lbl) => `<option value="" selected>${esc(lbl)}</option>` + (profOpts.length ? profOpts : ["chat"])
+      .map((pr) => `<option value="${esc(pr)}">${esc(pr)}</option>`)
       .join("");
     const swCard = document.createElement("div");
     swCard.className = "setting-row";
@@ -3719,22 +3711,24 @@ function renderModalTab() {
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
         <input id="sw-base" placeholder="base slug (e.g. app)" style="flex:1;min-width:130px;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:4px 8px;font-size:12px;" />
-        <select id="sw-p0" class="comp-select" title="Master profile">${optsFor(0)}</select>
-        <select id="sw-p1" class="comp-select" title="Worker 1 profile">${optsFor(1)}</select>
-        <select id="sw-p2" class="comp-select" title="Worker 2 profile">${optsFor(2)}</select>
+        <select id="sw-p0" class="comp-select" title="Master profile">${optsFor("Master profile…")}</select>
+        <select id="sw-p1" class="comp-select" title="Worker 1 profile">${optsFor("Worker 1 profile…")}</select>
+        <select id="sw-p2" class="comp-select" title="Worker 2 profile">${optsFor("Worker 2 profile…")}</select>
       </div>
       <div class="muted" id="sw-err" style="color:var(--err-text);display:none;"></div>`;
     pane.appendChild(swCard);
     $("btn-start-swarm").onclick = async () => {
       const base = $("sw-base").value.trim().toLowerCase();
+      const p0 = $("sw-p0").value, p1 = $("sw-p1").value, p2 = $("sw-p2").value;
       const errEl = $("sw-err");
       if (!base) { errEl.textContent = "Enter a base project name (letters, numbers, - or _)."; errEl.style.display = "block"; $("sw-base").focus(); return; }
+      if (!p0 || !p1 || !p2) { errEl.textContent = "Select profiles for Master, Worker 1, and Worker 2."; errEl.style.display = "block"; (!p0 ? $("sw-p0") : (!p1 ? $("sw-p1") : $("sw-p2"))).focus(); return; }
       errEl.style.display = "none";
       try {
         const res = await api("/api/swarm/create", {
           base,
-          master_profile: $("sw-p0").value,
-          worker_profiles: [$("sw-p1").value, $("sw-p2").value],
+          master_profile: p0,
+          worker_profiles: [p1, p2],
         });
         $("modal-settings").classList.remove("open");
         await loadState(res.master || base);
@@ -3761,7 +3755,7 @@ function renderModalTab() {
         chip.className = "lbl-chip";
         chip.innerHTML = `<span class="lbl-name" title="Show only '${esc(lbl)}' in sidebar">${esc(lbl)}</span><button class="lbl-ren" title="Rename group">✎</button><button class="lbl-del" title="Remove group from all projects">×</button>`;
         chip.querySelector(".lbl-name").onclick = async () => {
-          const onlyOther = STATE.projects.filter((p) => (p.name === "chat" ? hiddenSet.has("chat") : !(labelsMap[p.name] || []).includes(lbl))).map((p) => p.name);
+          const onlyOther = STATE.projects.filter((p) => !(labelsMap[p.name] || []).includes(lbl)).map((p) => p.name);
           await patchProjPrefs({ hidden_projects: onlyOther });
         };
         chip.querySelector(".lbl-ren").onclick = () => {
@@ -3950,7 +3944,7 @@ function renderModalTab() {
         inp.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); commit(); } else if (e.key === "Escape") { done = true; renderModalTab(); } };
         inp.onblur = commit;
       };
-      tagsBox.appendChild(addBtn);
+      if (p.name !== "chat") tagsBox.appendChild(addBtn);
 
       if (p.has_git) {
         const gChip = document.createElement("span");
@@ -4167,6 +4161,18 @@ function renderModalTab() {
         if (STATE?.ui_prefs) STATE.ui_prefs.bot_mode = res.bot_mode;
       } catch {}
       await loadState(); renderModalTab();
+    };
+    const dspOn = Boolean(STATE?.dispatch?.enabled);
+    const dspRow = document.createElement("div");
+    dspRow.className = "setting-row";
+    dspRow.innerHTML = `<div><strong>Dispatch (dsp)</strong><div class="muted">Enable Dispatch sidebar tab, topbar pill &amp; scheduled jobs</div></div>
+      <button type="button" class="switch ${dspOn ? "on" : ""}" id="prof-dsp-switch" role="switch" aria-checked="${dspOn}"></button>`;
+    pane.appendChild(dspRow);
+    $("prof-dsp-switch").onclick = async () => {
+      const next = !Boolean(STATE?.dispatch?.enabled);
+      await dispatchApi({ action: "toggle", enabled: next });
+      if (next) switchRsTab("dsp");
+      renderModalTab();
     };
     if (!locked) {
       const siblings = (STATE.projects || []).filter((p) => p.name !== ap.name && p.name !== "chat");

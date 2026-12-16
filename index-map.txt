@@ -49,7 +49,8 @@
 #   ├── plugins/t3code/t3code-bridge
 #   ├── profiles/artcraft/photocraft-c.md - PhotoCraft Visual Engine & Automation Specialist (Cloud Model)
 #   ├── profiles/artcraft/photocraft-l.md - PhotoCraft Automation Engineer (Native MCP)
-#   ├── profiles/chat.md                 - Adaptive Conversation
+#   ├── profiles/chat.md                 - Adaptive Conversation (Swift-Qwen4)
+#   ├── profiles/chat.md.bak.20261213-231027 - Adaptive Conversation
 #   ├── profiles/flint11.md              - Recursive Flint v1.1 40B-A2.5B Autonomous Systems Architect
 #   ├── profiles/gem35.md                - Google Gemini 3.5 Flash Lite High-Speed Conversational & Systems Engineer
 #   ├── profiles/gem4.md                 - Gemini 4 Hydrogen — Autonomous Planning, Parallel Explore & Verified Engineering
@@ -61,7 +62,8 @@
 #   ├── profiles/nemo.md                 - NVIDIA Nemotron Ultra & Lightning Autonomous Systems Architect
 #   ├── profiles/purebash.md             - Pure Bash LFM Minimalist Shell Agent
 #   ├── profiles/qwen38.md               - Qwen3.8-35B-Distill (Local)
-#   ├── profiles/qwen4.md                - Qwen4 35B-A3B Autonomous Systems Engineer
+#   ├── profiles/qwen4.md                - Swift-Qwen4 35B-A3B Autonomous Systems Engineer
+#   ├── profiles/qwen4.md.bak.20261213-225546 - Qwen4 35B-A3B Autonomous Systems Engineer
 #   ├── profiles/qwen4kan.md             - Qwen4 35B-A3B Kanban Worker (mcp:kanzo)
 #   ├── profiles/sage.md                 - InternScience Sage-A1.5 35B Autonomous Systems Architect & Verification Agent
 #   ├── profiles/surogate37.md           - Surogate 3.7 35B-A3B Autonomous Systems Agent
@@ -69,14 +71,10 @@
 #   ├── projects/chat/.gitkeep
 #   ├── projects/flint/.gitkeep
 #   ├── projects/gem35/.gitkeep
-#   ├── projects/groot/.gitkeep
 #   ├── projects/inkling2a/.gitkeep
 #   ├── projects/inkling2b/.gitkeep
-#   ├── projects/lfm3/.gitkeep
 #   ├── projects/nemo/.gitkeep
 #   ├── projects/qwen38/.gitkeep
-#   ├── projects/sage/.gitkeep
-#   ├── projects/surogate37/.gitkeep
 #   ├── projects/tokenlab/.gitkeep
 #   ├── rs-context.md                    - Rs-Agent Context Router
 #   ├── rs-hook.sh                       - Rs-Agent shell hook (minimal: < 0.2ms, Bash & Zsh, macOS & Linux)
@@ -104,8 +102,6 @@
 #   ├── src/ui.rs                        - types: InputResult
 #   ├── system_instructions.md           - Global System Instructions (identical to .cursorrules or CLAUDE.md):
 #   ├── tools/eval-stack/eval-stack.py   - #!/usr/bin/env python3
-#   ├── tools/eval-stack/eval_trace_Swift-Qwen4-35B-A3B_qwen4_20261211_174745.json - "timestamp": 1797032865,
-#   ├── tools/eval-stack/eval_trace_Swift-Qwen4-35B-A3B_qwen4_20261211_180114.json - "timestamp": 1797033674,
 #   ├── tools/git-backup/Readme.md       - # Git Snapshot Backup (`git-backup`)
 #   ├── tools/git-backup/git-backup      - #!/usr/bin/env bash
 #   ├── tools/model-select/Cargo.toml    - name = "model-select"
@@ -139,19 +135,19 @@
 
 ### `plugins/railbot/src/main.rs`
 ```rust
-  L089: impl Default for RailConfig {
-    L090: fn default() -> Self;
+  L096: impl Default for RailConfig {
+    L097: fn default() -> Self;
   }
-  L6957: async fn main() -> Result<()>;
-  L6979: mod tests;
-  L8339: mod voice_tests;
-  L8530: mod reasoning_resolve_tests;
-  L8543: mod chat_cfg_tests;
-  L8586: mod atomic_perm_tests;
-  L8652: mod profile_route_tests;
-  L8693: mod noctalia_theme_tests;
-  L8720: mod theme_passthrough_tests;
-  L9369: mod dispatch_tests;
+  L7306: async fn main() -> Result<()>;
+  L7328: mod tests;
+  L8725: mod voice_tests;
+  L8916: mod reasoning_resolve_tests;
+  L8929: mod chat_cfg_tests;
+  L8972: mod atomic_perm_tests;
+  L9038: mod profile_route_tests;
+  L9079: mod noctalia_theme_tests;
+  L9106: mod theme_passthrough_tests;
+  L9757: mod dispatch_tests;
 ```
 
 ### `plugins/t3code/src/main.rs`
@@ -348,8 +344,8 @@
   L924: pub fn build_auto_profile_content(model: &str, is_local: bool) -> String;
   L1026: pub fn ensure_workspace_in_root(root: &Path, raw_model: &str, is_local: bool, check_path: bool) -> Option<String>;
   L1129: pub fn build_system_prompt(profile: &Profile, workspace: &Path, is_agent: bool, active_skills: &[String]) -> String;
-  L1159: mod tests;
-  L1299: mod list_parse_tests;
+  L1162: mod tests;
+  L1316: mod list_parse_tests;
 ```
 
 ### `src/security.rs`
