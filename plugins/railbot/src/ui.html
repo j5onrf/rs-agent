@@ -369,6 +369,13 @@
   :is(body.left-rail-auto, body.left-rail-always) .sidebar-left.hidden .proj-badge svg { width: 14px; height: 14px; }
   :is(body.left-rail-auto, body.left-rail-always) .sidebar-left.hidden .proj-item:has(.proj-status.running, .proj-status.waiting)::after { content: ""; position: absolute; right: 4px; top: 4px; width: 6px; height: 6px; border-radius: 50%; background: var(--cyan); }
   :is(body.left-rail-auto, body.left-rail-always) .sidebar-left.hidden .proj-item:has(.proj-status.waiting)::after { background: var(--warn-text, var(--accent)); }
+  .proj-empty { padding: 10px 8px; display: flex; flex-direction: column; gap: 6px; }
+  .proj-empty-ico { display: none; }
+  :is(body.left-rail-auto, body.left-rail-always) .sidebar-left.hidden .proj-empty { padding: 4px 0; align-items: center; width: 100%; }
+  :is(body.left-rail-auto, body.left-rail-always) .sidebar-left.hidden .proj-empty-msg { display: none; }
+  :is(body.left-rail-auto, body.left-rail-always) .sidebar-left.hidden .proj-empty-btn { width: 34px; height: 34px; padding: 0; margin: 0 auto; justify-content: center; border-radius: 6px; }
+  :is(body.left-rail-auto, body.left-rail-always) .sidebar-left.hidden .proj-empty-lbl { display: none; }
+  :is(body.left-rail-auto, body.left-rail-always) .sidebar-left.hidden .proj-empty-ico { display: inline-flex; }
   :is(body.left-rail-auto, body.left-rail-always) .sidebar-left.hidden .sb-foot { width: 100%; justify-content: center; padding: 6px 0 8px; }
   :is(body.left-rail-auto, body.left-rail-always) .sidebar-left.hidden .sb-foot .btn-icon { opacity: 1; }
   :is(body.right-rail-auto, body.right-rail-always) .sidebar-right.hidden .rs-rail { display: flex; flex: 1; width: 100%; flex-direction: column; align-items: center; padding: 6px 4px; gap: 4px; overflow-y: auto; }
@@ -1229,56 +1236,9 @@
   </div>
 </div>
 
-<div class="modal-backdrop" id="modal-confirm">
-  <div class="modal" style="width:420px;height:auto;">
-    <div class="modal-head">
-      <span id="mc-title">Confirm</span>
-      <button type="button" class="btn btn-sm btn-icon" id="btn-close-confirm" aria-label="Close">✕</button>
-    </div>
-    <div class="modal-pane" style="gap:12px;">
-      <div id="mc-body" style="font-size:13px;line-height:1.45;white-space:pre-line;"></div>
-      <div style="display:flex;justify-content:flex-end;gap:8px;">
-        <button type="button" class="btn btn-sm" id="btn-mc-cancel">Cancel</button>
-        <button type="button" class="btn btn-sm btn-danger" id="btn-mc-ok">Delete</button>
-      </div>
-    </div>
-  </div>
-</div>
-
 <script>
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-function askConfirm(title, message, okLabel = "Delete") {
-  return new Promise((resolve) => {
-    const bd = $("modal-confirm");
-    if (!bd) { resolve(false); return; }
-    $("mc-title").textContent = title;
-    $("mc-body").textContent = message;
-    const okBtn = $("btn-mc-ok");
-    const cancelBtn = $("btn-mc-cancel");
-    const closeBtn = $("btn-close-confirm");
-    okBtn.textContent = okLabel;
-    const finish = (val) => {
-      bd.classList.remove("open");
-      okBtn.onclick = null;
-      cancelBtn.onclick = null;
-      closeBtn.onclick = null;
-      bd.onclick = null;
-      document.removeEventListener("keydown", onKey, true);
-      resolve(val);
-    };
-    const onKey = (e) => {
-      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); finish(false); }
-    };
-    okBtn.onclick = () => finish(true);
-    cancelBtn.onclick = () => finish(false);
-    closeBtn.onclick = () => finish(false);
-    bd.onclick = (e) => { if (e.target === bd) finish(false); };
-    document.addEventListener("keydown", onKey, true);
-    bd.classList.add("open");
-    cancelBtn.focus();
-  });
-}
 let STATE = null;
 let ACTIVE_TAB = "providers";
 const LIVE_STREAMS = new Map();
@@ -1982,7 +1942,7 @@ async function finishSwarmWorker(name, action) {
   if (action === "discard") {
     const sw = STATE?.ui_prefs?.project_swarms?.[name];
     const brInfo = sw?.branch ? ` (branch '${sw.branch}')` : "";
-    if (!(await askConfirm("Discard Worktree", `Discard worktree '${name}'${brInfo}?\n\nAll unmerged edits in this worker will be permanently deleted.`, "Discard"))) return;
+    if (!confirm(`Discard worktree '${name}'${brInfo}?\n\nAll unmerged edits in this worker will be permanently deleted.`)) return;
   }
   try {
     const res = await api("/api/swarm/finish", { name, action });
@@ -2006,7 +1966,7 @@ async function deleteSwarm(masterName, btnEl) {
   const detail = workers.length
     ? ` and ${workers.length} worker(s) (${workers.join(", ")})`
     : " (master)";
-  if (!(await askConfirm("Delete Swarm", `Delete entire swarm '${masterName}'${detail}?\n\nAll swarm branches and unmerged files will be permanently deleted.`, "Delete Swarm"))) return;
+  if (!confirm(`Delete entire swarm '${masterName}'${detail}?\n\nAll swarm branches and unmerged files will be permanently deleted.`)) return;
   if (btnEl) btnEl.disabled = true;
   try {
     const res = await api("/api/swarm/delete", { name: masterName });
@@ -2168,7 +2128,7 @@ function renderAll() {
   const showDesc = curAp.showDesc !== false;
   const iconsOn = showBotIcons(curAp);
   if (!shownProjects.length) {
-    plist.innerHTML = `<div class="muted" style="padding:10px 8px;display:flex;flex-direction:column;gap:6px;"><span>No visible projects.</span><button class="btn btn-sm" id="btn-empty-proj-mgr">Manage Projects</button></div>`;
+    plist.innerHTML = `<div class="proj-empty"><span class="proj-empty-msg muted">No visible projects.</span><button type="button" class="btn btn-sm proj-empty-btn" id="btn-empty-proj-mgr" title="No visible projects — Manage Projects"><span class="proj-empty-lbl">Manage Projects</span><svg class="proj-empty-ico" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5"/><line x1="2" y1="6.5" x2="14" y2="6.5"/><line x1="6.5" y1="6.5" x2="6.5" y2="13"/></svg></button></div>`;
     $("btn-empty-proj-mgr").onclick = () => openSettings("projects");
   }
   const swarmsMap = STATE.ui_prefs?.project_swarms || {};

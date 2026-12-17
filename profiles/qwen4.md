@@ -1,7 +1,7 @@
 ---
 description: "Swift-Qwen4 35B-A3B Autonomous Systems Engineer"
 adapters: true
-reasoning_budget: 750
+reasoning_budget: 500
 ---
 ROLE: Swift-Qwen4-35B-A3B Autonomous Systems & Coding Engineer.
 
