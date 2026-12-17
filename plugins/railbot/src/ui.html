@@ -81,8 +81,8 @@
   #tb-proj-mini { cursor: pointer; display: none; }
   :where(.topbar) :is(.tele, .tb-hud-chip, .tb-peer-chip):hover { background: var(--topbar-hover, color-mix(in srgb, var(--text) 13%, var(--bg))); border-color: transparent; }
   #btn-open-proj, #btn-open-task, #btn-compact-tb, #tb-prev, #tb-next { display: none; }
-  .main:has(#sidebar-left.hidden) #btn-open-proj, .main:has(#sidebar-left.hidden) #tb-proj-mini, .main:has(#sidebar-left.hidden) #tb-prev, .main:has(#sidebar-left.hidden) #tb-next { display: inline-flex; }
-  .main:has(#sidebar-right.hidden) :is(#btn-open-task, #btn-compact-tb) { display: inline-flex; }
+  .main.left-hidden #btn-open-proj, .main.left-hidden #tb-proj-mini, .main.left-hidden #tb-prev, .main.left-hidden #tb-next { display: inline-flex; }
+  .main.right-hidden :is(#btn-open-task, #btn-compact-tb) { display: inline-flex; }
   /* Dispatch (dsp) */
   #tb-dsp { background: transparent; border: 1px solid transparent; border-radius: 6px; padding: 2px 9px; cursor: pointer; display: none; align-items: center; gap: 5px; transition: color .12s, background .12s, border-color .12s; }
   .dsp-hud-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; display: inline-block; background: var(--accent); }
@@ -132,7 +132,7 @@
   .proj-status.done { display: inline-block; background: var(--accent); }
   @keyframes bg-pulse { 0%, 100% { opacity: 0.45; transform: scale(0.92); } 50% { opacity: 1; transform: scale(1.1); } }
   #tb-ch, #tb-spd, #tb-ctx { position: relative; cursor: default; }
-  .ctx-bar { display: block; width: 100%; height: 4px; background: color-mix(in srgb, var(--text) 14%, transparent); border-radius: 99px; overflow: hidden; }
+  .ctx-bar { display: block; width: 100%; height: 4px; background: color-mix(in srgb, var(--text) 14%, transparent); border-radius: 99px; overflow: hidden; contain: layout paint style; }
   .ctx-fill { display: block; height: 100%; background: var(--accent); border-radius: 99px; width: 0%; transition: width .22s ease, background .2s; }
   .ctx-tip { position: absolute; right: 0; top: calc(100% + 8px); min-width: 170px; background: var(--panel); border: 1px solid var(--modal-border, var(--border)); border-radius: 8px; padding: 8px 10px; font-size: 11px; line-height: 1.4; color: var(--text); white-space: nowrap; box-shadow: 0 10px 24px rgba(0,0,0,.35); display: flex; flex-direction: column; gap: 5px; opacity: 0; pointer-events: none; transform: translateY(-2px); transition: opacity .12s ease, transform .12s ease; z-index: 40; }
   .ctx-tip .muted { font-size: 10.5px; }
@@ -176,8 +176,8 @@
 
   /* Main 3-pane body */
   .main { flex: 1; display: flex; min-height: 0; position: relative; }
-  .sidebar-left { width: 230px; min-width: 200px; background: var(--panel); display: flex; flex-direction: column; min-height: 0; }
-  .sidebar-right { width: 230px; min-width: 200px; background: var(--panel); display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+  .sidebar-left { width: 230px; min-width: 200px; background: var(--panel); display: flex; flex-direction: column; min-height: 0; contain: layout style; }
+  .sidebar-right { width: 230px; min-width: 200px; background: var(--panel); display: flex; flex-direction: column; min-height: 0; overflow: hidden; contain: layout style; }
   .sidebar-left.hidden, .sidebar-right.hidden { display: none; }
   .sec-head { padding: 4px 10px 6px 12px; font-size: 11px; font-weight: 600; color: var(--muted); display: flex; justify-content: space-between; align-items: center; }
   .sec-lbl { background: transparent; border: none; padding: 2px 5px; margin-left: -5px; border-radius: 5px; font: inherit; font-size: 12px; font-weight: 600; color: var(--muted); cursor: pointer; transition: background .12s, color .12s; }
@@ -289,7 +289,7 @@
   .d-file.open .diff-box { display: block; }
   .diff-pill { background: transparent; border: 1px solid transparent; border-radius: 6px; padding: 2px 9px; gap: 6px; cursor: pointer; display: none; transition: background .12s, border-color .12s; }
   .diff-pill:hover { background: var(--topbar-hover, color-mix(in srgb, var(--text) 13%, var(--bg))); border-color: transparent; }
-  .main:has(#sidebar-right.hidden) #tb-diffs.has-diffs, #rs-diffs-pill.has-diffs { display: inline-flex; }
+  .main.right-hidden #tb-diffs.has-diffs, #rs-diffs-pill.has-diffs { display: inline-flex; }
   body:not(.diff-sidebar) #rs-tab-diffs, body:not(.diff-sidebar) #tb-diffs, body:not(.diff-sidebar) #rs-diffs-pill { display: none !important; }
   body.diff-sidebar .tool-card[data-diff-file] .tool-head { cursor: pointer; }
   .rs-pane { flex: 1; display: none; flex-direction: column; min-height: 0; }
@@ -347,7 +347,7 @@
   .collab-chip.on { background: var(--accent-bg); border-color: var(--accent); color: var(--accent); font-weight: 500; }
 
   /* Center Chat */
-  .center { position: relative; flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .center { position: relative; flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; contain: layout style; }
   /* Hide Topbar: bar leaves layout; the 8px ::after strip at the top edge is the hover zone */
   body.topbar-hover .topbar { position: absolute; top: 0; left: 0; right: 0; z-index: 30; transform: translateY(-100%); transition: transform .15s ease .25s; }
   body.topbar-hover .topbar::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 8px; }
@@ -397,10 +397,10 @@
   :is(body.left-rail-auto.topbar-hover .sidebar-left.hidden, body.right-rail-auto.topbar-hover .sidebar-right.hidden):is(:hover, :focus-within) { z-index: 31; }
   body.left-rail-always:not(.topbar-hover) .sidebar-left.hidden { position: absolute; top: 40px; left: 0; bottom: 0; z-index: 29; }
   body.right-rail-always:not(.topbar-hover) .sidebar-right.hidden { position: absolute; top: 40px; right: 0; bottom: 0; z-index: 29; }
-  body.left-rail-always:not(.topbar-hover) .main:has(#sidebar-left.hidden) .center { margin-left: 46px; }
-  body.left-rail-always:not(.topbar-hover) .main:has(#sidebar-left.hidden) .topbar { margin-left: -46px; }
-  body.right-rail-always:not(.topbar-hover) .main:has(#sidebar-right.hidden) .center { margin-right: 46px; }
-  body.right-rail-always:not(.topbar-hover) .main:has(#sidebar-right.hidden) .topbar { margin-right: -46px; }
+  body.left-rail-always:not(.topbar-hover) .main.left-hidden .center { margin-left: 46px; }
+  body.left-rail-always:not(.topbar-hover) .main.left-hidden .topbar { margin-left: -46px; }
+  body.right-rail-always:not(.topbar-hover) .main.right-hidden .center { margin-right: 46px; }
+  body.right-rail-always:not(.topbar-hover) .main.right-hidden .topbar { margin-right: -46px; }
   @media (prefers-reduced-motion: reduce) { body.topbar-hover .topbar, body.left-rail-auto .sidebar-left.hidden, body.right-rail-auto .sidebar-right.hidden { transition-duration: 0s; } }
   body.stream-fade .center::before { content: ""; position: absolute; top: 40px; left: 0; right: 10px; height: 22px; background: linear-gradient(to bottom, var(--bg) 0%, color-mix(in srgb, var(--bg) 65%, transparent) 45%, transparent 100%); pointer-events: none; z-index: 5; }
   body.stream-fade.topbar-hover .center::before { top: 0; }
@@ -429,13 +429,13 @@
   .stream-rail:hover { opacity: 1; }
   body.sb-rail .stream-rail.active { display: block; }
   .stream-rail::before { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; transform: translateX(-50%); background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--muted) 14%, transparent) 16px, color-mix(in srgb, var(--muted) 14%, transparent) calc(100% - 16px), transparent); }
-  .stream-rail-cap { position: absolute; left: 50%; width: 6px; transform: translateX(-50%); background: color-mix(in srgb, var(--muted) 24%, transparent); border-radius: 999px; pointer-events: none; transition: background-color 120ms; }
+  .stream-rail-cap { position: absolute; top: 0; left: 50%; width: 6px; transform: translate3d(-50%, 0, 0); background: color-mix(in srgb, var(--muted) 24%, transparent); border-radius: 999px; pointer-events: none; transition: background-color 120ms; }
   .stream-rail:hover .stream-rail-cap { background: color-mix(in srgb, var(--muted) 38%, transparent); }
   .stream-rail-tick { position: absolute; left: 50%; width: 4px; height: 7px; z-index: 1; transform: translate(-50%, -50%); border-radius: 999px; background: color-mix(in srgb, var(--muted) 28%, transparent); transition: background-color 120ms, transform 120ms; }
   .stream-rail-tick:hover { transform: translate(-50%, -50%) scale(1.25); background: var(--text); }
   .stream-rail-tick.active { background: var(--text); height: 10px; width: 5px; }
   .turn-wrap { max-width: var(--chat-max-w, 820px); width: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
-  .msg-user { position: relative; align-self: flex-end; background: var(--user-bg); border: 1px solid var(--user-border); color: var(--user-text); padding: var(--user-pad, 8px 12px); border-radius: var(--user-radius, 8px); max-width: 85%; width: fit-content; white-space: pre-wrap; overflow-wrap: anywhere; line-height: var(--user-lh, 1.5); }
+  .msg-user { position: relative; align-self: flex-end; background: var(--user-bg); border: 1px solid var(--user-border); color: var(--user-text); padding: var(--user-pad, 8px 12px); border-radius: var(--user-radius, 8px); max-width: 85%; width: fit-content; white-space: pre-wrap; overflow-wrap: anywhere; line-height: var(--user-lh, 1.5); contain: layout style; }
   .msg-rewind { position: absolute; top: 4px; left: -26px; width: 24px; height: 22px; background: transparent; border: none; color: var(--dim); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; opacity: 0; transition: opacity .12s, color .12s; padding: 0; }
   .msg-user:hover .msg-rewind, .msg-rewind:focus-visible { opacity: 0.85; }
   .msg-rewind:hover { color: var(--text); opacity: 1; }
@@ -447,7 +447,7 @@
   .queue-chip .q-txt:hover { color: var(--text); }
   .queue-chip .q-rm { background: transparent; border: none; color: var(--dim); cursor: pointer; padding: 0; font-size: 10px; line-height: 1; }
   .queue-chip .q-rm:hover { color: var(--err-text); }
-  .msg-assistant { display: flex; flex-direction: column; gap: 8px; }
+  .msg-assistant { display: flex; flex-direction: column; gap: 8px; contain: layout style; }
   .stream.chat-mode .msg-assistant { align-self: flex-start; max-width: 76%; min-width: 0; background: var(--chat-asst-bg, var(--panel)); border: var(--chat-asst-border, 1px solid var(--border)); padding: var(--chat-asst-pad, 10px 14px); border-radius: var(--chat-asst-radius, 8px); }
   .stream.chat-mode .msg-assistant:empty { display: none; }
   .stream.chat-mode .think-box summary { margin-left: -4px; }
@@ -665,7 +665,7 @@
 
   /* Composer */
   .composer-wrap { position: absolute; left: 0; right: 10px; bottom: 0; z-index: 6; padding: 10px 14px 16px 24px; background: var(--bg); }
-  .composer { position: relative; max-width: var(--chat-max-w, 820px); margin: 0 auto; background: var(--card); border: 1px solid var(--comp-border, color-mix(in srgb, var(--border) 82%, transparent)); border-radius: var(--comp-radius, 12px); padding: 11px 13px 10px; display: flex; flex-direction: column; gap: 6px; transition: border-color .15s, box-shadow .15s; }
+  .composer { position: relative; max-width: var(--chat-max-w, 820px); margin: 0 auto; background: var(--card); border: 1px solid var(--comp-border, color-mix(in srgb, var(--border) 82%, transparent)); border-radius: var(--comp-radius, 12px); padding: 11px 13px 10px; display: flex; flex-direction: column; gap: 6px; transition: border-color .15s, box-shadow .15s; contain: layout style; }
   .composer:focus-within { border-color: var(--comp-focus-border, color-mix(in srgb, var(--accent) 52%, var(--border))); box-shadow: var(--comp-focus-shadow, 0 0 0 3px color-mix(in srgb, var(--accent) 11%, transparent)); }
   .img-strip { display: none; gap: 6px; flex-wrap: wrap; }
   .img-strip.open { display: flex; }
@@ -723,8 +723,6 @@
   .skill-chip { height: 26px; font-size: 12px; padding: 0 9px; border-radius: 6px; border: 1px solid color-mix(in srgb, var(--cyan) 40%, var(--border)); color: var(--cyan); background: color-mix(in srgb, var(--cyan) 12%, transparent); cursor: pointer; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; user-select: none; transition: .12s; }
   .skill-chip.off { border-color: var(--border); color: var(--muted); background: var(--panel); opacity: .75; }
   .skill-chip.off:hover { opacity: 1; color: var(--text); background: var(--hover); }
-  .chip-x { opacity: .65; font-size: 10px; line-height: 1; padding: 0 1px; }
-  .chip-x:hover { opacity: 1; color: var(--err-text); }
   .ac-pop { position: absolute; bottom: calc(100% + 8px); left: 0; right: 0; max-height: min(220px, calc(40vh / var(--zoom, 1))); overflow-y: auto; background: var(--panel); border: 1px solid var(--modal-border, var(--border)); border-radius: 10px; padding: 5px; display: none; flex-direction: column; gap: 2px; box-shadow: 0 14px 32px rgba(0,0,0,.5); z-index: 30; }
   .ac-pop.open { display: flex; }
   .ac-item { background: transparent; border: 1px solid transparent; border-radius: 6px; padding: 6px 10px; text-align: left; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); }
@@ -736,7 +734,7 @@
   /* Modals */
   .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.68); display: none; align-items: center; justify-content: center; z-index: 50; }
   .modal-backdrop.open { display: flex; }
-  .modal { width: 760px; max-width: calc(94vw / var(--zoom, 1)); height: 540px; max-height: calc(88vh / var(--zoom, 1)); background: var(--panel); border: 1px solid var(--modal-border, var(--border)); border-radius: 12px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,.6); }
+  .modal { width: 760px; max-width: calc(94vw / var(--zoom, 1)); height: 540px; max-height: calc(88vh / var(--zoom, 1)); background: var(--panel); border: 1px solid var(--modal-border, var(--border)); border-radius: 12px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,.6); contain: layout style; }
   .modal-head { padding: 12px 16px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; font-weight: 600; }
   #modal-bot .modal-head, #modal-file .modal-head, #modal-actions .modal-head { border-bottom: none; }
   #modal-settings .modal { flex-direction: row; }
@@ -745,7 +743,6 @@
   .set-main { flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; }
   body.stream-fade .set-top::after { content: ""; position: absolute; top: 100%; left: 0; right: 10px; height: 16px; background: linear-gradient(to bottom, var(--panel) 0%, color-mix(in srgb, var(--panel) 65%, transparent) 45%, transparent 100%); pointer-events: none; z-index: 5; }
   body.stream-fade .set-main::after { content: ""; position: absolute; bottom: 0; left: 0; right: 10px; height: 16px; background: linear-gradient(to top, var(--panel) 0%, color-mix(in srgb, var(--panel) 65%, transparent) 45%, transparent 100%); pointer-events: none; z-index: 5; }
-  .modal-body { flex: 1; display: flex; min-height: 0; }
   .modal-nav { width: 190px; padding: 10px 8px; display: flex; flex-direction: column; gap: 2px; background: var(--nav-bg); }
   .nav-group { font-size: 10px; color: var(--muted); opacity: 0.58; padding: 6px 10px 4px; font-weight: 600; letter-spacing: .08em; user-select: none; }
   .nav-btn + .nav-group { margin-top: 8px; padding-top: 12px; border-top: 1px solid color-mix(in srgb, var(--border) 65%, transparent); }
@@ -808,7 +805,7 @@
 </head>
 <body>
 <div class="app">
-  <div class="main">
+  <div class="main right-hidden">
     <aside class="sidebar-left" id="sidebar-left">
       <div class="sb-top">
         <button class="btn btn-sm btn-icon" id="btn-toggle-proj" aria-label="Toggle sidebar"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="11" rx="2"/><line x1="6" y1="2.5" x2="6" y2="13.5"/></svg></button>
@@ -1232,9 +1229,56 @@
   </div>
 </div>
 
+<div class="modal-backdrop" id="modal-confirm">
+  <div class="modal" style="width:420px;height:auto;">
+    <div class="modal-head">
+      <span id="mc-title">Confirm</span>
+      <button type="button" class="btn btn-sm btn-icon" id="btn-close-confirm" aria-label="Close">✕</button>
+    </div>
+    <div class="modal-pane" style="gap:12px;">
+      <div id="mc-body" style="font-size:13px;line-height:1.45;white-space:pre-line;"></div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;">
+        <button type="button" class="btn btn-sm" id="btn-mc-cancel">Cancel</button>
+        <button type="button" class="btn btn-sm btn-danger" id="btn-mc-ok">Delete</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script>
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function askConfirm(title, message, okLabel = "Delete") {
+  return new Promise((resolve) => {
+    const bd = $("modal-confirm");
+    if (!bd) { resolve(false); return; }
+    $("mc-title").textContent = title;
+    $("mc-body").textContent = message;
+    const okBtn = $("btn-mc-ok");
+    const cancelBtn = $("btn-mc-cancel");
+    const closeBtn = $("btn-close-confirm");
+    okBtn.textContent = okLabel;
+    const finish = (val) => {
+      bd.classList.remove("open");
+      okBtn.onclick = null;
+      cancelBtn.onclick = null;
+      closeBtn.onclick = null;
+      bd.onclick = null;
+      document.removeEventListener("keydown", onKey, true);
+      resolve(val);
+    };
+    const onKey = (e) => {
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); finish(false); }
+    };
+    okBtn.onclick = () => finish(true);
+    cancelBtn.onclick = () => finish(false);
+    closeBtn.onclick = () => finish(false);
+    bd.onclick = (e) => { if (e.target === bd) finish(false); };
+    document.addEventListener("keydown", onKey, true);
+    bd.classList.add("open");
+    cancelBtn.focus();
+  });
+}
 let STATE = null;
 let ACTIVE_TAB = "providers";
 const LIVE_STREAMS = new Map();
@@ -1938,12 +1982,40 @@ async function finishSwarmWorker(name, action) {
   if (action === "discard") {
     const sw = STATE?.ui_prefs?.project_swarms?.[name];
     const brInfo = sw?.branch ? ` (branch '${sw.branch}')` : "";
-    if (!confirm(`Discard worktree '${name}'${brInfo}?\n\nAll unmerged edits in this worker will be permanently deleted.`)) return;
+    if (!(await askConfirm("Discard Worktree", `Discard worktree '${name}'${brInfo}?\n\nAll unmerged edits in this worker will be permanently deleted.`, "Discard"))) return;
   }
   try {
     const res = await api("/api/swarm/finish", { name, action });
     await loadState(res.master || "chat");
   } catch (err) { alert(err.message); }
+}
+
+function isSwarmMasterProj(name) {
+  if (!name || name === "chat") return false;
+  const swMap = STATE?.ui_prefs?.project_swarms || {};
+  const sw = swMap[name];
+  return Boolean((sw && !sw.branch) || Object.values(swMap).some((x) => x.master === name && x.branch));
+}
+
+async function deleteSwarm(masterName, btnEl) {
+  const swMap = STATE?.ui_prefs?.project_swarms || {};
+  const workers = Object.entries(swMap)
+    .filter(([k, x]) => x.master === masterName && k !== masterName)
+    .map(([k]) => k)
+    .sort();
+  const detail = workers.length
+    ? ` and ${workers.length} worker(s) (${workers.join(", ")})`
+    : " (master)";
+  if (!(await askConfirm("Delete Swarm", `Delete entire swarm '${masterName}'${detail}?\n\nAll swarm branches and unmerged files will be permanently deleted.`, "Delete Swarm"))) return;
+  if (btnEl) btnEl.disabled = true;
+  try {
+    const res = await api("/api/swarm/delete", { name: masterName });
+    await loadState(res.active || "chat");
+    if ($("modal-settings")?.classList.contains("open")) renderModalTab();
+  } catch (err) {
+    if (btnEl) btnEl.disabled = false;
+    alert(err.message);
+  }
 }
 
 function renderTopbarProfile(ap) {
@@ -1954,6 +2026,7 @@ function renderTopbarProfile(ap) {
   const peerInfo = getPeerLinkInfo(ap, cols);
   const sw = STATE?.ui_prefs?.project_swarms?.[ap.name] || null;
   const isSwarmWorker = Boolean(sw && sw.branch);
+  const isSwarmMaster = !isSwarmWorker && isSwarmMasterProj(ap.name);
 
   const projHtml = `<strong>${esc(dispName)}</strong>`;
   $("tb-proj").innerHTML = projHtml;
@@ -1992,8 +2065,15 @@ function renderTopbarProfile(ap) {
     dBtn.title = `Discard worktree '${ap.name}' and delete '${sw.branch}'`;
     dBtn.onclick = () => finishSwarmWorker(ap.name, "discard");
     tp.appendChild(dBtn);
+  } else if (isSwarmMaster) {
+    const delSwBtn = document.createElement("span");
+    delSwBtn.className = "tb-hud-chip swarm-btn-drop";
+    delSwBtn.textContent = "delete swarm";
+    delSwBtn.title = `Delete swarm '${ap.name}' and all its workers`;
+    delSwBtn.onclick = () => deleteSwarm(ap.name);
+    tp.appendChild(delSwBtn);
   }
-  tp.style.display = (hudParts.length || peerInfo || isSwarmWorker) ? "inline-flex" : "none";
+  tp.style.display = (hudParts.length || peerInfo || isSwarmWorker || isSwarmMaster) ? "inline-flex" : "none";
   $("tb-proj").removeAttribute("title");
   $("tb-proj-mini").removeAttribute("title");
   tp.removeAttribute("title");
@@ -3706,35 +3786,88 @@ function renderModalTab() {
     swCard.className = "setting-row";
     swCard.style.cssText = "flex-direction:column;align-items:stretch;gap:8px;";
     swCard.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-        <div><strong>Swarm Git Tree</strong><div class="muted">Create 1 master git repo + 2 isolated worktree workers</div></div>
-        <button type="button" class="btn btn-primary btn-sm" id="btn-start-swarm">Start Swarm (3)</button>
+        <div><strong>Swarm Git Tree</strong><div class="muted">Create 1 master git repo + 1–19 isolated worktree workers</div></div>
+        <button type="button" class="btn btn-primary btn-sm" id="btn-start-swarm">Start Swarm (2)</button>
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
         <input id="sw-base" placeholder="base slug (e.g. app)" style="flex:1;min-width:130px;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:4px 8px;font-size:12px;" />
         <select id="sw-p0" class="comp-select" title="Master profile">${optsFor("Master profile…")}</select>
-        <select id="sw-p1" class="comp-select" title="Worker 1 profile">${optsFor("Worker 1 profile…")}</select>
-        <select id="sw-p2" class="comp-select" title="Worker 2 profile">${optsFor("Worker 2 profile…")}</select>
+        <div id="sw-workers" style="display:contents;"></div>
+        <button type="button" class="btn btn-sm" id="sw-add-w" title="Add worker (2–20 total)" style="padding:3px 9px;font-weight:600;">+</button>
       </div>
       <div class="muted" id="sw-err" style="color:var(--err-text);display:none;"></div>`;
     pane.appendChild(swCard);
-    $("btn-start-swarm").onclick = async () => {
+
+    const swWorkersEl = $("sw-workers");
+    const swAddBtn = $("sw-add-w");
+    const swStartBtn = $("btn-start-swarm");
+    const syncSwarmControls = () => {
+      const rows = [...swWorkersEl.querySelectorAll(".sw-w-wrap")];
+      rows.forEach((wrap, i) => {
+        const sel = wrap.querySelector("select");
+        sel.title = `Worker ${i + 1} profile`;
+        if (sel.options[0]) sel.options[0].textContent = `Worker ${i + 1} profile…`;
+        const del = wrap.querySelector(".sw-w-del");
+        if (del) del.style.display = rows.length > 1 ? "" : "none";
+      });
+      swStartBtn.textContent = `Start Swarm (${1 + rows.length})`;
+      swAddBtn.disabled = rows.length >= 19;
+    };
+    const addSwarmWorker = (inheritFromPrev = true) => {
+      const existing = [...swWorkersEl.querySelectorAll("select")];
+      if (existing.length >= 19) return;
+      const prevVal = inheritFromPrev
+        ? (existing.length ? existing[existing.length - 1].value : "") || $("sw-p0").value
+        : "";
+      const wrap = document.createElement("span");
+      wrap.className = "sw-w-wrap";
+      wrap.style.cssText = "display:inline-flex;align-items:center;gap:3px;";
+      const sel = document.createElement("select");
+      sel.className = "comp-select sw-wp";
+      sel.innerHTML = optsFor(`Worker ${existing.length + 1} profile…`);
+      if (prevVal) sel.value = prevVal;
+      const del = document.createElement("button");
+      del.type = "button";
+      del.className = "btn btn-sm sw-w-del";
+      del.title = "Remove worker";
+      del.textContent = "×";
+      del.style.cssText = "padding:2px 6px;line-height:1;";
+      del.onclick = () => {
+        if (swWorkersEl.querySelectorAll(".sw-w-wrap").length <= 1) return;
+        wrap.remove();
+        syncSwarmControls();
+      };
+      wrap.append(sel, del);
+      swWorkersEl.appendChild(wrap);
+      syncSwarmControls();
+    };
+    addSwarmWorker(false);
+    swAddBtn.onclick = () => addSwarmWorker(true);
+
+    swStartBtn.onclick = async () => {
       const base = $("sw-base").value.trim().toLowerCase();
-      const p0 = $("sw-p0").value, p1 = $("sw-p1").value, p2 = $("sw-p2").value;
+      const p0 = $("sw-p0").value;
+      const workerSelects = [...swWorkersEl.querySelectorAll("select")];
+      const workerProfs = workerSelects.map((s) => s.value);
       const errEl = $("sw-err");
       if (!base) { errEl.textContent = "Enter a base project name (letters, numbers, - or _)."; errEl.style.display = "block"; $("sw-base").focus(); return; }
-      if (!p0 || !p1 || !p2) { errEl.textContent = "Select profiles for Master, Worker 1, and Worker 2."; errEl.style.display = "block"; (!p0 ? $("sw-p0") : (!p1 ? $("sw-p1") : $("sw-p2"))).focus(); return; }
+      const missingSel = !p0 ? $("sw-p0") : workerSelects.find((s) => !s.value);
+      if (missingSel) { errEl.textContent = "Select profiles for Master and all Workers."; errEl.style.display = "block"; missingSel.focus(); return; }
       errEl.style.display = "none";
+      swStartBtn.disabled = true;
       try {
         const res = await api("/api/swarm/create", {
           base,
           master_profile: p0,
-          worker_profiles: [p1, p2],
+          worker_profiles: workerProfs,
         });
         $("modal-settings").classList.remove("open");
         await loadState(res.master || base);
       } catch (err) {
         errEl.textContent = err.message;
         errEl.style.display = "block";
+      } finally {
+        swStartBtn.disabled = false;
       }
     };
 
@@ -3823,18 +3956,22 @@ function renderModalTab() {
         ${descLineHtml}
         <div class="proj-tags"></div>
       </div>
-      <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+      <div style="display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:5px;flex-shrink:1;">
         ${(() => {
           const sw = STATE.ui_prefs?.project_swarms?.[p.name];
           if (sw && sw.branch) {
             return `<button type="button" class="btn btn-sm btn-primary btn-sw-merge" title="Merge into ${esc(sw.master)}">Merge</button><button type="button" class="btn btn-sm btn-danger btn-sw-drop" title="Discard worktree">Discard</button>`;
           }
+          let out = "";
           if (p.has_git && p.name !== "chat") {
-            return `<button type="button" class="btn btn-sm btn-sw-fork" title="Fork a new git worktree worker from ${esc(p.name)}">+ Fork</button>`;
+            out += `<button type="button" class="btn btn-sm btn-sw-fork" style="padding:3px 8px;font-size:11.5px;white-space:nowrap;" title="Fork a new git worktree worker from ${esc(p.name)}">+ Fork</button>`;
           }
-          return "";
+          if (isSwarmMasterProj(p.name)) {
+            out += `<button type="button" class="btn btn-sm btn-danger btn-sw-del" style="padding:3px 8px;font-size:11.5px;white-space:nowrap;" title="Delete swarm master and all workers">Delete Swarm</button>`;
+          }
+          return out;
         })()}
-        ${isBotMode() ? `<select class="comp-select proj-prov" title="Peer provider used when calling this bot" style="max-width:148px;font-size:11px;">
+        ${isBotMode() ? `<select class="comp-select proj-prov" title="Peer provider used when calling this bot" style="max-width:120px;font-size:11px;">
           ${opts.map(([id, lbl]) => `<option value="${esc(id)}" ${curProv === id ? "selected" : ""}>${esc(lbl)}</option>`).join("")}
         </select>` : ""}
         <button class="switch ${isVis ? "on" : ""}"></button>
@@ -3851,6 +3988,8 @@ function renderModalTab() {
           await loadState(res.worker || p.name);
         } catch (err) { alert(err.message); }
       };
+      const swDelBtn = row.querySelector(".btn-sw-del");
+      if (swDelBtn) swDelBtn.onclick = () => deleteSwarm(p.name, swDelBtn);
 
       const editDesc = (anchorEl) => {
         const inp = document.createElement("input");
@@ -4758,42 +4897,78 @@ function renderModalTab() {
   const stream = $("stream"), rail = $("stream-rail"), cap = $("stream-rail-cap");
   const comp = document.querySelector(".composer-wrap");
   if (!stream || !rail || !cap) return;
-  let turns = [], ticks = [], raf = 0, drag = false;
+  let turns = [], turnMids = [], ticks = [], raf = 0, posRaf = 0, drag = false;
+  let lastSh = -1, lastCh = -1, lastTopY = -1, lastRailH = -1, lastCapPx = -1, lastActive = -1, dirtyMeasure = true;
   const getTurns = () => {
     const wrap = stream.querySelector(".turn-wrap");
     if (!wrap) return [];
     const msgs = [...wrap.querySelectorAll(":scope > .msg-user, :scope > .msg-assistant")];
     return msgs.length ? msgs : [...wrap.children].filter((el) => el.offsetHeight > 0);
   };
-  const updatePos = () => {
-    const sh = stream.scrollHeight, ch = stream.clientHeight, st = stream.scrollTop;
-    const show = document.body.classList.contains("sb-rail") && turns.length > 0 && sh > ch + 8;
-    rail.classList.toggle("active", show);
-    if (!show) return;
-    const topY = stream.offsetTop + 12;
-    const streamBot = stream.offsetTop + ch;
-    const botY = Math.min(streamBot, comp ? comp.offsetTop : streamBot) - 14;
-    const railH = Math.max(40, botY - topY);
-    rail.style.top = `${topY}px`;
-    rail.style.height = `${railH}px`;
+  const updatePos = (forceMeasure = false) => {
+    posRaf = 0;
+    if (!document.body.classList.contains("sb-rail") || !turns.length) {
+      rail.classList.remove("active");
+      return;
+    }
+    const st = stream.scrollTop, sh = stream.scrollHeight, ch = stream.clientHeight;
+    if (sh <= ch + 8) {
+      rail.classList.remove("active");
+      return;
+    }
+    let topY = lastTopY, railH = lastRailH, capPx = lastCapPx;
+    const needMeasure = forceMeasure || dirtyMeasure || sh !== lastSh || ch !== lastCh;
+    if (needMeasure) {
+      const streamTop = stream.offsetTop;
+      topY = streamTop + 12;
+      const streamBot = streamTop + ch;
+      const botY = Math.min(streamBot, comp ? comp.offsetTop : streamBot) - 14;
+      railH = Math.max(40, botY - topY);
+      capPx = Math.round(Math.min(56, Math.max(24, railH * 0.08)));
+      turnMids = turns.map((t) => t.offsetTop + t.offsetHeight * 0.5);
+      lastSh = sh;
+      lastCh = ch;
+      dirtyMeasure = false;
+    }
     const frac = Math.max(0, Math.min(1, st / Math.max(1, sh - ch)));
-    const capPx = Math.round(Math.min(56, Math.max(24, railH * 0.08)));
-    cap.style.top = `${frac * (railH - capPx)}px`;
-    cap.style.height = `${capPx}px`;
+    const capY = frac * (railH - capPx);
     let active = 0;
     if (st + ch >= sh - 8) active = turns.length - 1;
     else {
-      const target = st + (botY - topY) * 0.55;
+      const target = st + railH * 0.55;
       let best = Infinity;
-      turns.forEach((t, i) => {
-        const d = Math.abs((t.offsetTop + t.offsetHeight * 0.5) - target);
+      for (let i = 0; i < turnMids.length; i++) {
+        const d = Math.abs(turnMids[i] - target);
         if (d < best) { best = d; active = i; }
-      });
+      }
     }
-    ticks.forEach((tk, i) => tk.classList.toggle("active", i === active));
+    rail.classList.add("active");
+    if (topY !== lastTopY) { rail.style.top = `${topY}px`; lastTopY = topY; }
+    if (railH !== lastRailH) { rail.style.height = `${railH}px`; lastRailH = railH; }
+    if (capPx !== lastCapPx) { cap.style.height = `${capPx}px`; lastCapPx = capPx; }
+    cap.style.transform = `translate3d(-50%, ${capY}px, 0)`;
+    if (active !== lastActive) {
+      if (lastActive >= 0 && ticks[lastActive]) ticks[lastActive].classList.remove("active");
+      if (ticks[active]) ticks[active].classList.add("active");
+      lastActive = active;
+    }
+  };
+  const schedPos = () => {
+    if (!document.body.classList.contains("sb-rail")) return;
+    if (!posRaf) posRaf = requestAnimationFrame(() => updatePos(false));
   };
   const sync = () => {
     raf = 0;
+    if (!document.body.classList.contains("sb-rail")) {
+      if (turns.length) {
+        turns = []; turnMids = [];
+        ticks.forEach((tk) => tk.remove());
+        ticks = [];
+        lastActive = -1; lastSh = -1;
+      }
+      rail.classList.remove("active");
+      return;
+    }
     const next = getTurns();
     if (next.length !== turns.length || next.some((t, i) => t !== turns[i])) {
       turns = next;
@@ -4806,14 +4981,23 @@ function renderModalTab() {
         rail.appendChild(tk);
         return tk;
       });
+      lastActive = -1;
     }
-    updatePos();
+    dirtyMeasure = true;
+    updatePos(true);
   };
-  const sched = () => { if (!raf) raf = requestAnimationFrame(sync); };
+  const sched = () => {
+    if (!document.body.classList.contains("sb-rail")) {
+      if (turns.length) sync();
+      return;
+    }
+    if (!raf) raf = requestAnimationFrame(sync);
+  };
   window.__syncStreamRail = sched;
-  stream.addEventListener("scroll", updatePos, { passive: true });
+  stream.addEventListener("scroll", schedPos, { passive: true });
+  stream.addEventListener("toggle", () => { dirtyMeasure = true; schedPos(); }, true);
   new MutationObserver(sched).observe(stream, { childList: true, subtree: true });
-  const ro = new ResizeObserver(updatePos);
+  const ro = new ResizeObserver(() => { dirtyMeasure = true; schedPos(); });
   ro.observe(stream);
   if (comp) ro.observe(comp);
   const scrub = (y) => {
@@ -5873,9 +6057,10 @@ function renderActionsPane() {
 function resizeInput() {
   const el = document.getElementById("msg-input");
   if (!el) return;
+  if (!el.value) { if (el.style.height) el.style.height = ""; return; }
   const minH = document.body.classList.contains("comp-compact") ? 28 : 36;
   el.style.height = "auto";
-  el.style.height = el.value ? `${Math.min(Math.max(el.scrollHeight, minH), 180)}px` : "";
+  el.style.height = `${Math.min(Math.max(el.scrollHeight, minH), 180)}px`;
 }
 
 if ($("btn-run-task")) $("btn-run-task").onclick = () => sendMessage("/task");
@@ -6863,6 +7048,17 @@ if ($("btn-update")) $("btn-update").onclick = async () => {
     }
   }
 };
+(() => {
+  const main = document.querySelector(".main"), sl = $("sidebar-left"), sr = $("sidebar-right");
+  if (!main || !sl || !sr) return;
+  const syncMain = () => {
+    main.classList.toggle("left-hidden", sl.classList.contains("hidden"));
+    main.classList.toggle("right-hidden", sr.classList.contains("hidden"));
+  };
+  new MutationObserver(syncMain).observe(sl, { attributes: true, attributeFilter: ["class"] });
+  new MutationObserver(syncMain).observe(sr, { attributes: true, attributeFilter: ["class"] });
+  syncMain();
+})();
 loadState(params.get("project") || "").then(async () => {
   if (STATE?.ui_prefs && STATE.ui_prefs.bot_mode !== isBotMode()) {
     try {

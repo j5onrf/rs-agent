@@ -3093,6 +3093,48 @@ fn ensure_rs_git_excluded(master_dir: &Path) {
     }
 }
 
+const MAX_SWARM_WORKERS: usize = 19;
+
+fn collect_swarm_members(rcfg: &RailConfig, master: &str) -> Option<Vec<(String, SwarmLink)>> {
+    let is_master = rcfg.project_swarms.get(master).is_some_and(|s| s.branch.is_empty() || s.master == master)
+        || rcfg.project_swarms.values().any(|s| !s.branch.is_empty() && s.master == master);
+    if !is_master {
+        return None;
+    }
+    let mut workers: Vec<(String, SwarmLink)> = rcfg
+        .project_swarms
+        .iter()
+        .filter(|(k, s)| k.as_str() != master && s.master == master)
+        .map(|(k, s)| (k.clone(), s.clone()))
+        .collect();
+    workers.sort_by(|a, b| a.0.cmp(&b.0));
+    Some(workers)
+}
+
+fn plan_swarm_workers(
+    base: &str,
+    master_prof: &str,
+    wp_arr: Option<&Vec<Value>>,
+) -> std::result::Result<Vec<(String, String, String)>, (u16, String)> {
+    let raw_profs: Vec<String> = match wp_arr {
+        Some(arr) if !arr.is_empty() => arr.iter().map(|v| v.as_str().unwrap_or("").trim().to_string()).collect(),
+        _ => vec![master_prof.to_string()],
+    };
+    if raw_profs.len() > MAX_SWARM_WORKERS {
+        return Err((400, format!("Maximum {MAX_SWARM_WORKERS} workers (20 total) per swarm")));
+    }
+    let mut workers = Vec::with_capacity(raw_profs.len());
+    for (idx, prof) in raw_profs.into_iter().enumerate() {
+        let slug = format!("{base}-{}", idx + 1);
+        if !is_valid_slug(&slug) {
+            return Err((400, "Swarm name too long".into()));
+        }
+        let branch = format!("swarm/{slug}");
+        workers.push((slug, branch, prof));
+    }
+    Ok(workers)
+}
+
 fn swarm_init_master_repo(master_dir: &Path) -> std::result::Result<(), String> {
     fs::create_dir_all(master_dir).map_err(|e| e.to_string())?;
     set_project_git(master_dir, true).map_err(|e| e.to_string())?;
@@ -5489,66 +5531,79 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
         if !is_valid_slug(&base) || base == "chat" {
             return write_http_err(&mut stream, 400, "Invalid swarm base slug").await;
         }
-        let w1 = format!("{base}-1");
-        let w2 = format!("{base}-2");
-        if !is_valid_slug(&w1) || !is_valid_slug(&w2) {
-            return write_http_err(&mut stream, 400, "Swarm name too long").await;
-        }
         let master_prof = payload.get("master_profile").and_then(|v| v.as_str()).unwrap_or("lfm3").trim().to_string();
-        let wp_arr = payload.get("worker_profiles").and_then(|v| v.as_array()).cloned().unwrap_or_default();
-        let p1 = wp_arr.first().and_then(|v| v.as_str()).unwrap_or(&master_prof).trim().to_string();
-        let p2 = wp_arr.get(1).and_then(|v| v.as_str()).unwrap_or(&master_prof).trim().to_string();
+        let wp_arr = payload.get("worker_profiles").and_then(|v| v.as_array());
+        let workers = match plan_swarm_workers(&base, &master_prof, wp_arr) {
+            Ok(w) => w,
+            Err((status, msg)) => return write_http_err(&mut stream, status, &msg).await,
+        };
         let master_dir = app.root.join("projects").join(&base);
-        let w1_dir = app.root.join("projects").join(&w1);
-        let w2_dir = app.root.join("projects").join(&w2);
-        let b1 = format!("swarm/{w1}");
-        let b2 = format!("swarm/{w2}");
+        let worker_specs: Vec<(String, PathBuf, String, String)> = workers
+            .into_iter()
+            .map(|(slug, branch, prof)| {
+                let dir = app.root.join("projects").join(&slug);
+                (slug, dir, branch, prof)
+            })
+            .collect();
 
         let setup_res: std::result::Result<u8, (u16, String)> = (|| {
             let _guard = RAIL_CFG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
             let cfg_path = app.root.join("plugins/railbot/config.json");
             let mut rcfg =
                 RailConfig::load_for_write(&cfg_path).map_err(|e| (500, format!("Corrupt rail config: {e}")))?;
-            for slug in [&base, &w1, &w2] {
-                if rcfg.project_paths.contains_key(slug) || app.root.join("projects").join(slug).exists() {
+            if rcfg.project_paths.contains_key(&base) || master_dir.exists() {
+                return Err((409, format!("Project '{base}' already exists")));
+            }
+            for (slug, w_dir, _, _) in &worker_specs {
+                if rcfg.project_paths.contains_key(slug) || w_dir.exists() {
                     return Err((409, format!("Project '{slug}' already exists")));
                 }
             }
-            for prof_n in [&master_prof, &p1, &p2] {
+            if master_prof.is_empty() || master_prof.contains("..") || Profile::load(&master_prof).is_none() {
+                return Err((400, format!("Profile '{master_prof}' not found")));
+            }
+            for (_, _, _, prof_n) in &worker_specs {
                 if prof_n.is_empty() || prof_n.contains("..") || Profile::load(prof_n).is_none() {
                     return Err((400, format!("Profile '{prof_n}' not found")));
                 }
             }
             let color = next_swarm_color(&rcfg);
-            let rollback = || {
-                swarm_remove_worktree(&master_dir, &w1_dir, &b1);
-                swarm_remove_worktree(&master_dir, &w2_dir, &b2);
+            let mut created: Vec<(PathBuf, String)> = Vec::new();
+            let rollback = |created: &[(PathBuf, String)]| {
+                for (wt_d, br) in created.iter().rev() {
+                    swarm_remove_worktree(&master_dir, wt_d, br);
+                }
                 let _ = fs::remove_dir_all(&master_dir);
             };
             if let Err(e) = swarm_init_master_repo(&master_dir) {
-                rollback();
+                rollback(&created);
                 return Err((500, e));
             }
             if let Err(e) = save_profile_ws_cfg(&master_dir, &master_prof) {
-                rollback();
+                rollback(&created);
                 return Err(e);
             }
-            for (wt_d, br, pr) in [(&w1_dir, &b1, &p1), (&w2_dir, &b2, &p2)] {
+            for (_, wt_d, br, pr) in &worker_specs {
                 if let Err(e) = swarm_spawn_worktree(&master_dir, wt_d, br) {
-                    rollback();
+                    rollback(&created);
                     return Err((500, e));
                 }
+                created.push((wt_d.clone(), br.clone()));
                 if let Err(e) = save_profile_ws_cfg(wt_d, pr) {
-                    rollback();
+                    rollback(&created);
                     return Err(e);
                 }
             }
             rcfg.project_swarms.insert(base.clone(), SwarmLink { master: base.clone(), branch: String::new(), color });
-            rcfg.project_swarms.insert(w1.clone(), SwarmLink { master: base.clone(), branch: b1.clone(), color });
-            rcfg.project_swarms.insert(w2.clone(), SwarmLink { master: base.clone(), branch: b2.clone(), color });
+            for (slug, _, br, _) in &worker_specs {
+                rcfg.project_swarms.insert(slug.clone(), SwarmLink { master: base.clone(), branch: br.clone(), color });
+            }
             let grp = "swarm".to_string();
-            for slug in [&base, &w1, &w2] {
-                rcfg.project_labels.entry(slug.clone()).or_default().push(grp.clone());
+            for slug in std::iter::once(&base).chain(worker_specs.iter().map(|(s, _, _, _)| s)) {
+                let entry = rcfg.project_labels.entry(slug.clone()).or_default();
+                if !entry.iter().any(|x| x == &grp) {
+                    entry.push(grp.clone());
+                }
             }
             rcfg.last_project = Some(base.clone());
             rcfg.save(&cfg_path).map_err(|e| (500, e.to_string()))?;
@@ -5561,14 +5616,16 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
         {
             let mut lock = app.sessions.lock().await;
             lock.remove(&base);
-            lock.remove(&w1);
-            lock.remove(&w2);
+            for (slug, _, _, _) in &worker_specs {
+                lock.remove(slug);
+            }
         }
         *app.active_project.lock().await = base.clone();
+        let worker_slugs: Vec<String> = worker_specs.into_iter().map(|(s, _, _, _)| s).collect();
         return write_http_json(
             &mut stream,
             200,
-            &json!({ "ok": true, "master": base, "workers": [w1, w2], "color": color }),
+            &json!({ "ok": true, "master": base, "workers": worker_slugs, "color": color }),
         )
         .await;
     }
@@ -5704,6 +5761,95 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
             *active = if master_dir.is_dir() { sw.master.clone() } else { "chat".into() };
         }
         return write_http_json(&mut stream, 200, &json!({ "ok": true, "master": sw.master })).await;
+    }
+
+    if method == "POST" && path == "/api/swarm/delete" {
+        let name = payload.get("name").and_then(|v| v.as_str()).unwrap_or("").trim();
+        if !is_valid_slug(name) || name == "chat" {
+            return write_http_err(&mut stream, 400, "Invalid or protected project slug").await;
+        }
+        let rcfg = RailConfig::load(&app.root.join("plugins/railbot/config.json"));
+        let Some(workers) = collect_swarm_members(&rcfg, name) else {
+            return write_http_err(&mut stream, 404, "Not a swarm master").await;
+        };
+        if rcfg.project_paths.contains_key(name) || workers.iter().any(|(w, _)| rcfg.project_paths.contains_key(w)) {
+            return write_http_err(&mut stream, 403, "Cannot delete an external folder; unlink it instead").await;
+        }
+        let projects_root = app.root.join("projects").canonicalize()?;
+        let check_dir = |dir: &Path| -> std::result::Result<bool, (u16, String)> {
+            match fs::symlink_metadata(dir) {
+                Err(_) => Ok(false),
+                Ok(meta) => {
+                    if meta.file_type().is_symlink()
+                        || !meta.is_dir()
+                        || !dir.canonicalize().is_ok_and(|c| c.starts_with(&projects_root) && c != projects_root)
+                    {
+                        Err((403, "Forbidden project path".into()))
+                    } else {
+                        Ok(true)
+                    }
+                }
+            }
+        };
+        let master_dir = projects_root.join(name);
+        if let Err((st, msg)) = check_dir(&master_dir) {
+            return write_http_err(&mut stream, st, &msg).await;
+        }
+        let mut worker_dirs: Vec<(String, PathBuf, SwarmLink)> = Vec::with_capacity(workers.len());
+        for (w, sw) in workers {
+            let wd = projects_root.join(&w);
+            if let Err((st, msg)) = check_dir(&wd) {
+                return write_http_err(&mut stream, st, &msg).await;
+            }
+            worker_dirs.push((w, wd, sw));
+        }
+        for (_, wd, sw) in &worker_dirs {
+            if !sw.branch.is_empty() && master_dir.is_dir() && wd.is_dir() {
+                swarm_remove_worktree(&master_dir, wd, &sw.branch);
+            }
+            if wd.exists() {
+                fs::remove_dir_all(wd)?;
+            }
+        }
+        if master_dir.exists() {
+            fs::remove_dir_all(&master_dir)?;
+        }
+        let res: std::result::Result<(), (u16, String)> = (|| {
+            let _guard = RAIL_CFG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+            let cfg_path = app.root.join("plugins/railbot/config.json");
+            let mut cfg = RailConfig::load_for_write(&cfg_path).map_err(|e| (500, e.to_string()))?;
+            let dead = sweep_rail_config(&app.root, &mut cfg, None);
+            let had_master = cfg.project_swarms.remove(name).is_some();
+            if !dead.is_empty() || had_master {
+                cfg.save(&cfg_path).map_err(|e| (500, e.to_string()))?;
+            }
+            Ok(())
+        })();
+        if let Err((status, msg)) = res {
+            return write_http_err(&mut stream, status, &msg).await;
+        }
+        let mut deleted = Vec::with_capacity(1 + worker_dirs.len());
+        deleted.push(name.to_string());
+        for (w, _, _) in worker_dirs {
+            deleted.push(w);
+        }
+        {
+            let mut sess = app.sessions.lock().await;
+            for slug in &deleted {
+                if let Some(s) = sess.remove(slug) {
+                    s.cancel_flag.store(true, Ordering::SeqCst);
+                }
+            }
+        }
+        let active_now = {
+            let mut active = app.active_project.lock().await;
+            if deleted.iter().any(|s| s == active.as_str()) {
+                *active = "chat".into();
+            }
+            active.clone()
+        };
+        return write_http_json(&mut stream, 200, &json!({ "ok": true, "deleted": deleted, "active": active_now }))
+            .await;
     }
 
     if method == "POST" && path == "/api/project/create" {
@@ -6884,76 +7030,107 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
                     let call_id = call["id"].as_str().unwrap_or("call_0").to_string();
                     let raw_args = call["function"]["arguments"].as_str().unwrap_or("{}");
                     if fn_name == "call_bot" {
-                        let clean_args = strip_json_fence(raw_args);
-                        let parsed: Value = serde_json::from_str(&clean_args).unwrap_or_else(|_| json!({}));
-                        let target =
-                            parsed.get("target").and_then(|v| v.as_str()).unwrap_or("").trim().to_ascii_lowercase();
-                        let task = parsed.get("task").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
-                        let extra_ctx =
-                            parsed.get("context").and_then(|v| v.as_str()).map(str::trim).filter(|s| !s.is_empty());
-
-                        let (ok, summary, synthesis, elapsed_s, raw_trace, tool_resp) =
-                            if target.is_empty() || task.is_empty() {
-                                let e = "Missing required 'target' or 'task' argument".to_string();
-                                (false, e.clone(), e.clone(), 0.0, None, format!("[tool error] {e}"))
-                            } else if !collabs.contains(&target) {
-                                let e = format!("Target '{target}' is not in collaborators ({})", collabs.join(", "));
-                                (false, e.clone(), e.clone(), 0.0, None, format!("[tool error] {e}"))
-                            } else {
-                                match run_peer_call(
-                                    &app_clone.root,
-                                    &active,
-                                    &workspace,
-                                    &target,
-                                    &collab_mode,
-                                    &task,
-                                    extra_ctx,
-                                    &history,
-                                    cancel_flag.clone(),
-                                )
-                                .await
-                                {
-                                    Ok(out) => {
-                                        let sum = if out.trace.is_empty() {
-                                            format!("auto · {}", out.provider_tag)
-                                        } else {
-                                            format!("auto · {} · {} read(s)", out.provider_tag, out.trace.len())
-                                        };
-                                        let raw_tr = Some(if out.trace.is_empty() {
-                                            format!("Model: {}", out.model_info)
-                                        } else {
-                                            format!("Model: {}\n{}", out.model_info, out.trace.join("\n"))
-                                        });
-                                        round_progress = true;
-                                        let resp = out.synthesis.clone();
-                                        (true, sum, out.synthesis, out.elapsed_s, raw_tr, resp)
+                        let mut batch_end = idx + 1;
+                        while batch_end < calls.len()
+                            && calls[batch_end]["function"]["name"].as_str().unwrap_or("tool") == "call_bot"
+                        {
+                            batch_end += 1;
+                        }
+                        let hist_ref = &history;
+                        let root_ref = &app_clone.root;
+                        let active_ref = &active;
+                        let ws_ref = &workspace;
+                        let mode_ref = &collab_mode;
+                        let collabs_ref = &collabs;
+                        let mut futs = Vec::with_capacity(batch_end - idx);
+                        for c in &calls[idx..batch_end] {
+                            let c_id = c["id"].as_str().unwrap_or("call_0").to_string();
+                            let raw_a = c["function"]["arguments"].as_str().unwrap_or("{}");
+                            let clean_args = strip_json_fence(raw_a);
+                            let parsed: Value = serde_json::from_str(&clean_args).unwrap_or_else(|_| json!({}));
+                            let target =
+                                parsed.get("target").and_then(|v| v.as_str()).unwrap_or("").trim().to_ascii_lowercase();
+                            let task = parsed.get("task").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+                            let extra_owned: Option<String> = parsed
+                                .get("context")
+                                .and_then(|v| v.as_str())
+                                .map(str::trim)
+                                .filter(|s| !s.is_empty())
+                                .map(ToString::to_string);
+                            let cancel = cancel_flag.clone();
+                            futs.push(async move {
+                                let res = if target.is_empty() || task.is_empty() {
+                                    let e = "Missing required 'target' or 'task' argument".to_string();
+                                    (false, e.clone(), e.clone(), 0.0, None, format!("[tool error] {e}"))
+                                } else if !collabs_ref.contains(&target) {
+                                    let e = format!(
+                                        "Target '{target}' is not in collaborators ({})",
+                                        collabs_ref.join(", ")
+                                    );
+                                    (false, e.clone(), e.clone(), 0.0, None, format!("[tool error] {e}"))
+                                } else {
+                                    match run_peer_call(
+                                        root_ref,
+                                        active_ref,
+                                        ws_ref,
+                                        &target,
+                                        mode_ref,
+                                        &task,
+                                        extra_owned.as_deref(),
+                                        hist_ref,
+                                        cancel,
+                                    )
+                                    .await
+                                    {
+                                        Ok(out) => {
+                                            let sum = if out.trace.is_empty() {
+                                                format!("auto · {}", out.provider_tag)
+                                            } else {
+                                                format!("auto · {} · {} read(s)", out.provider_tag, out.trace.len())
+                                            };
+                                            let raw_tr = Some(if out.trace.is_empty() {
+                                                format!("Model: {}", out.model_info)
+                                            } else {
+                                                format!("Model: {}\n{}", out.model_info, out.trace.join("\n"))
+                                            });
+                                            let resp = out.synthesis.clone();
+                                            (true, sum, out.synthesis, out.elapsed_s, raw_tr, resp)
+                                        }
+                                        Err(e) => (
+                                            false,
+                                            "peer call failed".into(),
+                                            e.clone(),
+                                            0.0,
+                                            None,
+                                            format!("[tool error] {e}"),
+                                        ),
                                     }
-                                    Err(e) => (
-                                        false,
-                                        "peer call failed".into(),
-                                        e.clone(),
-                                        0.0,
-                                        None,
-                                        format!("[tool error] {e}"),
-                                    ),
-                                }
+                                };
+                                (c_id, target, task, res)
+                            });
+                        }
+                        for (c_id, target, task, (ok, summary, synthesis, elapsed_s, raw_trace, tool_resp)) in
+                            futures_util::future::join_all(futs).await
+                        {
+                            if ok {
+                                round_progress = true;
+                            }
+                            let item = UiTurnItem {
+                                role: "peer_call".into(),
+                                name: Some(if target.is_empty() { "peer".into() } else { target }),
+                                brief: Some(task),
+                                ok: Some(ok),
+                                summary: Some(summary),
+                                content: Some(synthesis),
+                                elapsed_s: Some(elapsed_s),
+                                raw: raw_trace,
+                                ..Default::default()
                             };
-
-                        let item = UiTurnItem {
-                            role: "peer_call".into(),
-                            name: Some(if target.is_empty() { "peer".into() } else { target }),
-                            brief: Some(task),
-                            ok: Some(ok),
-                            summary: Some(summary),
-                            content: Some(synthesis),
-                            elapsed_s: Some(elapsed_s),
-                            raw: raw_trace,
-                            ..Default::default()
-                        };
-                        let _ = tx.send(emit("peer_call", serde_json::to_value(&item).unwrap_or(json!({}))));
-                        new_ui_items.push(item);
-                        history.push(ChatMessage::tool_response(call_id, tool_resp));
-                        idx += 1;
+                            let _ = tx.send(emit("peer_call", serde_json::to_value(&item).unwrap_or(json!({}))));
+                            new_ui_items.push(item);
+                            history.push(ChatMessage::tool_response(c_id, tool_resp));
+                        }
+                        idx = batch_end;
                         continue;
                     }
                     let final_args =
@@ -8189,6 +8366,41 @@ mod tests {
         assert!(run_git_cmd(&master, &["status", "--porcelain"]).unwrap().is_empty());
         swarm_remove_worktree(&master, &w2, "swarm/app-2");
         let _ = fs::remove_dir_all(&tmp);
+    }
+    #[test]
+    fn test_plan_swarm_workers_bounds_and_defaults() {
+        let single = plan_swarm_workers("app", "gem4", None).unwrap();
+        assert_eq!(single, vec![("app-1".to_string(), "swarm/app-1".to_string(), "gem4".to_string())]);
+        let empty = vec![];
+        assert_eq!(plan_swarm_workers("app", "gem4", Some(&empty)).unwrap().len(), 1);
+
+        let three = vec![json!("p1"), json!("p2"), json!("p3")];
+        let planned = plan_swarm_workers("app", "gem4", Some(&three)).unwrap();
+        assert_eq!(planned.len(), 3);
+        assert_eq!(planned[2].0, "app-3");
+        assert_eq!(planned[2].1, "swarm/app-3");
+        assert_eq!(planned[2].2, "p3");
+
+        let max_ok = vec![json!("p"); MAX_SWARM_WORKERS];
+        assert_eq!(plan_swarm_workers("app", "gem4", Some(&max_ok)).unwrap().len(), 19);
+
+        let over = vec![json!("p"); MAX_SWARM_WORKERS + 1];
+        assert_eq!(plan_swarm_workers("app", "gem4", Some(&over)).unwrap_err().0, 400);
+    }
+
+    #[test]
+    fn test_collect_swarm_members_finds_sorted_workers() {
+        let mut cfg = RailConfig::default();
+        assert!(collect_swarm_members(&cfg, "app").is_none());
+        cfg.project_swarms.insert("app".into(), SwarmLink { master: "app".into(), branch: String::new(), color: 0 });
+        cfg.project_swarms
+            .insert("app-2".into(), SwarmLink { master: "app".into(), branch: "swarm/app-2".into(), color: 0 });
+        cfg.project_swarms
+            .insert("app-1".into(), SwarmLink { master: "app".into(), branch: "swarm/app-1".into(), color: 0 });
+        let workers = collect_swarm_members(&cfg, "app").unwrap();
+        let names: Vec<&str> = workers.iter().map(|(k, _)| k.as_str()).collect();
+        assert_eq!(names, vec!["app-1", "app-2"]);
+        assert!(collect_swarm_members(&cfg, "app-1").is_none());
     }
 
     #[test]
