@@ -45,6 +45,8 @@ struct SwarmLink {
     branch: String,
     #[serde(default)]
     color: u8,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    new_swarm: bool,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -5616,9 +5618,15 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
                     return Err(e);
                 }
             }
-            rcfg.project_swarms.insert(base.clone(), SwarmLink { master: base.clone(), branch: String::new(), color });
+            rcfg.project_swarms.insert(
+                base.clone(),
+                SwarmLink { master: base.clone(), branch: String::new(), color, new_swarm: true },
+            );
             for (slug, _, br, _) in &worker_specs {
-                rcfg.project_swarms.insert(slug.clone(), SwarmLink { master: base.clone(), branch: br.clone(), color });
+                rcfg.project_swarms.insert(
+                    slug.clone(),
+                    SwarmLink { master: base.clone(), branch: br.clone(), color, new_swarm: false },
+                );
             }
             let grp = "swarm".to_string();
             for slug in std::iter::once(&base).chain(worker_specs.iter().map(|(s, _, _, _)| s)) {
@@ -5712,8 +5720,10 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
                 master: master.clone(),
                 branch: String::new(),
                 color,
+                new_swarm: false,
             });
-            rcfg.project_swarms.insert(worker.clone(), SwarmLink { master: master.clone(), branch, color });
+            rcfg.project_swarms
+                .insert(worker.clone(), SwarmLink { master: master.clone(), branch, color, new_swarm: false });
             let grp = "swarm".to_string();
             for slug in [&master, &worker] {
                 let entry = rcfg.project_labels.entry(slug.clone()).or_default();
@@ -8444,11 +8454,16 @@ mod tests {
     fn test_collect_swarm_members_finds_sorted_workers() {
         let mut cfg = RailConfig::default();
         assert!(collect_swarm_members(&cfg, "app").is_none());
-        cfg.project_swarms.insert("app".into(), SwarmLink { master: "app".into(), branch: String::new(), color: 0 });
         cfg.project_swarms
-            .insert("app-2".into(), SwarmLink { master: "app".into(), branch: "swarm/app-2".into(), color: 0 });
-        cfg.project_swarms
-            .insert("app-1".into(), SwarmLink { master: "app".into(), branch: "swarm/app-1".into(), color: 0 });
+            .insert("app".into(), SwarmLink { master: "app".into(), branch: String::new(), color: 0, new_swarm: true });
+        cfg.project_swarms.insert(
+            "app-2".into(),
+            SwarmLink { master: "app".into(), branch: "swarm/app-2".into(), color: 0, new_swarm: false },
+        );
+        cfg.project_swarms.insert(
+            "app-1".into(),
+            SwarmLink { master: "app".into(), branch: "swarm/app-1".into(), color: 0, new_swarm: false },
+        );
         let workers = collect_swarm_members(&cfg, "app").unwrap();
         let names: Vec<&str> = workers.iter().map(|(k, _)| k.as_str()).collect();
         assert_eq!(names, vec!["app-1", "app-2"]);
@@ -8578,11 +8593,13 @@ hi",
     #[test]
     fn test_prune_orphan_swarms_cleans_empty_master_and_swarm_label() {
         let mut cfg = RailConfig::default();
-        cfg.project_swarms
-            .insert("kanban".into(), SwarmLink { master: "kanban".into(), branch: String::new(), color: 0 });
+        cfg.project_swarms.insert(
+            "kanban".into(),
+            SwarmLink { master: "kanban".into(), branch: String::new(), color: 0, new_swarm: false },
+        );
         cfg.project_swarms.insert(
             "kanban-1".into(),
-            SwarmLink { master: "kanban".into(), branch: "swarm/kanban-1".into(), color: 0 },
+            SwarmLink { master: "kanban".into(), branch: "swarm/kanban-1".into(), color: 0, new_swarm: false },
         );
         cfg.project_labels.insert("kanban".into(), vec!["mcp".into(), "swarm".into()]);
 
