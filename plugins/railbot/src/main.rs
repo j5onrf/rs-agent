@@ -199,6 +199,28 @@ fn sweep_rail_config(root: &Path, cfg: &mut RailConfig, drop_slug: Option<&str>)
     dead
 }
 
+fn prune_orphan_swarms(cfg: &mut RailConfig) -> Vec<String> {
+    let active_masters: HashSet<String> =
+        cfg.project_swarms.values().filter(|s| !s.branch.is_empty()).map(|s| s.master.clone()).collect();
+    let mut dropped: Vec<String> = cfg
+        .project_swarms
+        .iter()
+        .filter(|(slug, s)| s.branch.is_empty() && !active_masters.contains(*slug))
+        .map(|(slug, _)| slug.clone())
+        .collect();
+    dropped.sort();
+    for slug in &dropped {
+        cfg.project_swarms.remove(slug);
+        if let Some(labels) = cfg.project_labels.get_mut(slug) {
+            labels.retain(|l| l != "swarm");
+            if labels.is_empty() {
+                cfg.project_labels.remove(slug);
+            }
+        }
+    }
+    dropped
+}
+
 fn project_dir_in(root: &Path, cfg: &RailConfig, name: &str) -> PathBuf {
     if name != "chat" {
         if let Some(p) = cfg.project_paths.get(name) {
@@ -5745,7 +5767,9 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
             let _guard = RAIL_CFG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
             let cfg_path = app.root.join("plugins/railbot/config.json");
             let mut cfg = RailConfig::load_for_write(&cfg_path).map_err(|e| (500, e.to_string()))?;
-            if !sweep_rail_config(&app.root, &mut cfg, Some(name)).is_empty() {
+            let swept = !sweep_rail_config(&app.root, &mut cfg, Some(name)).is_empty();
+            let pruned = !prune_orphan_swarms(&mut cfg).is_empty();
+            if swept || pruned {
                 cfg.save(&cfg_path).map_err(|e| (500, e.to_string()))?;
             }
             Ok(())
@@ -5957,6 +5981,9 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
         }
         let rcfg = RailConfig::load(&app.root.join("plugins/railbot/config.json"));
         let is_ext = rcfg.project_paths.contains_key(name);
+        if !enable && rcfg.project_swarms.values().any(|s| !s.branch.is_empty() && s.master == name) {
+            return write_http_err(&mut stream, 400, "Finish or discard active swarm workers first").await;
+        }
         if is_ext && !enable {
             return write_http_err(&mut stream, 403, "Cannot remove .git of an external folder").await;
         }
@@ -5973,10 +6000,25 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
         if !proj_dir.is_dir() {
             return write_http_err(&mut stream, 404, "Project not found").await;
         }
-        return match set_project_git(&proj_dir, enable) {
-            Ok(has_git) => write_http_json(&mut stream, 200, &json!({ "ok": true, "has_git": has_git })).await,
-            Err(e) => write_http_err(&mut stream, 500, &e.to_string()).await,
+        let has_git = match set_project_git(&proj_dir, enable) {
+            Ok(v) => v,
+            Err(e) => return write_http_err(&mut stream, 500, &e.to_string()).await,
         };
+        if !has_git && rcfg.project_swarms.contains_key(name) {
+            let res: std::result::Result<(), (u16, String)> = (|| {
+                let _guard = RAIL_CFG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+                let cfg_path = app.root.join("plugins/railbot/config.json");
+                let mut cfg = RailConfig::load_for_write(&cfg_path).map_err(|e| (500, e.to_string()))?;
+                if !prune_orphan_swarms(&mut cfg).is_empty() {
+                    cfg.save(&cfg_path).map_err(|e| (500, e.to_string()))?;
+                }
+                Ok(())
+            })();
+            if let Err((status, msg)) = res {
+                return write_http_err(&mut stream, status, &msg).await;
+            }
+        }
+        return write_http_json(&mut stream, 200, &json!({ "ok": true, "has_git": has_git })).await;
     }
 
     if method == "POST" && path == "/api/project/delete" {
@@ -6012,7 +6054,9 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
             let _guard = RAIL_CFG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
             let cfg_path = app.root.join("plugins/railbot/config.json");
             let mut cfg = RailConfig::load_for_write(&cfg_path).map_err(|e| (500, e.to_string()))?;
-            if !sweep_rail_config(&app.root, &mut cfg, Some(name)).is_empty() {
+            let swept = !sweep_rail_config(&app.root, &mut cfg, Some(name)).is_empty();
+            let pruned = !prune_orphan_swarms(&mut cfg).is_empty();
+            if swept || pruned {
                 cfg.save(&cfg_path).map_err(|e| (500, e.to_string()))?;
             }
             Ok(())
@@ -6035,14 +6079,22 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
         let cfg_path = app.root.join("plugins/railbot/config.json");
         let stale = if dry_run {
             let mut cfg = RailConfig::load(&cfg_path);
-            sweep_rail_config(&app.root, &mut cfg, None)
+            let mut dead = sweep_rail_config(&app.root, &mut cfg, None);
+            for s in prune_orphan_swarms(&mut cfg) {
+                dead.push(format!("swarm:{s}"));
+            }
+            dead
         } else {
             let res: std::result::Result<Vec<String>, (u16, String)> = (|| {
                 let _guard = RAIL_CFG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
                 let mut cfg = RailConfig::load_for_write(&cfg_path).map_err(|e| (500, e.to_string()))?;
-                let dead = sweep_rail_config(&app.root, &mut cfg, None);
-                if !dead.is_empty() {
+                let mut dead = sweep_rail_config(&app.root, &mut cfg, None);
+                let orphans = prune_orphan_swarms(&mut cfg);
+                if !dead.is_empty() || !orphans.is_empty() {
                     cfg.save(&cfg_path).map_err(|e| (500, e.to_string()))?;
+                }
+                for s in orphans {
+                    dead.push(format!("swarm:{s}"));
                 }
                 Ok(dead)
             })();
@@ -8521,6 +8573,27 @@ hi",
         assert_eq!(cfg.project_labels.get("surogate37").unwrap(), &vec!["local".to_string(), "railbot".to_string()]);
         assert_eq!(cfg.project_labels.get("gem4").unwrap(), &vec!["cloud".to_string()]);
         let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn test_prune_orphan_swarms_cleans_empty_master_and_swarm_label() {
+        let mut cfg = RailConfig::default();
+        cfg.project_swarms
+            .insert("kanban".into(), SwarmLink { master: "kanban".into(), branch: String::new(), color: 0 });
+        cfg.project_swarms.insert(
+            "kanban-1".into(),
+            SwarmLink { master: "kanban".into(), branch: "swarm/kanban-1".into(), color: 0 },
+        );
+        cfg.project_labels.insert("kanban".into(), vec!["mcp".into(), "swarm".into()]);
+
+        assert!(prune_orphan_swarms(&mut cfg).is_empty());
+        assert!(cfg.project_swarms.contains_key("kanban"));
+
+        cfg.project_swarms.remove("kanban-1");
+        assert_eq!(prune_orphan_swarms(&mut cfg), vec!["kanban".to_string()]);
+        assert!(!cfg.project_swarms.contains_key("kanban"));
+        assert_eq!(cfg.project_labels.get("kanban"), Some(&vec!["mcp".to_string()]));
+        assert!(prune_orphan_swarms(&mut cfg).is_empty());
     }
 
     #[test]
