@@ -78,6 +78,7 @@
 #   ├── projects/tokenlab/.gitkeep
 #   ├── rs-context.md                    - Rs-Agent Context Router
 #   ├── rs-hook.sh                       - Rs-Agent shell hook (minimal: < 0.2ms, Bash & Zsh, macOS & Linux)
+#   ├── skills/css-perf.md               - Ponytail CSS & Render Perf Directive for RailBot (ui.html)
 #   ├── skills/humanizer.md              - Anti-AI Slop Humanizer Directive
 #   ├── skills/impeccable-ui.md          - Distilled Impeccable Operate/Polish rules for lightweight HTML/CSS product UI
 #   ├── skills/minimalist-ui.md          - Classic style skill, opt-in: it runs only when called by name. Editorial product UI with a warm monochrome palette, typographic contrast and flat bento grids.
@@ -138,16 +139,16 @@
   L096: impl Default for RailConfig {
     L097: fn default() -> Self;
   }
-  L7306: async fn main() -> Result<()>;
-  L7328: mod tests;
-  L8725: mod voice_tests;
-  L8916: mod reasoning_resolve_tests;
-  L8929: mod chat_cfg_tests;
-  L8972: mod atomic_perm_tests;
-  L9038: mod profile_route_tests;
-  L9079: mod noctalia_theme_tests;
-  L9106: mod theme_passthrough_tests;
-  L9757: mod dispatch_tests;
+  L7477: async fn main() -> Result<()>;
+  L7499: mod tests;
+  L8931: mod voice_tests;
+  L9122: mod reasoning_resolve_tests;
+  L9135: mod chat_cfg_tests;
+  L9178: mod atomic_perm_tests;
+  L9244: mod profile_route_tests;
+  L9285: mod noctalia_theme_tests;
+  L9312: mod theme_passthrough_tests;
+  L9963: mod dispatch_tests;
 ```
 
 ### `plugins/t3code/src/main.rs`
