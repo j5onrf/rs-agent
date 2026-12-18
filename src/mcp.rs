@@ -75,11 +75,18 @@ pub struct McpSession {
 
 impl McpSession {
     pub async fn spawn(cfg: &McpServerConfig) -> Result<Self> {
+        Self::spawn_in_dir(cfg, None).await
+    }
+
+    pub async fn spawn_in_dir(cfg: &McpServerConfig, cwd: Option<&std::path::Path>) -> Result<Self> {
         let clean_cmd = expand_env_str(&cfg.command);
         let clean_args: Vec<String> = cfg.args.iter().map(|a| expand_env_str(a)).collect();
 
         let mut cmd = Command::new(&clean_cmd);
         cmd.args(&clean_args).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
+        if let Some(dir) = cwd {
+            cmd.current_dir(dir);
+        }
 
         for (k, v) in &cfg.env {
             cmd.env(k, expand_env_str(v));
@@ -294,10 +301,19 @@ pub async fn get_server_tools_schema(server_name: &str) -> Result<Vec<Value>, St
 }
 
 pub async fn call_tool(server_name: &str, tool_name: &str, arguments: &Value) -> Result<String, String> {
+    call_tool_in_dir(server_name, tool_name, arguments, None).await
+}
+
+pub async fn call_tool_in_dir(
+    server_name: &str,
+    tool_name: &str,
+    arguments: &Value,
+    cwd: Option<&std::path::Path>,
+) -> Result<String, String> {
     let servers = load_servers_config();
     let cfg = servers.get(server_name).ok_or_else(|| format!("Unknown MCP server '{}'", server_name))?;
 
-    let mut session = McpSession::spawn(cfg).await.map_err(|e| e.to_string())?;
+    let mut session = McpSession::spawn_in_dir(cfg, cwd).await.map_err(|e| e.to_string())?;
     session.call_tool(tool_name, arguments).await.map_err(|e| e.to_string())
 }
 
@@ -314,5 +330,20 @@ mod tests {
         };
         let err = McpSession::spawn(&cfg).await.err().expect("expected error").to_string();
         assert!(err.contains("bad mcp arg"), "unexpected error: {err}");
+    }
+    #[tokio::test]
+    async fn test_spawn_in_dir_sets_cwd() {
+        let tmp = std::env::temp_dir().join(format!("railbot_mcp_cwd_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        std::fs::create_dir_all(&tmp).unwrap();
+        let cfg = McpServerConfig {
+            command: "sh".into(),
+            args: vec!["-c".into(), "pwd >&2; exit 2".into()],
+            env: HashMap::new(),
+        };
+        let err = McpSession::spawn_in_dir(&cfg, Some(&tmp)).await.err().expect("expected error").to_string();
+        let canon = tmp.canonicalize().unwrap();
+        let _ = std::fs::remove_dir_all(&tmp);
+        assert!(err.contains(&canon.display().to_string()), "unexpected error: {err}");
     }
 }

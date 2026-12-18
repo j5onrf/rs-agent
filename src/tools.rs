@@ -577,10 +577,10 @@ pub async fn execute_tool_with_auth(
             }
         }
         if let Some((server, tool_name)) = best {
-            return crate::mcp::call_tool(server, tool_name, &args).await;
+            return crate::mcp::call_tool_in_dir(server, tool_name, &args, Some(workspace)).await;
         }
         if let Some((server, tool_name)) = rest.split_once('_') {
-            return crate::mcp::call_tool(server, tool_name, &args).await;
+            return crate::mcp::call_tool_in_dir(server, tool_name, &args, Some(workspace)).await;
         }
         return Err(format!("Malformed MCP tool name '{}'. Expected mcp_<server>_<tool>", name));
     }
