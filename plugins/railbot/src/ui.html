@@ -240,6 +240,10 @@
   .proj-hover { position: fixed; z-index: 60; pointer-events: none; background: var(--panel); border: 1px solid var(--modal-border, var(--border)); border-radius: 9px; padding: 9px 11px; min-width: 210px; max-width: 260px; box-shadow: 0 12px 30px rgba(0,0,0,.5); display: none; flex-direction: column; gap: 5px; font-size: 12px; }
   .proj-hover.open { display: flex; }
   .proj-tags { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-top: 4px; }
+  .mf-fm-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 0 10px; }
+  .mf-fm-pill { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-family: var(--mono); border: 1px solid var(--border); background: var(--panel); color: var(--muted); cursor: pointer; transition: border-color .12s, color .12s, background .12s; }
+  .mf-fm-pill:hover { border-color: var(--muted); color: var(--text); }
+  .mf-fm-pill.on { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 11%, var(--panel)); }
   .proj-tag { display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; border-radius: 5px; font-size: 11px; border: 1px solid var(--border); background: var(--panel); color: var(--muted); }
   .proj-tag button, .lbl-chip button { background: transparent; border: none; padding: 0 1px; cursor: pointer; color: var(--dim); font-size: 10px; line-height: 1; }
   .proj-tag button:hover, .lbl-chip button:hover { color: var(--text); }
@@ -1230,6 +1234,7 @@
       </div>
     </div>
     <div class="modal-pane" style="padding:0 12px 12px;">
+      <div class="mf-fm-bar" id="mf-fm-bar" style="display:none;"></div>
       <pre class="file-view-pre" id="mf-body"></pre>
       <textarea class="file-edit-ta" id="mf-edit" style="display:none;"></textarea>
     </div>
@@ -3048,14 +3053,70 @@ async function openDiffInSidebar(fpath = "") {
 let currentModalDoc = null;
 let _savedFlashTimer = null;
 
+const PROFILE_FM_BOOLS = [
+  ["memory", "Inject .rs/memory.md into system prompt"],
+  ["delegate", "Attach delegate_task sub-agent tool"],
+  ["adapters", "Heal JSON, paths & gutters for local models"],
+  ["core4", "Use slim 4-tool schema"],
+];
+function parseFmBool(md, key) {
+  const lines = String(md || "").split(/\r?\n/);
+  if (lines[0]?.trim() !== "---") return false;
+  const end = lines.indexOf("---", 1);
+  if (end < 0) return false;
+  const re = new RegExp(`^${key}\\s*:\\s*true\\b`, "i");
+  return lines.slice(1, end).some((l) => re.test(l.trim()) || (key === "core4" && /^tier\s*:\s*core4\b/i.test(l.trim())));
+}
+function setFmBool(md, key, enable) {
+  const lines = String(md || "").split(/\r?\n/);
+  if (lines[0]?.trim() !== "---") return enable ? `---\n${key}: true\n---\n${md}` : md;
+  const end = lines.indexOf("---", 1);
+  if (end < 0) return md;
+  const re = new RegExp(`^${key}\\s*:`, "i");
+  const fm = lines.slice(1, end).filter((l) => !re.test(l.trim()) && !(key === "core4" && !enable && /^tier\s*:\s*core4\b/i.test(l.trim())));
+  if (enable) fm.push(`${key}: true`);
+  return ["---", ...fm, ...lines.slice(end)].join("\n");
+}
+function renderProfileFmBar() {
+  const bar = $("mf-fm-bar");
+  if (!bar) return;
+  if (currentModalDoc?.type !== "profile") { bar.style.display = "none"; bar.innerHTML = ""; return; }
+  const editing = $("mf-edit")?.style.display !== "none";
+  const md = editing ? $("mf-edit").value : currentModalDoc.content;
+  bar.style.display = "flex";
+  bar.innerHTML = "";
+  for (const [key, tip] of PROFILE_FM_BOOLS) {
+    const on = parseFmBool(md, key);
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "mf-fm-pill" + (on ? " on" : "");
+    btn.textContent = `${on ? "✓ " : "+ "}${key}`;
+    btn.title = tip;
+    btn.onclick = async () => {
+      const next = setFmBool(editing ? $("mf-edit").value : currentModalDoc.content, key, !on);
+      if (editing) { $("mf-edit").value = next; renderProfileFmBar(); return; }
+      bar.querySelectorAll("button").forEach((b) => { b.disabled = true; });
+      try {
+        await api("/api/profile/save", { name: currentModalDoc.path, content: next });
+        currentModalDoc.content = next;
+        $("mf-body").innerHTML = highlightCode(next);
+        renderProfileFmBar();
+        await loadState();
+      } catch (err) { alert(err.message); renderProfileFmBar(); }
+    };
+    bar.appendChild(btn);
+  }
+}
+
 function resetFileModal() {
   if (_savedFlashTimer) { clearTimeout(_savedFlashTimer); _savedFlashTimer = null; }
-  const b = $("mf-body"), ta = $("mf-edit"), be = $("btn-edit-file"), bs = $("btn-save-file"), bc = $("btn-cancel-edit");
+  const b = $("mf-body"), ta = $("mf-edit"), be = $("btn-edit-file"), bs = $("btn-save-file"), bc = $("btn-cancel-edit"), fm = $("mf-fm-bar");
   if (b) { b.classList.remove("is-diff"); b.style.display = "block"; delete b.dataset.copyText; }
   if (ta) { ta.style.display = "none"; ta.value = ""; }
   if (be) { be.style.display = "none"; be.textContent = "Edit"; }
   if (bc) { bc.style.display = "none"; }
   if (bs) { bs.style.display = "none"; bs.disabled = false; bs.textContent = "Save"; }
+  if (fm) { fm.style.display = "none"; fm.innerHTML = ""; }
   currentModalDoc = null;
 }
 
@@ -3067,6 +3128,7 @@ async function openProfileModal(profName) {
     currentModalDoc = { type: "profile", path: profName, content: res.content };
     $("mf-title").textContent = `profiles/${res.path || profName + ".md"}`;
     $("mf-body").innerHTML = highlightCode(res.content);
+    renderProfileFmBar();
     $("btn-edit-file").style.display = "inline-flex";
     $("btn-open-browser").style.display = "none";
     $("btn-inspect-browser").style.display = "none";
@@ -6194,6 +6256,8 @@ $("btn-edit-file").onclick = () => {
   $("btn-edit-file").style.display = "none";
   $("btn-cancel-edit").style.display = "inline-flex";
   $("btn-save-file").style.display = "inline-flex";
+  ta.oninput = renderProfileFmBar;
+  renderProfileFmBar();
   ta.focus();
 };
 $("btn-cancel-edit").onclick = () => {
@@ -6203,6 +6267,7 @@ $("btn-cancel-edit").onclick = () => {
   $("btn-cancel-edit").style.display = "none";
   $("btn-save-file").style.display = "none";
   $("btn-edit-file").style.display = currentModalDoc ? "inline-flex" : "none";
+  renderProfileFmBar();
 };
 $("btn-save-file").onclick = async () => {
   if (!currentModalDoc) return;
