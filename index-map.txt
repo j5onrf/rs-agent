@@ -136,19 +136,19 @@
 
 ### `plugins/railbot/src/main.rs`
 ```rust
-  L096: impl Default for RailConfig {
-    L097: fn default() -> Self;
+  L098: impl Default for RailConfig {
+    L099: fn default() -> Self;
   }
-  L7477: async fn main() -> Result<()>;
-  L7499: mod tests;
-  L8931: mod voice_tests;
-  L9122: mod reasoning_resolve_tests;
-  L9135: mod chat_cfg_tests;
-  L9178: mod atomic_perm_tests;
-  L9244: mod profile_route_tests;
-  L9285: mod noctalia_theme_tests;
-  L9312: mod theme_passthrough_tests;
-  L9963: mod dispatch_tests;
+  L7539: async fn main() -> Result<()>;
+  L7561: mod tests;
+  L9021: mod voice_tests;
+  L9212: mod reasoning_resolve_tests;
+  L9225: mod chat_cfg_tests;
+  L9268: mod atomic_perm_tests;
+  L9334: mod profile_route_tests;
+  L9375: mod noctalia_theme_tests;
+  L9402: mod theme_passthrough_tests;
+  L10053: mod dispatch_tests;
 ```
 
 ### `plugins/t3code/src/main.rs`
@@ -308,12 +308,14 @@
   L069: pub struct McpSession
   L076: impl McpSession {
     L077: pub async fn spawn(cfg: &McpServerConfig) -> Result<Self>;
-    L199: pub async fn list_tools(&mut self) -> Result<Vec<Value>>;
-    L205: pub async fn call_tool(&mut self, tool_name: &str, arguments: &Value) -> Result<String>;
+    L081: pub async fn spawn_in_dir(cfg: &McpServerConfig, cwd: Option<&std :: path :: Path>) -> Result<Self>;
+    L206: pub async fn list_tools(&mut self) -> Result<Vec<Value>>;
+    L212: pub async fn call_tool(&mut self, tool_name: &str, arguments: &Value) -> Result<String>;
   }
-  L258: pub async fn get_server_tools_schema(server_name: &str) -> Result<Vec<Value>, String>;
-  L296: pub async fn call_tool(server_name: &str, tool_name: &str, arguments: &Value) -> Result<String, String>;
-  L304: mod tests;
+  L265: pub async fn get_server_tools_schema(server_name: &str) -> Result<Vec<Value>, String>;
+  L303: pub async fn call_tool(server_name: &str, tool_name: &str, arguments: &Value) -> Result<String, String>;
+  L307: pub async fn call_tool_in_dir(server_name: &str, tool_name: &str, arguments: &Value, cwd: Option<&std :: path :: Path>,) -> Result<String, String>;
+  L320: mod tests;
 ```
 
 ### `src/profile.rs`

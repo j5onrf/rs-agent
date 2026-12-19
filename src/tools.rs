@@ -519,6 +519,17 @@ fn has_bwrap() -> bool {
     })
 }
 
+fn is_readonly_sys_root(p: &Path) -> bool {
+    let canon = p.canonicalize().ok().or_else(|| {
+        p.parent().and_then(|pr| pr.canonicalize().ok()).map(|pr| match p.file_name() {
+            Some(name) => pr.join(name),
+            None => pr,
+        })
+    });
+    let target = canon.as_deref().unwrap_or(p);
+    target.starts_with("/usr") || target.starts_with("/opt")
+}
+
 fn sandboxed_shell_command(cmd: &str, workspace: &Path, boundary: &SecurityBoundary) -> tokio::process::Command {
     let ws = workspace.canonicalize().unwrap_or_else(|_| workspace.to_path_buf());
     if !cfg!(target_os = "linux") || !has_bwrap() {
@@ -541,7 +552,8 @@ fn sandboxed_shell_command(cmd: &str, workspace: &Path, boundary: &SecurityBound
     c.arg("--bind").arg(&ws).arg(&ws);
     for root in &boundary.extra_roots {
         if root.exists() {
-            c.arg("--bind").arg(root).arg(root);
+            let bind_flag = if is_readonly_sys_root(root) { "--ro-bind" } else { "--bind" };
+            c.arg(bind_flag).arg(root).arg(root);
         }
     }
     let env_path = crate::config::get_env_path();
@@ -827,6 +839,9 @@ pub async fn execute_tool_with_auth(
             let new_str = args["new_str"].as_str().ok_or("Missing 'new_str' parameter")?;
 
             let safe_path = boundary.resolve_path(path_str);
+            if is_readonly_sys_root(&safe_path) {
+                return Err("[denied] Path is read-only under /usr or /opt.".into());
+            }
             if boundary.is_outside(&safe_path) && !boundary.authorize(&format!("OUT-OF-BOUNDS EDIT: '{}'", path_str)) {
                 return Err("[denied] Out-of-bounds edit cancelled by user.".into());
             }
@@ -847,6 +862,9 @@ pub async fn execute_tool_with_auth(
             let _overwrite = args.get("overwrite").and_then(|v| v.as_bool()).unwrap_or(false);
 
             let safe_path = boundary.resolve_path(path_str);
+            if is_readonly_sys_root(&safe_path) {
+                return Err("[denied] Path is read-only under /usr or /opt.".into());
+            }
             if boundary.is_outside(&safe_path) && !boundary.authorize(&format!("OUT-OF-BOUNDS WRITE: '{}'", path_str)) {
                 return Err("[denied] Out-of-bounds write cancelled by user.".into());
             }
@@ -1294,5 +1312,39 @@ mod hardening_tests {
         assert!(is_env_tool_blocked("read_file", &json!({"path": "notes.txt"}), &b));
         assert!(!is_env_tool_blocked("read_file", &json!({"path": "README.md"}), &b));
         let _ = fs::remove_dir_all(&d);
+    }
+}
+
+#[cfg(test)]
+mod extended_root_tests {
+    use super::*;
+
+    #[test]
+    fn test_is_readonly_sys_root_and_bwrap_ro_bind() {
+        assert!(is_readonly_sys_root(Path::new("/usr/share/omarchy")));
+        assert!(is_readonly_sys_root(Path::new("/opt/tools")));
+        assert!(!is_readonly_sys_root(Path::new("/tmp/ws")));
+
+        if cfg!(target_os = "linux") && has_bwrap() && Path::new("/usr/share").is_dir() {
+            let tmp = std::env::temp_dir().join(format!("rb_ro_bind_{}", std::process::id()));
+            let _ = fs::remove_dir_all(&tmp);
+            let ws = tmp.join("ws");
+            let rw = tmp.join("rw");
+            fs::create_dir_all(&ws).unwrap();
+            fs::create_dir_all(&rw).unwrap();
+
+            let bnd = SecurityBoundary::new_headless(&ws)
+                .with_extra_roots(vec![std::path::PathBuf::from("/usr/share"), rw.clone()]);
+            let cmd = sandboxed_shell_command("true", &ws, &bnd);
+            let args: Vec<String> = cmd.as_std().get_args().map(|a| a.to_string_lossy().into_owned()).collect();
+            let usr_pos = args.windows(3).position(|w| w == ["--ro-bind", "/usr/share", "/usr/share"]);
+            let rw_canon = rw.canonicalize().unwrap_or(rw);
+            let rw_str = rw_canon.display().to_string();
+            let rw_pos = args.windows(3).position(|w| w == ["--bind", rw_str.as_str(), rw_str.as_str()]);
+            assert!(usr_pos.is_some(), "expected --ro-bind for /usr/share in {:?}", args);
+            assert!(rw_pos.is_some(), "expected --bind for temp extra root in {:?}", args);
+
+            let _ = fs::remove_dir_all(&tmp);
+        }
     }
 }

@@ -342,7 +342,10 @@
   .call-prompt { width: 100%; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; resize: vertical; min-height: 76px; max-height: 180px; line-height: 1.45; }
   .call-prompt:focus { border-color: var(--accent); }
   .bot-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
-  .bot-opt { height: 46px; background: transparent; border: 1px solid var(--border); border-radius: 10px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: var(--muted); padding: 0; transition: background .12s, border-color .12s, color .12s; }
+  .bot-opt { position: relative; height: 46px; background: transparent; border: 1px solid var(--border); border-radius: 10px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: var(--muted); padding: 0; transition: background .12s, border-color .12s, color .12s; }
+  .bot-del { position: absolute; top: 2px; right: 2px; min-width: 15px; height: 15px; padding: 0 4px; border-radius: 4px; display: none; align-items: center; justify-content: center; font-size: 9.5px; line-height: 1; color: var(--dim); background: var(--card); border: 1px solid transparent; cursor: pointer; }
+  .bot-opt:hover .bot-del, .bot-del.arm, .bot-opt:focus-within .bot-del { display: inline-flex; }
+  .bot-del:hover, .bot-del.arm { color: var(--err-text); background: var(--del-bg); border-color: rgba(239,68,68,.32); }
   .bot-opt:hover:not(:disabled) { background: var(--topbar-hover, var(--hover)); color: var(--text); border-color: color-mix(in srgb, var(--text) 18%, var(--border)); }
   .bot-opt.active { background: var(--accent-bg); border-color: var(--accent); color: var(--accent); }
   .bot-opt:disabled { opacity: 0.28; }
@@ -415,7 +418,7 @@
   @media (prefers-reduced-motion: reduce) { body.topbar-hover .topbar, body.left-rail-auto .sidebar-left.hidden, body.right-rail-auto .sidebar-right.hidden { transition-duration: 0s; } }
   body.stream-fade .center::before { content: ""; position: absolute; top: 40px; left: 0; right: 10px; height: 22px; background: linear-gradient(to bottom, var(--bg) 0%, color-mix(in srgb, var(--bg) 65%, transparent) 45%, transparent 100%); pointer-events: none; z-index: 5; }
   body.stream-fade.topbar-hover .center::before { top: 0; }
-  body.stream-fade .composer-wrap::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 22px; background: linear-gradient(to top, var(--bg) 0%, color-mix(in srgb, var(--bg) 65%, transparent) 45%, transparent 100%); pointer-events: none; z-index: 5; }
+  body.stream-fade .composer-wrap::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 22px; background: linear-gradient(to top, var(--bg) 0%, color-mix(in srgb, var(--bg) 65%, transparent) 45%, transparent 100%); pointer-events: none; z-index: 0; }
   .stream { flex: 1; overflow-y: auto; padding: 18px 24px 144px; scroll-padding-bottom: 144px; display: flex; flex-direction: column; gap: 14px; scrollbar-gutter: stable; }
   *::-webkit-scrollbar { width: 11px; height: 11px; }
   *::-webkit-scrollbar-track, *::-webkit-scrollbar-corner { background: transparent; }
@@ -662,6 +665,13 @@
   .tool-group-body .tool-card + .tool-card { border-top: 1px solid color-mix(in srgb, var(--border) 42%, transparent); }
   .tool-group-body .tool-head { min-height: 28px; padding: 4px 8px; }
   .tool-group-body .tool-summary { margin: 0 8px 5px 10px; }
+  .tool-group-body .think-box { padding: 4px 8px; }
+  .tool-group-body .think-box summary { margin-left: 0; }
+  .tool-group-body .tool-group { margin: 2px 4px; }
+  .tool-group-body .msg-assistant { gap: 4px; padding: 2px 6px; }
+  .tool-group-body .msg-assistant:empty { display: none; }
+  .tool-group.has-err > summary { border-color: color-mix(in srgb, var(--err-text) 45%, var(--border)); }
+  .tool-group.has-err > summary .tool-group-brief { color: var(--err-text); }
   @media (max-width: 860px) {
     .sidebar-left:not(.hidden), .sidebar-right:not(.hidden) { position: absolute; top: 0; bottom: 0; z-index: 35; box-shadow: 0 12px 32px rgba(0, 0, 0, .55); }
     .sidebar-left:not(.hidden) { left: 0; }
@@ -676,7 +686,7 @@
 
   /* Composer */
   .composer-wrap { position: absolute; left: 0; right: 10px; bottom: 0; z-index: 6; padding: 10px 14px 16px 24px; background: var(--bg); }
-  .composer { position: relative; max-width: var(--chat-max-w, 820px); margin: 0 auto; background: var(--card); border: 1px solid var(--comp-border, color-mix(in srgb, var(--border) 82%, transparent)); border-radius: var(--comp-radius, 12px); padding: 11px 13px 10px; display: flex; flex-direction: column; gap: 6px; transition: border-color .15s, box-shadow .15s; contain: layout style; }
+  .composer { position: relative; max-width: var(--chat-max-w, 820px); margin: 0 auto; background: var(--card); border: 1px solid var(--comp-border, color-mix(in srgb, var(--border) 82%, transparent)); border-radius: var(--comp-radius, 12px); padding: 11px 13px 10px; display: flex; flex-direction: column; gap: 6px; transition: border-color .15s, box-shadow .15s; z-index: 1; contain: layout style; }
   .composer:focus-within { border-color: var(--comp-focus-border, color-mix(in srgb, var(--accent) 52%, var(--border))); box-shadow: var(--comp-focus-shadow, 0 0 0 3px color-mix(in srgb, var(--accent) 11%, transparent)); }
   .img-strip { display: none; gap: 6px; flex-wrap: wrap; }
   .img-strip.open { display: flex; }
@@ -1121,6 +1131,10 @@
           <button type="button" class="btn btn-sm" id="btn-mr-browse">Browse</button>
           <button type="button" class="btn btn-sm btn-primary" id="btn-mr-add">Add</button>
         </div>
+        <label style="display:flex;align-items:center;gap:6px;margin-top:4px;font-size:11.5px;color:var(--muted);cursor:pointer;user-select:none;">
+          <input type="checkbox" id="chk-extended-roots" />
+          <span>Allow paths outside ~/.config <span style="opacity:.75;">(read-only for /usr/share, /opt)</span></span>
+        </label>
       </div>
       <div class="dir-box" id="mr-browser">
         <div class="dir-bar">
@@ -1269,6 +1283,7 @@ const DEFAULT_APPEARANCE = {
   botAnim: "off",
   showDesc: true,
   showThink: false,
+  compactSteps: true,
   showAttach: false,
   showMic: false,
   voiceAutoSend: false,
@@ -2473,6 +2488,33 @@ function renderAll() {
 
 let histLimit = 30, histProj = "";
 
+function flushTurnSteps(wrap, turnStart, meta) {
+  if (getAppearance().compactSteps !== true) return;
+  const nodes = Array.from(wrap.children).slice(turnStart);
+  if (!nodes.length || (meta.steps < 2 && meta.tools === 0)) return;
+  const last = nodes[nodes.length - 1];
+  const keepFinal = last && last.classList?.contains("msg-assistant") && last.querySelector(".ans-row") ? last : null;
+  const finalThink = keepFinal ? keepFinal.querySelector(":scope > .think-box") : null;
+  const moved = keepFinal ? nodes.slice(0, -1) : nodes;
+  if (!moved.length && !finalThink) return;
+  const det = document.createElement("details");
+  det.className = "tool-group turn-steps" + (meta.errs ? " has-err" : "");
+  const body = document.createElement("div");
+  body.className = "tool-group-body";
+  wrap.insertBefore(det, keepFinal || moved[0]);
+  for (const el of moved) body.appendChild(el);
+  if (finalThink) body.appendChild(finalThink);
+  const lbl = meta.steps > 1 ? `Steps 1–${meta.steps}` : "Step 1";
+  const tm = meta.elapsed > 0 ? meta.elapsed.toFixed(1) : "";
+  const bits = [];
+  if (meta.tools) bits.push(`${meta.tools} tool${meta.tools === 1 ? "" : "s"}`);
+  if (meta.errs) bits.push(`${meta.errs} failed`);
+  const sepHtml = (tm && tm !== "0.0") ? `<span class="tool-group-sep">·</span><span class="tool-group-time">${tm}s</span>` : "";
+  const briefHtml = bits.length ? `<span class="tool-group-brief">${esc(bits.join(", "))}</span>` : "";
+  det.innerHTML = `<summary><span class="tool-group-main">${THINK_CHEV}<span class="tool-group-count">${esc(lbl)}</span>${sepHtml}${briefHtml}</span><span class="tool-group-toggle"></span></summary>`;
+  det.appendChild(body);
+}
+
 function flushTurnFiles(wrap, turnFiles) {
   if (!turnFiles.size) return;
   const bar = document.createElement("div");
@@ -2482,7 +2524,7 @@ function flushTurnFiles(wrap, turnFiles) {
     btn.className = "turn-file-pill";
     btn.textContent = fpath.split("/").pop() || fpath;
     btn.title = `${fpath} — jump to diff`;
-    btn.onclick = () => { if ((getAppearance().diffView || DEFAULT_APPEARANCE.diffView) === "sidebar") openDiffInSidebar(fpath); else cardEl.scrollIntoView({ behavior: "smooth", block: "center" }); };
+    btn.onclick = () => { if ((getAppearance().diffView || DEFAULT_APPEARANCE.diffView) === "sidebar") openDiffInSidebar(fpath); else { const det = cardEl.closest("details.turn-steps"); if (det) det.open = true; cardEl.scrollIntoView({ behavior: "smooth", block: "center" }); } };
     bar.appendChild(btn);
   }
   wrap.appendChild(bar);
@@ -2570,30 +2612,41 @@ function renderHistory(keepScroll = false) {
     wrap.appendChild(more);
   }
 
-  let step = 0, inRound = false;
+  let step = 0, inRound = false, turnStart = wrap.children.length;
+  let turnMeta = { steps: 0, elapsed: 0, tools: 0, errs: 0 };
   const turnFiles = new Map();
   for (let i = start; i < msgs.length; i++) {
     const m = msgs[i];
     if (m.role === "user") {
+      flushTurnSteps(wrap, turnStart, turnMeta);
       flushTurnFiles(wrap, turnFiles);
       step = 0; inRound = false;
+      turnMeta = { steps: 0, elapsed: 0, tools: 0, errs: 0 };
       wrap.appendChild(buildUserEl(m.content || "", m.images || [], i));
+      turnStart = wrap.children.length;
     } else if (m.role === "assistant") {
       step += 1; inRound = true;
+      turnMeta.steps = step;
+      if (typeof m.elapsed_s === "number" && m.elapsed_s > 0) turnMeta.elapsed += m.elapsed_s;
       const isLastStall = m.summary === "stalled" && i === msgs.length - 1 && !live;
       wrap.appendChild(buildAssistantEl(m.reasoning || "", m.content || "", m.elapsed_s, step, isLastStall, m.served_model));
     } else if (m.role === "tool_card") {
-      if (!inRound) { step += 1; inRound = true; }
+      if (!inRound) { step += 1; inRound = true; turnMeta.steps = step; }
+      turnMeta.tools += 1;
+      if (m.ok === false) turnMeta.errs += 1;
+      if (typeof m.elapsed_s === "number" && m.elapsed_s > 0) turnMeta.elapsed += m.elapsed_s;
       const card = buildToolCard(m);
       if (m.ok !== false && (m.name === "edit_file" || m.name === "write_file") && m.brief) {
         turnFiles.set(m.brief, card);
       }
       appendToolCardSmart(wrap, m, card);
     } else if (m.role === "peer_call") {
-      if (!inRound) { step += 1; inRound = true; }
+      if (!inRound) { step += 1; inRound = true; turnMeta.steps = step; }
+      turnMeta.tools += 1;
       wrap.appendChild(buildPeerCard(m));
     }
   }
+  flushTurnSteps(wrap, turnStart, turnMeta);
   flushTurnFiles(wrap, turnFiles);
   const lastMsg = msgs[msgs.length - 1];
   const userInHist = Boolean(
@@ -3793,12 +3846,17 @@ function renderModalTab() {
     const head = document.createElement("div");
     head.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;";
     head.innerHTML = `<div><div style="font-weight:600">Projects (${shownCount}/${STATE.projects.length} shown)</div><div class="muted">Filter sidebar by group or toggle workspace visibility.</div></div>
-      <div style="display:flex;gap:6px;">
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button type="button" class="btn btn-primary btn-sm" id="btn-proj-new">+ New Project</button>
         <button class="btn btn-sm" id="btn-proj-show-all">Show All</button>
         <button class="btn btn-sm" id="btn-proj-hide-all" title="Hide all except chat">Hide All</button>
       </div>`;
     pane.appendChild(head);
 
+    $("btn-proj-new").onclick = () => {
+      $("modal-settings").classList.remove("open");
+      $("btn-new-proj").click();
+    };
     $("btn-proj-show-all").onclick = () => patchProjPrefs({ hidden_projects: [] });
     $("btn-proj-hide-all").onclick = () => patchProjPrefs({ hidden_projects: STATE.projects.map((p) => p.name).filter((n) => n !== "chat") });
 
@@ -4696,6 +4754,7 @@ function renderModalTab() {
       && (ap.botAnim || DEFAULT_APPEARANCE.botAnim) === DEFAULT_APPEARANCE.botAnim
       && (ap.showDesc !== false) === DEFAULT_APPEARANCE.showDesc
       && (ap.showThink === true) === DEFAULT_APPEARANCE.showThink
+      && (ap.compactSteps === true) === DEFAULT_APPEARANCE.compactSteps
       && (ap.showAttach === true) === DEFAULT_APPEARANCE.showAttach
       && (ap.showMic === true) === DEFAULT_APPEARANCE.showMic
       && (ap.voiceAutoSend === true) === DEFAULT_APPEARANCE.voiceAutoSend
@@ -4716,8 +4775,8 @@ function renderModalTab() {
     ctrlHead.innerHTML = `<div><div style="font-weight:600">Interface &amp; Layout</div><div class="muted">Fonts, logo, RailBot style, and sidebar density</div></div><button class="btn btn-sm" id="btn-reset-appearance" ${isApDef ? "disabled" : ""}>↺ Reset defaults</button>`;
     pane.appendChild(ctrlHead);
     $("btn-reset-appearance").onclick = async () => {
-      const { uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, botAnim, showDesc, showThink, showAttach, showMic, voiceAutoSend, scrollbar, streamFade, hideTopbar, leftRail, rightRail, streamResponse, compactComposer, hudPills, chatWidth, greeting, zoom, diffView } = DEFAULT_APPEARANCE;
-      applyAppearance({ uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, botAnim, showDesc, showThink, showAttach, showMic, voiceAutoSend, scrollbar, streamFade, hideTopbar, leftRail, rightRail, streamResponse, compactComposer, hudPills, chatWidth, greeting, zoom, diffView });
+      const { uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, botAnim, showDesc, showThink, compactSteps, showAttach, showMic, voiceAutoSend, scrollbar, streamFade, hideTopbar, leftRail, rightRail, streamResponse, compactComposer, hudPills, chatWidth, greeting, zoom, diffView } = DEFAULT_APPEARANCE;
+      applyAppearance({ uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, botAnim, showDesc, showThink, compactSteps, showAttach, showMic, voiceAutoSend, scrollbar, streamFade, hideTopbar, leftRail, rightRail, streamResponse, compactComposer, hudPills, chatWidth, greeting, zoom, diffView });
       try { await api("/api/settings/ui", { bot_mode: true }); } catch {}
       await loadState();
     };
@@ -4854,6 +4913,7 @@ function renderModalTab() {
       <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
         <button class="btn btn-sm" id="btn-sr">Stream: ${ap.streamResponse !== false ? "On" : "Off"}</button>
         <button class="btn btn-sm" id="btn-think">Steps: ${ap.showThink === true ? "Expanded" : "Collapsed"}</button>
+        <button class="btn btn-sm" id="btn-compact-steps">Compact Steps: ${ap.compactSteps === true ? "On" : "Off"}</button>
         <button class="btn btn-sm" id="btn-att">Attach +: ${ap.showAttach === true ? "Shown" : "Hidden"}</button>
         <select class="btn btn-sm" id="ap-scrollbar" aria-label="Scrollbar style">
           <option value="auto" ${normSb(ap)==="auto"?"selected":""}>Scrollbars: Auto</option>
@@ -4867,6 +4927,7 @@ function renderModalTab() {
     pane.appendChild(chatRow);
     $("btn-sr").onclick = () => { applyAppearance({ streamResponse: ap.streamResponse === false }); renderModalTab(); };
     $("btn-think").onclick = () => { applyAppearance({ showThink: ap.showThink !== true }); renderAll(); renderModalTab(); };
+    $("btn-compact-steps").onclick = () => { applyAppearance({ compactSteps: ap.compactSteps !== true }); renderAll(); renderModalTab(); };
     $("btn-att").onclick = () => { applyAppearance({ showAttach: ap.showAttach !== true }); renderModalTab(); };
     $("ap-scrollbar").onchange = (e) => { applyAppearance({ scrollbar: e.target.value }); renderModalTab(); };
     $("btn-sf").onclick = () => { applyAppearance({ streamFade: ap.streamFade === false }); renderModalTab(); };
@@ -6136,6 +6197,39 @@ function renderBotPicker() {
       b.className = "bot-opt" + (active ? " active" : "");
       b.innerHTML = botSvgFromEntry(bot, 22, active ? fill : "currentColor");
       b.title = bot.name || bot.id;
+      const del = document.createElement("span");
+      del.className = "bot-del";
+      del.setAttribute("role", "button");
+      del.tabIndex = 0;
+      del.title = "Remove icon";
+      del.setAttribute("aria-label", `Remove ${bot.name || bot.id}`);
+      del.textContent = "✕";
+      const removeBot = async (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        if (del.dataset.busy) return;
+        if (!del.classList.contains("arm")) {
+          del.classList.add("arm");
+          del.textContent = "del?";
+          del._t = setTimeout(() => { del.classList.remove("arm"); del.textContent = "✕"; }, 2200);
+          return;
+        }
+        clearTimeout(del._t);
+        del.dataset.busy = "1";
+        try {
+          await api("/api/botpack/remove", { id: bot.id });
+          await loadState();
+          renderAll();
+          renderBotPicker();
+        } catch (err) {
+          $("mb-pack-err").textContent = err.message || "Remove failed";
+        } finally {
+          delete del.dataset.busy;
+        }
+      };
+      del.onclick = removeBot;
+      del.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") removeBot(e); };
+      b.appendChild(del);
       b.onclick = async () => {
         const nextBots = { ...(STATE.ui_prefs?.project_bots || {}) };
         nextBots[ap.name] = `p:${bot.id}`;
@@ -6620,10 +6714,11 @@ function renderRootsModal() {
     listEl.appendChild(row);
   }
 }
+const mrExtQuery = () => ($("chk-extended-roots")?.checked ? "&extended=1" : "");
 async function loadRootsBrowser(targetPath) {
   $("mr-err").textContent = "";
   try {
-    const q = targetPath ? `?path=${encodeURIComponent(targetPath)}&extra=1` : "?extra=1";
+    const q = (targetPath ? `?path=${encodeURIComponent(targetPath)}&extra=1` : "?extra=1") + mrExtQuery();
     const res = await api(`/api/fs/dirs${q}`);
     mrDirCur = res.path || "";
     mrDirParent = res.parent || null;
@@ -6656,7 +6751,7 @@ async function addExtraRoot(rawPath) {
   if (!ap || !p) return;
   $("mr-err").textContent = "";
   try {
-    const chk = await api(`/api/fs/dirs?path=${encodeURIComponent(p)}&extra=1`);
+    const chk = await api(`/api/fs/dirs?path=${encodeURIComponent(p)}&extra=1${mrExtQuery()}`);
     if (!chk.extra_selectable || !chk.path) {
       $("mr-err").textContent = "Cannot grant /, $HOME, system, or credential directory.";
       return;
@@ -6673,15 +6768,37 @@ async function addExtraRoot(rawPath) {
     $("mr-err").textContent = err.message;
   }
 }
+const mrExtKey = (proj) => `rb_ext_roots_${proj || ""}`;
 function openRootsModal() {
   closeAc();
   closeReasoningPop();
   $("mr-err").textContent = "";
   $("mr-path").value = "";
+  const ap = STATE?.active_project;
+  const roots = (ap && STATE.ui_prefs?.project_roots?.[ap.name]) || [];
+  let extOn = false;
+  try {
+    const saved = ap ? localStorage.getItem(mrExtKey(ap.name)) : null;
+    extOn = saved !== null ? saved === "1" : roots.some((r) => !r.includes("/.config/") && !r.endsWith("/.config"));
+  } catch {
+    extOn = roots.some((r) => !r.includes("/.config/") && !r.endsWith("/.config"));
+  }
+  $("chk-extended-roots").checked = extOn;
   $("mr-browser").classList.remove("open");
   renderRootsModal();
   $("modal-roots").classList.add("open");
 }
+$("chk-extended-roots").onchange = () => {
+  const ap = STATE?.active_project;
+  if (ap) {
+    try {
+      localStorage.setItem(mrExtKey(ap.name), $("chk-extended-roots").checked ? "1" : "0");
+    } catch {}
+  }
+  if ($("mr-browser").classList.contains("open")) {
+    loadRootsBrowser(mrDirCur || $("mr-path").value.trim());
+  }
+};
 $("btn-mr-browse").onclick = () => {
   const box = $("mr-browser");
   if (box.classList.toggle("open")) loadRootsBrowser($("mr-path").value.trim());

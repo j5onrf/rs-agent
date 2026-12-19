@@ -266,6 +266,14 @@ fn is_forbidden_sys_path(p: &Path) -> bool {
     FORBIDDEN.iter().any(|d| p == Path::new(d) || p.starts_with(d))
 }
 
+fn is_extended_ro_sys_path(p: &Path) -> bool {
+    p.starts_with("/usr/share") || p.starts_with("/opt")
+}
+
+fn is_forbidden_extended_sys_path(p: &Path) -> bool {
+    is_forbidden_sys_path(p) && !is_extended_ro_sys_path(p)
+}
+
 fn expand_user_path(raw: &str) -> PathBuf {
     let clean = raw.trim().trim_matches(|c| c == '"' || c == char::from(39));
     if clean == "~" {
@@ -307,19 +315,34 @@ fn is_sensitive_home_dir(canon: &Path) -> bool {
     [".ssh", ".gnupg", ".aws", ".kube", ".docker"].iter().any(|d| canon.starts_with(home.join(d)))
 }
 
-fn validate_extra_root_path(raw: &str) -> std::result::Result<PathBuf, String> {
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum RootScope {
+    Standard,
+    Extended,
+}
+
+fn validate_extra_root_path_with_scope(raw: &str, scope: RootScope) -> std::result::Result<PathBuf, String> {
     let p = expand_user_path(raw);
     if !p.is_absolute() || !p.is_dir() {
         return Err("Folder does not exist or is not an absolute directory".into());
     }
     let canon = p.canonicalize().map_err(|e| e.to_string())?;
-    if canon == Path::new("/") || is_forbidden_sys_path(&canon) {
+    let forbidden = match scope {
+        RootScope::Standard => is_forbidden_sys_path(&canon),
+        RootScope::Extended => is_forbidden_extended_sys_path(&canon),
+    };
+    if canon == Path::new("/") || forbidden {
         return Err("Cannot grant root or system directory".into());
     }
     if is_sensitive_home_dir(&canon) {
         return Err("Cannot grant home root or credential directory (.ssh, .gnupg, .aws, .kube, .docker)".into());
     }
     Ok(canon)
+}
+
+#[cfg(test)]
+fn validate_extra_root_path(raw: &str) -> std::result::Result<PathBuf, String> {
+    validate_extra_root_path_with_scope(raw, RootScope::Standard)
 }
 
 fn sanitize_label(raw: &str) -> Option<String> {
@@ -705,7 +728,7 @@ fn sanitize_project_roots(obj: &serde_json::Map<String, Value>) -> HashMap<Strin
         let mut list: Vec<String> = Vec::new();
         for item in arr {
             if let Some(raw) = item.as_str() {
-                if let Ok(canon) = validate_extra_root_path(raw) {
+                if let Ok(canon) = validate_extra_root_path_with_scope(raw, RootScope::Extended) {
                     let s = canon.display().to_string();
                     if !list.contains(&s) && list.len() < 16 {
                         list.push(s);
@@ -723,7 +746,9 @@ fn sanitize_project_roots(obj: &serde_json::Map<String, Value>) -> HashMap<Strin
 fn resolve_project_extra_roots(cfg: &RailConfig, project: &str) -> Vec<PathBuf> {
     cfg.project_roots
         .get(project)
-        .map(|list| list.iter().filter_map(|raw| validate_extra_root_path(raw).ok()).collect())
+        .map(|list| {
+            list.iter().filter_map(|raw| validate_extra_root_path_with_scope(raw, RootScope::Extended).ok()).collect()
+        })
         .unwrap_or_default()
 }
 
@@ -4840,6 +4865,7 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
     if method == "GET" && path == "/api/fs/dirs" {
         let raw_p = query.split('&').find_map(|p| p.strip_prefix("path=")).map(url_decode).unwrap_or_default();
         let allow_dot_config = query.split('&').any(|p| p == "extra=1");
+        let allow_extended = allow_dot_config && query.split('&').any(|p| p == "extended=1");
         let base = if raw_p.trim().is_empty() {
             dirs::home_dir().unwrap_or_else(|| PathBuf::from("/"))
         } else {
@@ -4848,7 +4874,12 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
         let Ok(canon) = base.canonicalize() else {
             return write_http_err(&mut stream, 404, "Directory not found").await;
         };
-        if !canon.is_dir() || is_forbidden_sys_path(&canon) {
+        let canon_allowed = if allow_extended {
+            !is_forbidden_extended_sys_path(&canon) || canon == Path::new("/usr")
+        } else {
+            !is_forbidden_sys_path(&canon)
+        };
+        if !canon.is_dir() || !canon_allowed {
             return write_http_err(&mut stream, 403, "Restricted directory").await;
         }
         let mut dirs_out = Vec::new();
@@ -4857,12 +4888,24 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
             ents.sort_by_key(|e| e.file_name());
             for ent in ents {
                 let name = ent.file_name().to_string_lossy().into_owned();
-                if name.starts_with('.') && !(allow_dot_config && name == ".config") {
+                if allow_extended {
+                    if canon == Path::new("/usr") && name != "share" {
+                        continue;
+                    }
+                } else if name.starts_with('.') && !(allow_dot_config && name == ".config") {
                     continue;
                 }
                 let p = ent.path();
                 let Ok(meta) = fs::symlink_metadata(&p) else { continue };
-                if meta.file_type().is_symlink() || !meta.is_dir() || is_forbidden_sys_path(&p) {
+                let entry_ok = if allow_extended {
+                    let Ok(resolved) = p.canonicalize() else { continue };
+                    resolved.is_dir()
+                        && (!is_forbidden_extended_sys_path(&resolved) || resolved == Path::new("/usr"))
+                        && !is_sensitive_home_dir(&resolved)
+                } else {
+                    !meta.file_type().is_symlink() && meta.is_dir() && !is_forbidden_sys_path(&p)
+                };
+                if !entry_ok {
                     continue;
                 }
                 dirs_out.push(json!({
@@ -4875,9 +4918,19 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
                 }
             }
         }
-        let parent = canon.parent().filter(|pr| !is_forbidden_sys_path(pr)).map(|pr| pr.display().to_string());
+        let parent = canon
+            .parent()
+            .filter(|pr| {
+                if allow_extended {
+                    !is_forbidden_extended_sys_path(pr) || *pr == Path::new("/usr")
+                } else {
+                    !is_forbidden_sys_path(pr)
+                }
+            })
+            .map(|pr| pr.display().to_string());
         let selectable = validate_external_workspace_path(&canon.display().to_string(), &app.root).is_ok();
-        let extra_selectable = validate_extra_root_path(&canon.display().to_string()).is_ok();
+        let scope = if allow_extended { RootScope::Extended } else { RootScope::Standard };
+        let extra_selectable = validate_extra_root_path_with_scope(&canon.display().to_string(), scope).is_ok();
         return write_http_json(
             &mut stream,
             200,
@@ -8792,6 +8845,38 @@ hi",
         assert!(!bnd.is_outside(&canon_a.join("src/main.rs")));
 
         let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn test_extended_root_scope_allows_ro_sys_and_keeps_invariants() {
+        assert!(!is_forbidden_extended_sys_path(Path::new("/usr/share/omarchy")));
+        assert!(!is_forbidden_extended_sys_path(Path::new("/opt/tools")));
+        assert!(is_forbidden_extended_sys_path(Path::new("/usr/share2")));
+        assert!(is_forbidden_extended_sys_path(Path::new("/usr")));
+        assert!(is_forbidden_extended_sys_path(Path::new("/usr/bin")));
+        assert!(is_forbidden_extended_sys_path(Path::new("/etc")));
+
+        assert!(validate_extra_root_path_with_scope("/", RootScope::Extended).is_err());
+        assert!(validate_extra_root_path_with_scope("/etc", RootScope::Extended).is_err());
+        assert!(validate_extra_root_path_with_scope("~", RootScope::Extended).is_err());
+        assert!(validate_extra_root_path_with_scope("/usr", RootScope::Extended).is_err());
+        if Path::new("/usr/share").is_dir() {
+            assert!(validate_extra_root_path("/usr/share").is_err());
+            assert!(validate_extra_root_path_with_scope("/usr/share", RootScope::Extended).is_ok());
+        }
+        if Path::new("/usr/bin").is_dir() {
+            assert!(validate_extra_root_path_with_scope("/usr/bin", RootScope::Extended).is_err());
+        }
+        if Path::new("/opt").is_dir() {
+            assert!(validate_extra_root_path("/opt").is_err());
+            assert!(validate_extra_root_path_with_scope("/opt", RootScope::Extended).is_ok());
+        }
+        if let Some(home) = dirs::home_dir() {
+            let ssh = home.join(".ssh");
+            if ssh.is_dir() {
+                assert!(validate_extra_root_path_with_scope(&ssh.display().to_string(), RootScope::Extended).is_err());
+            }
+        }
     }
 
     #[test]
