@@ -658,6 +658,12 @@
   .tool-group summary { cursor: pointer; user-select: none; list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 32px; padding: 5px 10px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--border) 68%, transparent); background: color-mix(in srgb, var(--panel) 48%, transparent); color: var(--muted); font-family: var(--sans); font-size: 12.5px; font-variant-numeric: tabular-nums; transition: border-color .12s, background .12s, color .12s; }
   .tool-group summary::-webkit-details-marker { display: none; }
   .tool-group summary:hover { background: var(--topbar-hover, var(--hover)); border-color: color-mix(in srgb, var(--text) 14%, var(--border)); color: var(--text); }
+  @property --rb-step-ang { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+  @keyframes rbStepSweep { 0% { --rb-step-ang: 0deg; opacity: 0; } 12% { opacity: 0.9; } 86% { opacity: 0.9; } 100% { --rb-step-ang: 360deg; opacity: 0; } }
+  .tool-group.turn-steps.step-sweep > summary { position: relative; }
+  .tool-group.turn-steps.step-sweep > summary::before { content: ""; position: absolute; inset: -1px; padding: 1px; border-radius: inherit; pointer-events: none; opacity: 0; background: conic-gradient(from var(--rb-step-ang), transparent 0deg, transparent 225deg, color-mix(in srgb, var(--sw-accent, var(--text)) 35%, transparent) 280deg, var(--sw-accent, var(--text)) 332deg, color-mix(in srgb, var(--sw-accent, var(--text)) 20%, transparent) 360deg); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask-composite: exclude; animation: rbStepSweep 2.0s linear 2 forwards; }
+  .tool-group.turn-steps.has-err.step-sweep > summary { --sw-accent: var(--err-text); }
+  @media (prefers-reduced-motion: reduce) { .tool-group.turn-steps.step-sweep > summary::before { display: none; animation: none; } }
   .tool-group[open] .think-chev { transform: rotate(90deg); }
   .tool-group-main { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; }
   .tool-group-count { font-weight: 500; color: var(--text); flex-shrink: 0; }
@@ -1291,6 +1297,7 @@ const DEFAULT_APPEARANCE = {
   showDesc: true,
   showThink: false,
   compactSteps: true,
+  stepSweep: true,
   showAttach: false,
   showMic: false,
   voiceAutoSend: false,
@@ -2505,6 +2512,9 @@ function renderAll() {
 }
 
 let histLimit = 30, histProj = "";
+const PENDING_STEP_SWEEP = new Set();
+const clearStepSweep = () => { if (!PENDING_STEP_SWEEP.size) return; PENDING_STEP_SWEEP.clear(); document.querySelectorAll("details.turn-steps.step-sweep").forEach((el) => el.classList.remove("step-sweep")); };
+document.addEventListener("animationend", (e) => { if (e.animationName === "rbStepSweep") clearStepSweep(); });
 
 function flushTurnSteps(wrap, turnStart, meta) {
   if (getAppearance().compactSteps !== true) return;
@@ -2665,6 +2675,11 @@ function renderHistory(keepScroll = false) {
     }
   }
   flushTurnSteps(wrap, turnStart, turnMeta);
+  const swProj = STATE?.active_project?.name || histProj || "";
+  if (!live && swProj && PENDING_STEP_SWEEP.has(swProj) && getAppearance().compactSteps === true && getAppearance().stepSweep !== false) {
+    const dets = wrap.querySelectorAll(":scope > details.turn-steps");
+    if (dets.length) dets[dets.length - 1].classList.add("step-sweep");
+  }
   flushTurnFiles(wrap, turnFiles);
   const lastMsg = msgs[msgs.length - 1];
   const userInHist = Boolean(
@@ -3761,6 +3776,7 @@ async function sendMessage(overrideText, overrideImgs, rescueTarget, targetProj)
     const nextQueued = (!live.stopped && !chatErr && q && q.length) ? q.shift() : null;
     if (q && !q.length) QUEUED_PROMPTS.delete(pName);
     if (STATE?.active_project?.name === pName) {
+      if (!live.stopped && getAppearance().compactSteps === true && getAppearance().stepSweep !== false) PENDING_STEP_SWEEP.add(pName); else PENDING_STEP_SWEEP.delete(pName);
       syncComposerStreaming();
       await loadState(pName);
       if (chatErr) {
@@ -4773,6 +4789,7 @@ function renderModalTab() {
       && (ap.showDesc !== false) === DEFAULT_APPEARANCE.showDesc
       && (ap.showThink === true) === DEFAULT_APPEARANCE.showThink
       && (ap.compactSteps === true) === DEFAULT_APPEARANCE.compactSteps
+      && (ap.stepSweep !== false) === DEFAULT_APPEARANCE.stepSweep
       && (ap.showAttach === true) === DEFAULT_APPEARANCE.showAttach
       && (ap.showMic === true) === DEFAULT_APPEARANCE.showMic
       && (ap.voiceAutoSend === true) === DEFAULT_APPEARANCE.voiceAutoSend
@@ -4793,8 +4810,8 @@ function renderModalTab() {
     ctrlHead.innerHTML = `<div><div style="font-weight:600">Interface &amp; Layout</div><div class="muted">Fonts, logo, RailBot style, and sidebar density</div></div><button class="btn btn-sm" id="btn-reset-appearance" ${isApDef ? "disabled" : ""}>↺ Reset defaults</button>`;
     pane.appendChild(ctrlHead);
     $("btn-reset-appearance").onclick = async () => {
-      const { uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, botAnim, showDesc, showThink, compactSteps, showAttach, showMic, voiceAutoSend, scrollbar, streamFade, hideTopbar, leftRail, rightRail, streamResponse, compactComposer, hudPills, chatWidth, greeting, zoom, diffView } = DEFAULT_APPEARANCE;
-      applyAppearance({ uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, botAnim, showDesc, showThink, compactSteps, showAttach, showMic, voiceAutoSend, scrollbar, streamFade, hideTopbar, leftRail, rightRail, streamResponse, compactComposer, hudPills, chatWidth, greeting, zoom, diffView });
+      const { uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, botAnim, showDesc, showThink, compactSteps, stepSweep, showAttach, showMic, voiceAutoSend, scrollbar, streamFade, hideTopbar, leftRail, rightRail, streamResponse, compactComposer, hudPills, chatWidth, greeting, zoom, diffView } = DEFAULT_APPEARANCE;
+      applyAppearance({ uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, botAnim, showDesc, showThink, compactSteps, stepSweep, showAttach, showMic, voiceAutoSend, scrollbar, streamFade, hideTopbar, leftRail, rightRail, streamResponse, compactComposer, hudPills, chatWidth, greeting, zoom, diffView });
       try { await api("/api/settings/ui", { bot_mode: true }); } catch {}
       await loadState();
     };
@@ -4931,7 +4948,7 @@ function renderModalTab() {
       <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
         <button class="btn btn-sm" id="btn-sr">Stream: ${ap.streamResponse !== false ? "On" : "Off"}</button>
         <button class="btn btn-sm" id="btn-think">Steps: ${ap.showThink === true ? "Expanded" : "Collapsed"}</button>
-        <button class="btn btn-sm" id="btn-compact-steps">Compact Steps: ${ap.compactSteps === true ? "On" : "Off"}</button>
+        <button class="btn btn-sm" id="btn-compact-steps" title="Cycle: Glow (collapsed + 2-lap 2.0s finish border) → On (collapsed) → Off">Compact Steps: ${ap.compactSteps !== true ? "Off" : (ap.stepSweep !== false ? "Glow" : "On")}</button>
         <button class="btn btn-sm" id="btn-att">Attach +: ${ap.showAttach === true ? "Shown" : "Hidden"}</button>
         <select class="btn btn-sm" id="ap-scrollbar" aria-label="Scrollbar style">
           <option value="auto" ${normSb(ap)==="auto"?"selected":""}>Scrollbars: Auto</option>
@@ -4945,7 +4962,15 @@ function renderModalTab() {
     pane.appendChild(chatRow);
     $("btn-sr").onclick = () => { applyAppearance({ streamResponse: ap.streamResponse === false }); renderModalTab(); };
     $("btn-think").onclick = () => { applyAppearance({ showThink: ap.showThink !== true }); renderAll(); renderModalTab(); };
-    $("btn-compact-steps").onclick = () => { applyAppearance({ compactSteps: ap.compactSteps !== true }); renderAll(); renderModalTab(); };
+    $("btn-compact-steps").onclick = () => {
+      const next = ap.compactSteps !== true
+        ? { compactSteps: true, stepSweep: true }
+        : (ap.stepSweep !== false ? { compactSteps: true, stepSweep: false } : { compactSteps: false, stepSweep: false });
+      if (next.stepSweep !== true) clearStepSweep();
+      applyAppearance(next);
+      renderAll();
+      renderModalTab();
+    };
     $("btn-att").onclick = () => { applyAppearance({ showAttach: ap.showAttach !== true }); renderModalTab(); };
     $("ap-scrollbar").onchange = (e) => { applyAppearance({ scrollbar: e.target.value }); renderModalTab(); };
     $("btn-sf").onclick = () => { applyAppearance({ streamFade: ap.streamFade === false }); renderModalTab(); };

@@ -1055,6 +1055,7 @@ pub async fn execute_tool_with_auth(
                 .env("GIT_PAGER", "cat")
                 .env("PIP_PROGRESS_BAR", "off")
                 .env("TQDM_DISABLE", "1")
+                .env("PYTHONDONTWRITEBYTECODE", "1")
                 .process_group(0)
                 .kill_on_drop(true)
                 .stdout(std::process::Stdio::piped())

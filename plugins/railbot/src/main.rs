@@ -4715,6 +4715,21 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
     }
 
     if method == "GET" && path == "/api/health" {
+        // Extend pending auto-shutdown grace so quick close/reopen via launch.sh cannot race exit.
+        if app.active_clients.load(Ordering::SeqCst) == 0 && app.client_seq.load(Ordering::SeqCst) > 0 {
+            let seq = app.client_seq.fetch_add(1, Ordering::SeqCst) + 1;
+            let app_exit = Arc::clone(&app);
+            tokio::spawn(async move {
+                tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+                if should_shutdown(
+                    app_exit.active_clients.load(Ordering::SeqCst),
+                    app_exit.client_seq.load(Ordering::SeqCst),
+                    seq,
+                ) {
+                    std::process::exit(0);
+                }
+            });
+        }
         return write_http_json(&mut stream, 200, &json!({ "status": "ok" })).await;
     }
 
@@ -4804,7 +4819,7 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
         if app.active_clients.fetch_sub(1, Ordering::SeqCst) == 1 {
             let app_exit = Arc::clone(&app);
             tokio::spawn(async move {
-                tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+                tokio::time::sleep(std::time::Duration::from_secs(5)).await;
                 if should_shutdown(
                     app_exit.active_clients.load(Ordering::SeqCst),
                     app_exit.client_seq.load(Ordering::SeqCst),
