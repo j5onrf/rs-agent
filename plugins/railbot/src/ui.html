@@ -215,6 +215,12 @@
   .proj-item.active { background: var(--active-bg, var(--user-bg)); border-color: var(--active-border, var(--user-border)); }
   .swarm-btn-merge { color: var(--text); }
   .swarm-btn-drop:hover { color: var(--err-text); border-color: rgba(239,68,68,.45); }
+  .sidebar-left:not(.hidden) .proj-item:is(.sw-master, .sw-worker) { position: relative; }
+  .sidebar-left:not(.hidden) .proj-item.sw-master::before { content: ""; position: absolute; left: 4px; top: calc(100% - 2px); bottom: -5px; width: 1px; background: color-mix(in srgb, var(--muted) 45%, transparent); pointer-events: none; }
+  .sidebar-left:not(.hidden) .proj-item.sw-worker { margin-left: 12px; }
+  .sidebar-left:not(.hidden) .proj-item.sw-worker::before { content: ""; position: absolute; left: -8px; top: -1px; bottom: -5px; width: 1px; background: color-mix(in srgb, var(--muted) 45%, transparent); pointer-events: none; }
+  .sidebar-left:not(.hidden) .proj-item.sw-worker.sw-last::before { bottom: auto; height: calc(50% + 2px); }
+  .sidebar-left:not(.hidden) .proj-item.sw-worker::after { content: ""; position: absolute; left: -8px; top: 50%; width: 7px; height: 1px; background: color-mix(in srgb, var(--muted) 45%, transparent); pointer-events: none; }
   .proj-left { display: flex; align-items: center; gap: 9px; min-width: 0; flex: 1; min-height: 18px; }
   .proj-badge { width: 18px; height: 18px; border-radius: 4px; background: var(--card); border: 1px solid var(--border); color: var(--icon-color, var(--muted)); font-size: 9.5px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; text-transform: uppercase; }
   .proj-badge.bot { border-radius: 999px; border-color: transparent; }
@@ -371,6 +377,7 @@
   :is(body.left-rail-auto, body.left-rail-always) .sidebar-left.hidden .sb-top, :is(body.right-rail-auto, body.right-rail-always) .sidebar-right.hidden .rs-bar { width: 100%; padding: 0; justify-content: center; }
   :is(body.left-rail-auto, body.left-rail-always) .sidebar-left.hidden .proj-list { width: 100%; padding: 6px 4px; }
   :is(body.left-rail-auto, body.left-rail-always) .sidebar-left.hidden .proj-item { width: 34px; height: 34px; padding: 0; margin: 0 auto 4px; justify-content: center; position: relative; border-radius: 6px; }
+  :is(body.left-rail-auto, body.left-rail-always) .sidebar-left.hidden .proj-item.sw-worker::before { content: ""; position: absolute; left: 50%; top: -6px; width: 2px; height: 6px; transform: translateX(-50%); background: color-mix(in srgb, var(--muted) 45%, transparent); pointer-events: none; }
   :is(body.left-rail-auto, body.left-rail-always) .sidebar-left.hidden .proj-left { flex: 0 0 auto; justify-content: center; gap: 0; }
   :is(body.left-rail-auto, body.left-rail-always) .sidebar-left.hidden .proj-badge { display: inline-flex; width: 20px; height: 20px; font-size: 10px; }
   :is(body.left-rail-auto, body.left-rail-always) .sidebar-left.hidden .proj-badge svg { width: 14px; height: 14px; }
@@ -2152,11 +2159,26 @@ function renderAll() {
     $("btn-empty-proj-mgr").onclick = () => openSettings("projects");
   }
   const swarmsMap = STATE.ui_prefs?.project_swarms || {};
-  shownProjects.forEach((p) => {
+  const swMasterOf = (item) => {
+    const link = item && swarmsMap[item.name];
+    return (link && link.branch) ? link.master : "";
+  };
+  shownProjects.forEach((p, idx) => {
     const sw = swarmsMap[p.name] || null;
     const isSwMaster = Boolean(sw && !sw.branch);
+    const prev = shownProjects[idx - 1];
+    const next = shownProjects[idx + 1];
+    const workerMaster = swMasterOf(p);
+    const prevSameSwarm = Boolean(workerMaster) && (
+      (prev && prev.name === workerMaster) || swMasterOf(prev) === workerMaster
+    );
+    const nextSameSwarm = Boolean(workerMaster) && swMasterOf(next) === workerMaster;
+    const masterHasWorker = isSwMaster && swMasterOf(next) === p.name;
+    const swCls = masterHasWorker
+      ? " sw-master"
+      : (prevSameSwarm ? (nextSameSwarm ? " sw-worker" : " sw-worker sw-last") : "");
     const el = document.createElement("div");
-    el.className = "proj-item" + (p.name === ap.name ? " active" : "");
+    el.className = "proj-item" + swCls + (p.name === ap.name ? " active" : "");
     el.dataset.proj = p.name;
     const dname = projDisplay(p.name);
     const customDesc = STATE.ui_prefs?.project_descriptions?.[p.name] || "";
