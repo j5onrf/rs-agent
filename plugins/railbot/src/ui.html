@@ -2336,9 +2336,6 @@ function renderAll() {
         if (m.id === "global") {
           if (curMode === "global") {
             nextTrust = false;
-            for (const k of Object.keys(nextSec)) {
-              if (nextSec[k] === "zero") delete nextSec[k];
-            }
           } else {
             if (!confirm("Enable Allow All (Global) for all workspaces?\n\nFile edits and safe workspace commands will run autonomously across all projects.\n(.env remains blocked and SecurityBoundary system/rm gates remain enforced.)")) return;
             nextTrust = true;
@@ -2356,8 +2353,7 @@ function renderAll() {
         } else if (m.id === "edits") {
           nextSec[ap.name] = "edits";
         } else {
-          if (nextTrust) nextSec[ap.name] = "zero";
-          else delete nextSec[ap.name];
+          nextSec[ap.name] = "zero";
         }
         const res = await api("/api/settings/ui", { trust_all: nextTrust, project_security: nextSec });
         STATE.ui_prefs.trust_all = Boolean(res.trust_all);
