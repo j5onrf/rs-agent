@@ -242,6 +242,20 @@
   .proj-item:hover .proj-dot.dirty { opacity: 1; }
   .proj-del { background: transparent; border: none; padding: 2px; border-radius: 4px; color: var(--muted); cursor: pointer; display: none; align-items: center; justify-content: center; line-height: 0; }
   .proj-item:hover .proj-del { display: inline-flex; }
+  body.sb-tree .sidebar-left:not(.hidden) .sec-head { font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; }
+  body.sb-tree .sidebar-left:not(.hidden) .proj-list { padding: 4px 6px 8px; display: flex; flex-direction: column; gap: 1px; }
+  body.sb-tree .sidebar-left:not(.hidden) .proj-item { height: 28px; padding: 0 8px; margin: 0; border-radius: 5px; border-color: transparent; font-size: 13px; }
+  body.sb-tree .sidebar-left:not(.hidden) .proj-item.active { background: var(--active-bg, var(--user-bg)); border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+  body.sb-tree .sidebar-left:not(.hidden) .proj-left { gap: 7px; }
+  body.sb-tree .sidebar-left:not(.hidden) .proj-badge { width: 14px; height: 14px; font-size: 9px; border-color: transparent; background: transparent; color: var(--muted); }
+  body.sb-tree .sidebar-left:not(.hidden) .proj-badge svg { width: 13px; height: 13px; }
+  body.sb-tree .sidebar-left:not(.hidden) .proj-item.active .proj-badge { color: var(--text); background: transparent; border-color: transparent; }
+  body.sb-tree .sidebar-left:not(.hidden) .proj-sub { display: none; }
+  body.sb-tree .sidebar-left:not(.hidden) .proj-item.sw-worker { margin-left: 0; padding-left: 24px; }
+  body.sb-tree .sidebar-left:not(.hidden) .proj-item.sw-master::before,
+  body.sb-tree .sidebar-left:not(.hidden) .proj-item.sw-worker::after { display: none; }
+  body.sb-tree .sidebar-left:not(.hidden) .proj-item.sw-worker::before { left: 14px; top: -1px; bottom: -1px; width: 1px; background: color-mix(in srgb, var(--muted) 30%, transparent); }
+  body.sb-tree .sidebar-left:not(.hidden) .proj-item.sw-worker.sw-last::before { bottom: 50%; height: auto; }
   .proj-del:hover { color: var(--err-text); background: var(--del-bg); }
   .proj-hover { position: fixed; z-index: 60; pointer-events: none; background: var(--panel); border: 1px solid var(--modal-border, var(--border)); border-radius: 9px; padding: 9px 11px; min-width: 210px; max-width: 260px; box-shadow: 0 12px 30px rgba(0,0,0,.5); display: none; flex-direction: column; gap: 5px; font-size: 12px; }
   .proj-hover.open { display: flex; }
@@ -402,6 +416,8 @@
   body.hud-pills .rs-rail-btn:not(.active) { background: var(--card); border-color: var(--border); }
   body.hud-pills:is(.left-rail-auto, .left-rail-always) .sidebar-left.hidden .proj-item:not(.active):hover,
   body.hud-pills .rs-rail-btn:not(.active):hover { background: var(--hover); border-color: var(--border); color: var(--text); }
+  :is(body.left-rail-auto, body.left-rail-always) .sidebar-left.hidden .proj-item:has(.proj-badge.rail-only):is(.active, :not(.active), :hover),
+  body.hud-pills:is(.left-rail-auto, body.left-rail-always) .sidebar-left.hidden .proj-item:has(.proj-badge.rail-only):is(:not(.active), :not(.active):hover) { border-color: transparent; }
   .rs-rail-btn.has-dot::after { content: ""; position: absolute; right: 5px; top: 5px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
   .rs-rail-sep { width: 20px; height: 1px; background: var(--border); margin: 2px 0; flex-shrink: 0; }
   #rs-rail-dsp.has-dot::after { background: var(--cyan); }
@@ -1174,13 +1190,22 @@
       <button class="btn btn-sm btn-icon" id="btn-close-bot" aria-label="Close">✕</button>
     </div>
     <div class="modal-pane" style="gap:12px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
         <div style="display:flex;align-items:center;gap:10px;">
           <span id="mb-cur" style="width:34px;height:34px;border-radius:8px;background:var(--card);border:1px solid var(--border);display:inline-flex;align-items:center;justify-content:center;"></span>
           <div>
             <div style="font-weight:600;font-size:12.5px;" id="mb-proj">—</div>
             <div class="muted" id="mb-sub">Pick a RailBot</div>
           </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <div class="rs-tabs">
+            <button type="button" class="rs-tab" id="mb-bots-vector">Vector</button>
+            <button type="button" class="rs-tab" id="mb-bots-plush">Plush</button>
+            <button type="button" class="rs-tab" id="mb-bots-outline">Outline</button>
+            <button type="button" class="rs-tab" id="mb-bots-bot">Bot</button>
+          </div>
+          <button type="button" class="btn btn-sm" id="mb-logo-toggle">Accent</button>
         </div>
       </div>
       <div class="bot-grid" id="mb-grid"></div>
@@ -1293,8 +1318,10 @@ const DEFAULT_APPEARANCE = {
   codeSize: 12,
   logoStyle: "d",
   microBots: "vector",
+  brandBot: "",
   botAnim: "off",
   showDesc: true,
+  sidebarTree: false,
   showThink: false,
   compactSteps: true,
   stepSweep: true,
@@ -1382,8 +1409,12 @@ function brandMarkSvg(c, ap, size = 17) {
   const color = c.logoStyle === "a" ? "currentColor" : "var(--accent)";
   const botMark = ap && showBotIcons(c) ? botSvg(ap.name, size, color) : "";
   if (botMark) return botMark;
+  if (c.brandBot) {
+    const brandEntry = packBots().find((b) => b.id === c.brandBot);
+    if (brandEntry) return botSvgFromEntry(brandEntry, size, color);
+  }
   const s = Math.max(16, size - 1);
-  return `<svg width="${s}" height="${s}" viewBox="0 0 16 16" style="display:block;color:${color}" aria-hidden="true"><path d="M4.7 11.9L2.2 9.4V5.0L5.4 1.8H10.6L13.8 5.0V9.4L11.3 11.9" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linejoin="miter"/><path fill="currentColor" d="M4.3 5.5Q5.7 5.9 6.8 6.5Q5.2 6.8 4.3 5.5ZM11.7 5.5Q10.3 5.9 9.2 6.5Q10.8 6.8 11.7 5.5Z"/><rect x="5.4" y="8.2" width="1.4" height="6.2" rx="0.2" fill="currentColor"/><rect x="9.2" y="8.2" width="1.4" height="6.2" rx="0.2" fill="currentColor"/></svg>`;
+  return `<svg width="${s}" height="${s}" viewBox="0 0 16 16" style="display:block;color:${color}" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M5.2 2.4h5.6l2.7 2.7v5.8l-2.7 2.7h-0.9v-1.8H8.8v1.8H7.2v-1.8H6.1v1.8H5.2L2.5 10.9V5.1ZM3.7 5.5L7.0 6.3L6.6 7.7L3.7 7.0ZM12.3 5.5L9.0 6.3L9.4 7.7L12.3 7.0Z"/></svg>`;
 }
 
 const normCc = (v) => (v === true || v === "compact" || v === "on") ? "on" : (v === "off" || v === "full" ? "off" : "auto");
@@ -1439,6 +1470,7 @@ function applyAppearance(next) {
   if (next) localStorage.setItem("railbot_appearance", JSON.stringify(cfg));
   const t = resolveTheme(cfg, Boolean(next));
   document.body.dataset.botAnim = cfg.showDesc === false ? "off" : (["blink","pulse","large","dash","nod","off"].includes(cfg.botAnim) ? cfg.botAnim : "off");
+  document.body.classList.toggle("sb-tree", cfg.sidebarTree === true);
   const hpUser = normHp(cfg.hudPills);
   const themeHp = t?.hud_pills;
   const hpMode = hpUser === "auto" ? (themeHp === "round" ? "round" : ((themeHp === false || themeHp === "off" || themeHp === "flat") ? "off" : "square")) : hpUser;
@@ -4785,8 +4817,10 @@ function renderModalTab() {
       && (ap.codeSize || 12) === DEFAULT_APPEARANCE.codeSize
       && (ap.logoStyle || DEFAULT_APPEARANCE.logoStyle) === DEFAULT_APPEARANCE.logoStyle
       && getBadgeMode(ap) === DEFAULT_APPEARANCE.microBots
+      && (ap.brandBot || "") === DEFAULT_APPEARANCE.brandBot
       && (ap.botAnim || DEFAULT_APPEARANCE.botAnim) === DEFAULT_APPEARANCE.botAnim
       && (ap.showDesc !== false) === DEFAULT_APPEARANCE.showDesc
+      && (ap.sidebarTree === true) === DEFAULT_APPEARANCE.sidebarTree
       && (ap.showThink === true) === DEFAULT_APPEARANCE.showThink
       && (ap.compactSteps === true) === DEFAULT_APPEARANCE.compactSteps
       && (ap.stepSweep !== false) === DEFAULT_APPEARANCE.stepSweep
@@ -4810,8 +4844,8 @@ function renderModalTab() {
     ctrlHead.innerHTML = `<div><div style="font-weight:600">Interface &amp; Layout</div><div class="muted">Fonts, logo, RailBot style, and sidebar density</div></div><button class="btn btn-sm" id="btn-reset-appearance" ${isApDef ? "disabled" : ""}>↺ Reset defaults</button>`;
     pane.appendChild(ctrlHead);
     $("btn-reset-appearance").onclick = async () => {
-      const { uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, botAnim, showDesc, showThink, compactSteps, stepSweep, showAttach, showMic, voiceAutoSend, scrollbar, streamFade, hideTopbar, leftRail, rightRail, streamResponse, compactComposer, hudPills, chatWidth, greeting, zoom, diffView } = DEFAULT_APPEARANCE;
-      applyAppearance({ uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, botAnim, showDesc, showThink, compactSteps, stepSweep, showAttach, showMic, voiceAutoSend, scrollbar, streamFade, hideTopbar, leftRail, rightRail, streamResponse, compactComposer, hudPills, chatWidth, greeting, zoom, diffView });
+      const { uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, brandBot, botAnim, showDesc, sidebarTree, showThink, compactSteps, stepSweep, showAttach, showMic, voiceAutoSend, scrollbar, streamFade, hideTopbar, leftRail, rightRail, streamResponse, compactComposer, hudPills, chatWidth, greeting, zoom, diffView } = DEFAULT_APPEARANCE;
+      applyAppearance({ uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, brandBot, botAnim, showDesc, sidebarTree, showThink, compactSteps, stepSweep, showAttach, showMic, voiceAutoSend, scrollbar, streamFade, hideTopbar, leftRail, rightRail, streamResponse, compactComposer, hudPills, chatWidth, greeting, zoom, diffView });
       try { await api("/api/settings/ui", { bot_mode: true }); } catch {}
       await loadState();
     };
@@ -4923,7 +4957,7 @@ function renderModalTab() {
     panelRow.className = "setting-row";
     panelRow.innerHTML = `<div><strong>Panels</strong><div class="muted">Sidebar density, icon bars, and diff view</div></div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;align-items:center;">
-        <button class="btn btn-sm" id="btn-desc">Sidebar: ${ap.showDesc !== false ? "Detailed" : "Compact"}</button>
+        <button class="btn btn-sm" id="btn-desc" title="Cycle: Detailed → Compact → Tree (VS Code / Zed minimal)">Sidebar: ${ap.sidebarTree === true ? "Tree" : (ap.showDesc !== false ? "Detailed" : "Compact")}</button>
         <select id="ap-left-rail" class="comp-select">
           <option value="off" ${curLr==="off"?"selected":""}>Left Bar: Off</option>
           <option value="autohide" ${curLr==="autohide"?"selected":""}>Left Bar: Auto-Hide</option>
@@ -4937,7 +4971,14 @@ function renderModalTab() {
         <button class="btn btn-sm" id="btn-diff">Diffs: ${curDv === "inline" ? "Inline" : "Sidebar"}</button>
       </div>`;
     pane.appendChild(panelRow);
-    $("btn-desc").onclick = () => { applyAppearance({ showDesc: ap.showDesc === false }); renderAll(); renderModalTab(); };
+    $("btn-desc").onclick = () => {
+      const next = ap.sidebarTree === true
+        ? { showDesc: true, sidebarTree: false }
+        : (ap.showDesc !== false ? { showDesc: false, sidebarTree: false } : { showDesc: false, sidebarTree: true });
+      applyAppearance(next);
+      renderAll();
+      renderModalTab();
+    };
     $("ap-left-rail").onchange = (e) => { applyAppearance({ leftRail: e.target.value }); renderModalTab(); };
     $("ap-right-rail").onchange = (e) => { applyAppearance({ rightRail: e.target.value }); renderModalTab(); };
     $("btn-diff").onclick = () => { applyAppearance({ diffView: curDv === "inline" ? "sidebar" : "inline" }); renderAll(); renderModalTab(); };
@@ -6218,25 +6259,37 @@ function renderBotPicker() {
   if (!ap) return;
   const pack = STATE?.botpack;
   const bots = packBots();
-  const iconsOn = showBotIcons();
+  const curAp = getAppearance();
+  const badgeMode = getBadgeMode(curAp);
+  const iconsOn = showBotIcons(curAp);
   const cur = projectBotEntry(ap.name);
-  const isMono = getAppearance().logoStyle === "a";
+  const isMono = curAp.logoStyle === "a";
   const fill = isMono ? "currentColor" : "var(--accent)";
+  ["vector", "plush", "outline", "bot"].forEach((m) => {
+    const tb = $(`mb-bots-${m}`);
+    if (!tb) return;
+    tb.classList.toggle("active", badgeMode === m);
+    tb.onclick = () => { applyAppearance({ microBots: m }); renderAll(); renderBotPicker(); };
+  });
+  if ($("mb-logo-toggle")) {
+    $("mb-logo-toggle").textContent = isMono ? "Mono" : "Accent";
+    $("mb-logo-toggle").onclick = () => { applyAppearance({ logoStyle: isMono ? "d" : "a" }); renderAll(); renderBotPicker(); };
+  }
   $("mb-proj").textContent = projDisplay(ap.name);
-  $("mb-sub").textContent = bots.length ? (iconsOn ? "Pick a RailBot" : "Icons hidden (text-only)") : "No bot pack installed (text-only)";
+  $("mb-sub").textContent = bots.length ? (iconsOn ? "Pick a RailBot" : "Pick Brand Bot (click active to reset)") : "No bot pack installed (text-only)";
   $("mb-cur").innerHTML = cur && iconsOn
     ? botSvgFromEntry(cur, 22, fill)
-    : `<span class="muted" style="font-size:11px;font-weight:600;">${esc(projDisplay(ap.name).slice(0, 2).toUpperCase())}</span>`;
+    : brandMarkSvg(curAp, null, 22);
 
   const grid = $("mb-grid");
-  grid.style.display = bots.length && iconsOn ? "grid" : "none";
+  grid.style.display = bots.length ? "grid" : "none";
 
   grid.innerHTML = "";
-  if (bots.length && iconsOn) {
+  if (bots.length) {
     for (const bot of bots) {
       const b = document.createElement("button");
       b.type = "button";
-      const active = cur && bot.id === cur.id;
+      const active = iconsOn ? Boolean(cur && bot.id === cur.id) : (curAp.brandBot === bot.id);
       b.className = "bot-opt" + (active ? " active" : "");
       b.innerHTML = botSvgFromEntry(bot, 22, active ? fill : "currentColor");
       b.title = bot.name || bot.id;
@@ -6274,6 +6327,12 @@ function renderBotPicker() {
       del.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") removeBot(e); };
       b.appendChild(del);
       b.onclick = async () => {
+        if (!iconsOn) {
+          applyAppearance({ brandBot: curAp.brandBot === bot.id ? "" : bot.id });
+          renderAll();
+          renderBotPicker();
+          return;
+        }
         const nextBots = { ...(STATE.ui_prefs?.project_bots || {}) };
         nextBots[ap.name] = `p:${bot.id}`;
         const res = await api("/api/settings/ui", { project_bots: nextBots });
