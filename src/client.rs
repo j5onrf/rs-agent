@@ -976,7 +976,8 @@ impl LlmClient {
             let status = response.status();
             let retry_after = Self::parse_retry_after_secs(response.headers());
             let err_body = response.text().await.unwrap_or_default();
-            let err_msg = format_http_error(status, &err_body, model, &self.config.base_url);
+            let err_msg =
+                crate::security::redact_secrets(&format_http_error(status, &err_body, model, &self.config.base_url));
             return Err((
                 anyhow::anyhow!("{}", err_msg),
                 Self::is_retryable_status(status),

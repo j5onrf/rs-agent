@@ -504,3 +504,114 @@ mod hardening_tests {
         let _ = fs::remove_dir_all(&d);
     }
 }
+
+pub fn is_sensitive_env_name(name: &str) -> bool {
+    let up = name.to_ascii_uppercase();
+    if up == "SSH_AUTH_SOCK" || matches!(up.as_str(), "API_KEY" | "TOKEN" | "SECRET" | "PASSWORD" | "CREDENTIAL") {
+        return true;
+    }
+    ["_API_KEY", "_TOKEN", "_SECRET", "_PASSWORD", "_CREDENTIAL", "_ACCESS_KEY"].iter().any(|part| up.contains(part))
+}
+
+pub fn scrub_command_env(cmd: &mut tokio::process::Command) {
+    let keys: Vec<std::ffi::OsString> = std::env::vars_os()
+        .filter_map(|(k, _)| k.to_str().filter(|s| is_sensitive_env_name(s)).map(|_| k.clone()))
+        .collect();
+    for k in keys {
+        cmd.env_remove(k);
+    }
+}
+
+fn collect_secret_values(env_content: &str) -> Vec<String> {
+    let mut vals: Vec<String> = Vec::new();
+    for raw in env_content.lines() {
+        let line = raw.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let line = line.strip_prefix("export ").map(str::trim).unwrap_or(line);
+        let Some((k, v)) = line.split_once('=') else {
+            continue;
+        };
+        if !is_sensitive_env_name(k.trim()) {
+            continue;
+        }
+        let clean = crate::config::strip_inline_comment(v.trim()).trim_matches(|c| c == '"' || c == '\'');
+        if clean.len() >= 8 {
+            vals.push(clean.to_string());
+        }
+    }
+    for (k, v) in std::env::vars() {
+        if is_sensitive_env_name(&k) && v.len() >= 8 {
+            vals.push(v);
+        }
+    }
+    vals.sort_by(|a, b| b.len().cmp(&a.len()).then_with(|| a.cmp(b)));
+    vals.dedup();
+    vals
+}
+
+fn redact_with_secrets(text: &str, secrets: &[String]) -> String {
+    if secrets.is_empty() || text.is_empty() {
+        return text.to_string();
+    }
+    let mut out: Option<String> = None;
+    for sec in secrets {
+        let cur = out.as_deref().unwrap_or(text);
+        if cur.contains(sec.as_str()) {
+            out = Some(cur.replace(sec.as_str(), "[REDACTED]"));
+        }
+    }
+    out.unwrap_or_else(|| text.to_string())
+}
+
+type SecretCacheEntry = (Option<(std::time::SystemTime, u64)>, Vec<String>);
+static SECRET_CACHE: std::sync::Mutex<Option<SecretCacheEntry>> = std::sync::Mutex::new(None);
+
+pub fn redact_secrets(text: &str) -> String {
+    if text.is_empty() {
+        return String::new();
+    }
+    let env_path = crate::config::get_env_path();
+    let sig = fs::metadata(&env_path).ok().and_then(|m| m.modified().ok().map(|t| (t, m.len())));
+    let mut guard = SECRET_CACHE.lock().unwrap_or_else(|e| e.into_inner());
+    let needs_reload = guard.as_ref().map(|(s, _)| *s != sig).unwrap_or(true);
+    if needs_reload {
+        let content = fs::read_to_string(&env_path).unwrap_or_default();
+        *guard = Some((sig, collect_secret_values(&content)));
+    }
+    let secrets = guard.as_ref().map(|(_, v)| v.as_slice()).unwrap_or(&[]);
+    redact_with_secrets(text, secrets)
+}
+
+#[cfg(test)]
+mod secret_hygiene_tests {
+    use super::*;
+
+    #[test]
+    fn test_sensitive_env_name_filter() {
+        assert!(is_sensitive_env_name("GEMINI_API_KEY"));
+        assert!(is_sensitive_env_name("CUSTOM1_API_KEY"));
+        assert!(is_sensitive_env_name("CARGO_REGISTRY_TOKEN"));
+        assert!(is_sensitive_env_name("AWS_SECRET_ACCESS_KEY"));
+        assert!(is_sensitive_env_name("SSH_AUTH_SOCK"));
+        assert!(is_sensitive_env_name("api_key"));
+        assert!(!is_sensitive_env_name("PATH"));
+        assert!(!is_sensitive_env_name("TOKENIZERS_PARALLELISM"));
+        assert!(!is_sensitive_env_name("RUSTUP_HOME"));
+    }
+
+    #[test]
+    fn test_collect_and_redact_longest_first_and_skips_short() {
+        let env = "GEMINI_API_KEY=\"AIzaSy1234567890\" # note\nSHORT_TOKEN=abc123\n#DISABLED_API_KEY=\"should_not_match_123\"\nexport CUSTOM1_API_KEY='AIzaSy1234567890_EXTRA'\n";
+        let secrets = collect_secret_values(env);
+        assert!(secrets.iter().any(|s| s == "AIzaSy1234567890_EXTRA"));
+        assert!(secrets.iter().any(|s| s == "AIzaSy1234567890"));
+        assert!(!secrets.iter().any(|s| s == "abc123"));
+        assert!(!secrets.iter().any(|s| s == "should_not_match_123"));
+
+        let out = redact_with_secrets("err: AIzaSy1234567890_EXTRA and AIzaSy1234567890 ok", &secrets);
+        assert_eq!(out, "err: [REDACTED] and [REDACTED] ok");
+        assert_eq!(redact_with_secrets("clean output", &secrets), "clean output");
+    }
+}

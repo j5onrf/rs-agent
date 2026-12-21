@@ -88,6 +88,7 @@ impl McpSession {
             cmd.current_dir(dir);
         }
 
+        crate::security::scrub_command_env(&mut cmd);
         for (k, v) in &cfg.env {
             cmd.env(k, expand_env_str(v));
         }
@@ -120,7 +121,8 @@ impl McpSession {
 
     async fn err_with_stderr(&mut self, msg: impl std::fmt::Display) -> anyhow::Error {
         let _ = tokio::time::sleep(std::time::Duration::from_millis(20)).await;
-        let detail = self.stderr_buf.lock().await.trim().to_string();
+        let raw_detail = self.stderr_buf.lock().await.trim().to_string();
+        let detail = crate::security::redact_secrets(&raw_detail);
         if detail.is_empty() {
             anyhow::anyhow!("{}", msg)
         } else {

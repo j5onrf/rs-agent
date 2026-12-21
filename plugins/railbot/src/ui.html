@@ -1628,6 +1628,7 @@ const SLASH_CMDS = [
   { cmd: "/tk", desc: "Toggle auto-expand steps" },
   { cmd: "/com", desc: "Compact older turns -> .rs/history.md" },
   { cmd: "/export", desc: "Export transcript to .rs/transcripts/" },
+  { cmd: "/swarm", desc: "Swarm setup [profile] [2-20]" },
   { cmd: "/call", desc: "Ask another project bot" },
 ];
 
@@ -3356,6 +3357,29 @@ async function runLocalSlash(text) {
   if (low === "/ms" || low === "/model" || low === "/models") { openSettings("providers"); return true; }
   if (low === "/tk" || low === "/think") { applyAppearance({ showThink: getAppearance().showThink !== true }); renderAll(); return true; }
   if (low === "/s" || low === "/skill") { openSettings("skills"); return true; }
+  if (low === "/swarm" || low.startsWith("/swarm ")) {
+    const parts = text.trim().split(/\s+/).slice(1);
+    let count = 2, profile = "";
+    for (const tok of parts) {
+      if (/^\d+$/.test(tok)) count = Math.max(2, Math.min(20, parseInt(tok, 10)));
+      else if (!profile) profile = tok;
+    }
+    openSettings("projects");
+    const p0 = $("sw-p0"), errEl = $("sw-err"), swAddBtn = $("sw-add-w");
+    if (p0 && profile) {
+      const match = [...p0.options].find((o) => o.value && o.value.toLowerCase() === profile.toLowerCase());
+      if (match) p0.value = match.value;
+      else if (errEl) { errEl.textContent = `Profile '${profile}' not found — select manually.`; errEl.style.display = "block"; }
+    }
+    const firstW = $("sw-workers")?.querySelector("select");
+    if (firstW && p0?.value) firstW.value = p0.value;
+    if (swAddBtn) {
+      for (let i = 2; i < count; i++) swAddBtn.click();
+    }
+    const baseEl = $("sw-base");
+    if (baseEl) { baseEl.scrollIntoView({ block: "center" }); baseEl.focus(); }
+    return true;
+  }
   if (low === "/call" || low.startsWith("/call ") || low.startsWith("/call:")) {
     if (!isBotMode()) return true;
     const raw = text.slice(5).trim();
@@ -6276,15 +6300,31 @@ function renderBotPicker() {
     $("mb-logo-toggle").onclick = () => { applyAppearance({ logoStyle: isMono ? "d" : "a" }); renderAll(); renderBotPicker(); };
   }
   $("mb-proj").textContent = projDisplay(ap.name);
-  $("mb-sub").textContent = bots.length ? (iconsOn ? "Pick a RailBot" : "Pick Brand Bot (click active to reset)") : "No bot pack installed (text-only)";
+  $("mb-sub").textContent = !iconsOn
+    ? "Pick Brand Bot"
+    : (bots.length ? "Pick a RailBot" : "No bot pack installed (text-only)");
   $("mb-cur").innerHTML = cur && iconsOn
     ? botSvgFromEntry(cur, 22, fill)
     : brandMarkSvg(curAp, null, 22);
 
   const grid = $("mb-grid");
-  grid.style.display = bots.length ? "grid" : "none";
+  grid.style.display = (!iconsOn || bots.length) ? "grid" : "none";
 
   grid.innerHTML = "";
+  if (!iconsOn) {
+    const defBtn = document.createElement("button");
+    defBtn.type = "button";
+    const defActive = !curAp.brandBot;
+    defBtn.className = "bot-opt" + (defActive ? " active" : "");
+    defBtn.innerHTML = brandMarkSvg({ logoStyle: defActive && !isMono ? "d" : "a", brandBot: "" }, null, 22);
+    defBtn.title = "RailBot (Default)";
+    defBtn.onclick = () => {
+      applyAppearance({ brandBot: "" });
+      renderAll();
+      renderBotPicker();
+    };
+    grid.appendChild(defBtn);
+  }
   if (bots.length) {
     for (const bot of bots) {
       const b = document.createElement("button");
