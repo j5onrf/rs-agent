@@ -169,6 +169,24 @@
   .btn-send-circle.ready:hover { filter: brightness(1.08); }
   .btn-send-circle.stop { background: var(--del-bg); border-color: rgba(239,68,68,.45); color: var(--err-text); }
   .btn-send-circle.stop:hover { filter: brightness(1.08); }
+  body[data-theme="t3dark"] .btn-send-circle:not(.stop) {
+    background:
+      radial-gradient(circle at 28% 24%, rgba(255,255,255,.58) 0 1px, transparent 1.5px),
+      radial-gradient(circle at 72% 36%, rgba(210,225,255,.45) 0 .8px, transparent 1.3px),
+      radial-gradient(circle at 58% 72%, rgba(255,255,255,.32) 0 .8px, transparent 1.3px),
+      radial-gradient(circle at 25% 15%, #7c6cf0 0%, #3b46b8 48%, #1d1b3a 100%);
+    border-color: rgba(255, 255, 255, 0.16);
+    box-shadow: 0 0 8px rgba(96, 108, 255, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+    color: #fff;
+  }
+  body[data-theme="t3dark"] .btn-send-circle:not(.stop).ready {
+    box-shadow: 0 0 14px rgba(112, 118, 255, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.30);
+  }
+  body[data-theme="t3dark"] .btn-send-circle:not(.stop):hover {
+    filter: brightness(1.12);
+    border-color: rgba(255, 255, 255, 0.26);
+    box-shadow: 0 0 16px rgba(124, 108, 240, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  }
   .tok-k { color: var(--syn-kw); }
   .tok-s { color: var(--syn-str); }
   .tok-n { color: var(--syn-num); }
@@ -228,7 +246,7 @@
   .proj-badge.lg { width: 32px; height: 32px; font-size: 12px; }
   .proj-item:not(.active):hover .proj-badge.bot { color: var(--text); }
   .proj-item.active .proj-badge { background: var(--accent-bg); border-color: var(--accent); color: var(--accent); }
-  .proj-item.active .proj-badge.bot { border-color: transparent; color: var(--text); }
+  .proj-item.active .proj-badge.bot { border-color: transparent; color: var(--accent); }
   .proj-item.active .proj-badge.bot.lg { background: transparent; border-color: transparent; }
   .proj-name { font-weight: 500; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .proj-meta { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
@@ -249,7 +267,7 @@
   body.sb-tree .sidebar-left:not(.hidden) .proj-left { gap: 7px; }
   body.sb-tree .sidebar-left:not(.hidden) .proj-badge { width: 14px; height: 14px; font-size: 9px; border-color: transparent; background: transparent; color: var(--muted); }
   body.sb-tree .sidebar-left:not(.hidden) .proj-badge svg { width: 13px; height: 13px; }
-  body.sb-tree .sidebar-left:not(.hidden) .proj-item.active .proj-badge { color: var(--text); background: transparent; border-color: transparent; }
+  body.sb-tree .sidebar-left:not(.hidden) .proj-item.active .proj-badge { color: var(--accent); background: transparent; border-color: transparent; }
   body.sb-tree .sidebar-left:not(.hidden) .proj-sub { display: none; }
   body.sb-tree .sidebar-left:not(.hidden) .proj-item.sw-worker { margin-left: 0; padding-left: 24px; }
   body.sb-tree .sidebar-left:not(.hidden) .proj-item.sw-master::before,
@@ -442,7 +460,7 @@
   body.stream-fade .center::before { content: ""; position: absolute; top: 40px; left: 0; right: 10px; height: 22px; background: linear-gradient(to bottom, var(--bg) 0%, color-mix(in srgb, var(--bg) 65%, transparent) 45%, transparent 100%); pointer-events: none; z-index: 5; }
   body.stream-fade.topbar-hover .center::before { top: 0; }
   body.stream-fade .composer-wrap::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 22px; background: linear-gradient(to top, var(--bg) 0%, color-mix(in srgb, var(--bg) 65%, transparent) 45%, transparent 100%); pointer-events: none; z-index: 0; }
-  .stream { flex: 1; overflow-y: auto; padding: 18px 24px 144px; scroll-padding-bottom: 144px; display: flex; flex-direction: column; gap: 14px; scrollbar-gutter: stable; }
+  .stream { flex: 1; overflow-y: auto; overflow-anchor: none; padding: 18px 24px 144px; scroll-padding-bottom: 144px; display: flex; flex-direction: column; gap: 14px; scrollbar-gutter: stable; }
   *::-webkit-scrollbar { width: 11px; height: 11px; }
   *::-webkit-scrollbar-track, *::-webkit-scrollbar-corner { background: transparent; }
   *::-webkit-scrollbar-thumb { background-color: var(--hover); background-clip: padding-box; border: 3px solid transparent; border-radius: 999px; }
@@ -1337,7 +1355,7 @@ const DEFAULT_APPEARANCE = {
   compactComposer: "auto",
   hudPills: "auto",
   chatWidth: "auto",
-  greeting: "3d-static",
+  greeting: "3d-hover",
   zoom: 100,
   diffView: "sidebar"
 };
@@ -1421,7 +1439,7 @@ const normCc = (v) => (v === true || v === "compact" || v === "on") ? "on" : (v 
 const normHp = (v) => (v === "square" || v === "sq" || v === "soft") ? "square" : ((v === "round" || v === "on" || v === true || v === "pills") ? "round" : (v === false || v === "off" || v === "flat" ? "off" : "auto"));
 const normLr = (v) => (v === "autohide" || v === "always") ? v : "off";
 const normSb = (c) => (c?.scrollbar === "auto" || c?.scrollbar === "rail" || c?.scrollbar === "pill" || c?.scrollbar === "autohide") ? c.scrollbar : (c?.autoHideScroll === true ? "autohide" : "auto");
-const normGr = (v) => (v === "off" || v === "3d" || v === "3d-hover") ? v : "3d-static";
+const normGr = (v) => (v === "off" || v === "3d" || v === "3d-static") ? v : "3d-hover";
 const normCw = (v) => {
   const s = String(v ?? "").trim().toLowerCase();
   if (s === "compact" || s === "768" || s === "768px" || s === "narrow") return "compact";
@@ -1503,7 +1521,7 @@ function applyAppearance(next) {
     "--accent": t.accent, "--accent-fg": accentFg,
     "--accent-bg": `color-mix(in srgb, ${t.accent} 14%, transparent)`,
     "--topbar-bg": t.topbar_bg || t.bg,
-    "--topbar-hover": t.topbar_hover || `color-mix(in srgb, ${t.text} 13%, ${t.bg})`,
+    "--topbar-hover": t.topbar_hover || (isLight ? (t.hover || `color-mix(in srgb, ${t.text} 6%, ${t.bg})`) : `color-mix(in srgb, ${t.text} 13%, ${t.bg})`),
     "--tb-icon": t.icon_color || t.icon || t.text,
     "--user-bg": t.user_bg || `color-mix(in srgb, ${t.accent} ${isLight ? "20%" : "22%"}, ${t.panel})`,
     "--user-border": t.user_border || `color-mix(in srgb, ${t.accent} ${isLight ? "34%" : "42%"}, ${t.border})`,
@@ -1566,6 +1584,7 @@ function applyAppearance(next) {
   document.documentElement.style.zoom = curZoom === 100 ? "" : `${curZoom}%`;
   document.documentElement.style.setProperty("--zoom", curZoom === 100 ? "" : String(curZoom / 100));
   document.body.classList.toggle("theme-dark", !isLight);
+  document.body.dataset.theme = String(t.id || t.name || "").replace(/^custom:/, "").toLowerCase();
   document.body.classList.toggle("font-inter", usesInter);
   const sbUser = normSb(cfg);
   const sbTheme = (t?.scrollbar === "rail" || t?.scrollbar === "pill" || t?.scrollbar === "autohide") ? t.scrollbar : "pill";
@@ -1598,16 +1617,25 @@ function applyAppearance(next) {
   resizeInput();
   syncStreamPad();
 }
+let streamFollow = true, lastST = 0, lastSH = 0;
+function scrollNearBottom(force = false) {
+  const st = $("stream");
+  if (!st) return;
+  if (force) streamFollow = true;
+  if (!streamFollow) return;
+  st.scrollTop = st.scrollHeight;
+  lastST = st.scrollTop;
+  lastSH = st.scrollHeight;
+}
 function syncStreamPad() {
   const cw = document.querySelector(".composer-wrap"), st = $("stream");
   if (!cw || !st) return;
-  const atBottom = st.scrollHeight - st.scrollTop - st.clientHeight < 32;
   const extra = document.body.classList.contains("stream-fade") ? 36 : 20;
   const pad = `${cw.offsetHeight + extra}px`;
   if (st.style.paddingBottom !== pad) {
     st.style.paddingBottom = pad;
     st.style.scrollPaddingBottom = pad;
-    if (atBottom) st.scrollTop = st.scrollHeight;
+    if (streamFollow) scrollNearBottom();
   }
 }
 applyAppearance();
@@ -2645,7 +2673,8 @@ function updateBgIndicators() {
 function renderHistory(keepScroll = false) {
   const stream = $("stream");
   const apName = STATE.active_project.name || "";
-  if (histProj !== apName) { histProj = apName; histLimit = 30; }
+  const switchedProj = histProj !== apName;
+  if (switchedProj) { histProj = apName; histLimit = 30; }
   const msgs = STATE.active_project.history || [];
   const live = LIVE_STREAMS.get(apName);
   const bgErr = BG_ERRORS.get(apName);
@@ -2653,9 +2682,11 @@ function renderHistory(keepScroll = false) {
     stream.innerHTML = "";
     stream.appendChild(createEmpty());
     syncComposerMode();
+    streamFollow = true;
     return;
   }
-  const prevBottom = keepScroll ? (stream.scrollHeight - stream.scrollTop) : 0;
+  const prevTop = stream.scrollTop;
+  const prevBottom = keepScroll ? (stream.scrollHeight - prevTop) : 0;
   let start = Math.max(0, msgs.length - histLimit);
   while (start < msgs.length && msgs[start].role !== "user") start += 1;
   if (start >= msgs.length) start = 0;
@@ -2723,7 +2754,10 @@ function renderHistory(keepScroll = false) {
   if (live) attachLiveStreamDom(wrap, live, userInHist);
   if (bgErr) renderErrorCard(wrap, bgErr);
   stream.appendChild(wrap);
-  stream.scrollTop = keepScroll ? Math.max(0, stream.scrollHeight - prevBottom) : stream.scrollHeight;
+  if (keepScroll) stream.scrollTop = Math.max(0, stream.scrollHeight - prevBottom);
+  else if (switchedProj || streamFollow) scrollNearBottom(true);
+  else stream.scrollTop = prevTop;
+  lastST = stream.scrollTop; lastSH = stream.scrollHeight;
 }
 
 function buildUserEl(text, images, uiIdx) {
@@ -3614,12 +3648,18 @@ function attachLiveStreamDom(wrap, live, skipUser = false) {
   }
 }
 
-function scrollNearBottom() {
-  const stream = $("stream");
-  if (stream.scrollHeight - stream.scrollTop - stream.clientHeight < 96) {
-    stream.scrollTop = stream.scrollHeight;
-  }
-}
+(() => {
+  const st = $("stream");
+  if (!st) return;
+  lastST = st.scrollTop; lastSH = st.scrollHeight;
+  st.addEventListener("scroll", () => {
+    const cur = st.scrollTop, sh = st.scrollHeight;
+    // shortcut: skips wheel listener; simultaneous innerHTML shrink + scroll-up may take one extra tick
+    if (cur < lastST - 2 && sh >= lastSH - 2) streamFollow = false;
+    else if (sh - cur - st.clientHeight <= 72) streamFollow = true;
+    lastST = cur; lastSH = sh;
+  }, { passive: true });
+})();
 
 function updateLiveDom(live, isThink) {
   if (STATE?.active_project?.name !== live.proj || !live.dom || !live.dom.wrap?.isConnected) return;
@@ -3708,7 +3748,7 @@ async function sendMessage(overrideText, overrideImgs, rescueTarget, targetProj)
     if (!wrap) { wrap = document.createElement("div"); wrap.className = "turn-wrap"; stream.appendChild(wrap); }
     if (!rescueTarget) wrap.appendChild(buildUserEl(text, imgs));
     createLiveAsstDom(wrap, live, firstAsst);
-    stream.scrollTop = stream.scrollHeight;
+    scrollNearBottom(true);
   }
 
   const flushLive = () => {
@@ -3804,7 +3844,7 @@ async function sendMessage(overrideText, overrideImgs, rescueTarget, targetProj)
           updateBgIndicators();
           if (STATE?.active_project?.name === pName && live.dom?.wrap?.isConnected) {
             live.dom.wrap.appendChild(buildGateCard(gateBlock, live));
-            stream.scrollTop = stream.scrollHeight;
+            scrollNearBottom(true);
           }
         } else if (evName === "stalled") {
           live.curAsst.summary = "stalled";
@@ -3840,7 +3880,7 @@ async function sendMessage(overrideText, overrideImgs, rescueTarget, targetProj)
         let w = stream.querySelector(".turn-wrap");
         if (!w) { w = document.createElement("div"); w.className = "turn-wrap"; stream.appendChild(w); }
         renderErrorCard(w, { proj: pName, chatErr, errRolledBack, text, imgs });
-        stream.scrollTop = stream.scrollHeight;
+        scrollNearBottom(true);
       }
       peekTopbar();
     } else {
@@ -7049,7 +7089,7 @@ async function executePeerCall(target, mode, prompt) {
     pending.className = "peer-card";
     pending.innerHTML = `<div class="peer-head" style="cursor:default;"><div class="peer-title">${botSvg(target, 14)}<strong>${esc(projDisplay(target))}</strong><span class="peer-tag">${esc(mode.replace("_", " "))}</span><span class="peer-brief">${esc(prompt)}</span></div><span class="muted">calling...</span></div>`;
     wrap.appendChild(pending);
-    stream.scrollTop = stream.scrollHeight;
+    scrollNearBottom(true);
   }
 
   let callErr = null;
@@ -7068,7 +7108,7 @@ async function executePeerCall(target, mode, prompt) {
         let w = stream.querySelector(".turn-wrap");
         if (!w) { w = document.createElement("div"); w.className = "turn-wrap"; stream.appendChild(w); }
         renderErrorCard(w, { proj: pName, isCall: true, target, mode, prompt, chatErr: callErr });
-        stream.scrollTop = stream.scrollHeight;
+        scrollNearBottom(true);
       }
       peekTopbar();
     } else {
