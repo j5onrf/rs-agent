@@ -190,6 +190,314 @@ pub fn parse_compact_cmd(raw: &str) -> Option<CompactCmd> {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MilestoneStatus {
+    Pending,
+    Done,
+    Failed,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GoalMilestone {
+    pub id: usize,
+    pub title: String,
+    pub status: MilestoneStatus,
+    #[serde(default)]
+    pub attempts: u8,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct GoalState {
+    pub objective: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verify_cmd: Option<String>,
+    #[serde(default)]
+    pub milestones: Vec<GoalMilestone>,
+    #[serde(default)]
+    pub discoveries: Vec<String>,
+    #[serde(default)]
+    pub paused: bool,
+    #[serde(default)]
+    pub completed: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum GoalCmd {
+    Start { objective: String, verify_cmd: Option<String> },
+    Resume,
+    Status,
+    Stop,
+    Clear,
+}
+
+pub fn goal_file_path(workspace: &Path) -> PathBuf {
+    workspace.join(".rs/goal.json")
+}
+
+pub fn load_goal_state(workspace: &Path) -> Option<GoalState> {
+    fs::read_to_string(goal_file_path(workspace)).ok().and_then(|s| serde_json::from_str(&s).ok())
+}
+
+pub fn save_goal_state(workspace: &Path, goal: &GoalState) -> std::io::Result<()> {
+    let json =
+        serde_json::to_string_pretty(goal).map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
+    atomic_write_0600(&goal_file_path(workspace), &json)
+}
+
+pub fn clear_goal_state(workspace: &Path) -> std::io::Result<()> {
+    match fs::remove_file(goal_file_path(workspace)) {
+        Ok(()) => Ok(()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(e),
+    }
+}
+
+fn split_goal_verify(body: &str) -> (String, Option<String>) {
+    let lower = body.to_ascii_lowercase();
+    for marker in ["| verify:", "--verify ", "verify:"] {
+        if let Some(pos) = lower.find(marker) {
+            if body.is_char_boundary(pos) && body.is_char_boundary(pos + marker.len()) {
+                let obj = body.get(..pos).unwrap_or("").trim().trim_end_matches('|').trim().to_string();
+                let cmd = body.get(pos + marker.len()..).unwrap_or("").trim().to_string();
+                return (obj, (!cmd.is_empty()).then_some(cmd));
+            }
+        }
+    }
+    (body.trim().to_string(), None)
+}
+
+pub fn parse_goal_cmd(raw: &str) -> Option<GoalCmd> {
+    let trimmed = raw.trim();
+    let after = trimmed.strip_prefix("/goal")?;
+    if !after.is_empty() && !after.starts_with(char::is_whitespace) {
+        return None;
+    }
+    let arg = after.trim();
+    if arg.is_empty() || arg.eq_ignore_ascii_case("status") {
+        return Some(GoalCmd::Status);
+    }
+    if arg.eq_ignore_ascii_case("resume") {
+        return Some(GoalCmd::Resume);
+    }
+    if arg.eq_ignore_ascii_case("stop") || arg.eq_ignore_ascii_case("pause") {
+        return Some(GoalCmd::Stop);
+    }
+    if arg.eq_ignore_ascii_case("clear") || arg.eq_ignore_ascii_case("reset") {
+        return Some(GoalCmd::Clear);
+    }
+    let body = arg
+        .strip_prefix("start")
+        .filter(|s| s.is_empty() || s.starts_with(char::is_whitespace))
+        .map(str::trim)
+        .unwrap_or(arg);
+    if body.is_empty() {
+        return Some(GoalCmd::Status);
+    }
+    let (objective, verify_cmd) = split_goal_verify(body);
+    if objective.is_empty() {
+        return Some(GoalCmd::Status);
+    }
+    Some(GoalCmd::Start { objective, verify_cmd })
+}
+
+fn strip_list_prefix(line: &str) -> Option<&str> {
+    let t = line.trim();
+    if let Some(rest) = t.strip_prefix("- [ ] ").or_else(|| t.strip_prefix("- ")).or_else(|| t.strip_prefix("* ")) {
+        return Some(rest.trim());
+    }
+    let digits = t.bytes().take_while(|b| b.is_ascii_digit()).count();
+    if digits > 0 {
+        let after = t.get(digits..)?;
+        if let Some(rest) = after.strip_prefix(". ").or_else(|| after.strip_prefix(") ")) {
+            return Some(rest.trim());
+        }
+    }
+    None
+}
+
+pub fn parse_goal_plan(objective: &str, user_verify: Option<String>, raw_reply: &str) -> GoalState {
+    let mut detected_verify: Option<String> = None;
+    let mut in_milestones = false;
+    let mut saw_header = false;
+    let mut titles: Vec<String> = Vec::new();
+
+    for line in raw_reply.lines() {
+        let t = line.trim();
+        let low = t.to_ascii_lowercase();
+        if let Some(vrest) = low.strip_prefix("verify:") {
+            let v = t.get(t.len().saturating_sub(vrest.len())..).unwrap_or("").trim().trim_matches('`');
+            if !v.is_empty()
+                && !v.eq_ignore_ascii_case("none")
+                && !v.eq_ignore_ascii_case("n/a")
+                && !v.eq_ignore_ascii_case("null")
+            {
+                detected_verify = Some(v.to_string());
+            }
+            continue;
+        }
+        if low.starts_with("milestones:") {
+            in_milestones = true;
+            saw_header = true;
+            continue;
+        }
+        if in_milestones || !saw_header {
+            if let Some(item) = strip_list_prefix(t) {
+                let clean = item.trim_matches('*').trim();
+                if !clean.is_empty() && titles.len() < 8 {
+                    titles.push(clean.to_string());
+                }
+            }
+        }
+    }
+
+    if titles.is_empty() {
+        titles.push(objective.trim().to_string());
+    }
+    let milestones = titles
+        .into_iter()
+        .enumerate()
+        .map(|(i, title)| GoalMilestone { id: i + 1, title, status: MilestoneStatus::Pending, attempts: 0, note: None })
+        .collect();
+
+    GoalState {
+        objective: objective.trim().to_string(),
+        verify_cmd: user_verify.or(detected_verify),
+        milestones,
+        discoveries: Vec::new(),
+        paused: false,
+        completed: false,
+    }
+}
+
+pub fn build_goal_plan_prompt(objective: &str, user_verify: Option<&str>) -> String {
+    let verify_line = match user_verify {
+        Some(cmd) => format!("VERIFY command is already fixed to: `{cmd}`"),
+        None => "VERIFY: <single test/build command to verify work, or 'none'>".to_string(),
+    };
+    format!(
+        "PLANNING PHASE ONLY (read-only). Do NOT edit or write any files.\n\
+         Objective: {objective}\n\
+         Inspect at most 1-2 key files if needed, then output strictly:\n\
+         {verify_line}\n\
+         MILESTONES:\n\
+         1. <concrete milestone 1>\n\
+         2. <concrete milestone 2>\n\
+         (Break into 2-5 implementation/test milestones; final verification runs automatically.)"
+    )
+}
+
+pub fn build_milestone_prompt(goal: &GoalState, current: &GoalMilestone) -> String {
+    let mut out = format!("GOAL: {}\n", goal.objective);
+    if let Some(ref cmd) = goal.verify_cmd {
+        out.push_str(&format!("VERIFY CMD: {cmd}\n"));
+    }
+    out.push_str("MILESTONES:\n");
+    for m in &goal.milestones {
+        let mark = if m.id == current.id {
+            ">"
+        } else {
+            match m.status {
+                MilestoneStatus::Done => "x",
+                MilestoneStatus::Failed => "!",
+                MilestoneStatus::Pending => " ",
+            }
+        };
+        let tag = if m.id == current.id { " (CURRENT)" } else { "" };
+        out.push_str(&format!("[{mark}] {}. {}{tag}\n", m.id, m.title));
+    }
+    if !goal.discoveries.is_empty() {
+        out.push_str("DISCOVERIES / DEAD-ENDS:\n");
+        let start = goal.discoveries.len().saturating_sub(6);
+        for d in goal.discoveries.get(start..).unwrap_or(&[]) {
+            out.push_str(&format!("- {d}\n"));
+        }
+    }
+    out.push_str(&format!(
+        "CURRENT MILESTONE (#{}): {}\n\
+         Complete ONLY this milestone now. If you hit a key constraint or dead-end, \
+         include one line 'DISCOVERY: <concise note>' before 'Task complete: <summary>'.",
+        current.id, current.title
+    ));
+    out
+}
+
+pub fn extract_discovery_note(reply: &str) -> Option<String> {
+    for line in reply.lines() {
+        let t = line.trim();
+        let low = t.to_ascii_lowercase();
+        if let Some(rest) = low.strip_prefix("discovery:") {
+            let note = t.get(t.len().saturating_sub(rest.len())..).unwrap_or("").trim();
+            if !note.is_empty() {
+                return Some(truncate_chars(note, 200));
+            }
+        }
+    }
+    None
+}
+
+pub fn truncate_chars(s: &str, max_chars: usize) -> String {
+    let mut out: String = s.chars().take(max_chars).collect();
+    if s.chars().count() > max_chars {
+        out.push_str("...");
+    }
+    out
+}
+
+pub fn command_output_succeeded(out: &str) -> bool {
+    let t = out.trim_start();
+    if t.starts_with("(terminated abnormally)") || t.starts_with("(killed by signal ") {
+        return false;
+    }
+    if let Some(rest) = t.strip_prefix("(exit ") {
+        return rest.starts_with("0)") || rest.starts_with("0,");
+    }
+    true
+}
+
+pub fn push_goal_discovery(goal: &mut GoalState, note: String) {
+    let clean = truncate_chars(note.trim(), 200);
+    if !clean.is_empty() && !goal.discoveries.iter().any(|d| d == &clean) {
+        goal.discoveries.push(clean);
+        if goal.discoveries.len() > 8 {
+            let drop_n = goal.discoveries.len() - 8;
+            goal.discoveries.drain(..drop_n);
+        }
+    }
+}
+
+pub fn format_goal_status(goal: &GoalState) -> String {
+    let state_lbl = if goal.completed {
+        "completed"
+    } else if goal.paused {
+        "paused"
+    } else {
+        "active"
+    };
+    let mut out = format!("**Goal ({state_lbl}):** {}\n", goal.objective);
+    if let Some(ref cmd) = goal.verify_cmd {
+        out.push_str(&format!("**Verify:** `{cmd}`\n"));
+    }
+    for m in &goal.milestones {
+        let box_s = match m.status {
+            MilestoneStatus::Done => "[x]",
+            MilestoneStatus::Failed => "[!]",
+            MilestoneStatus::Pending => "[ ]",
+        };
+        let extra = m.note.as_deref().map(|n| format!(" — _{n}_")).unwrap_or_default();
+        out.push_str(&format!("- {box_s} {}. {}{extra}\n", m.id, m.title));
+    }
+    if !goal.discoveries.is_empty() {
+        out.push_str("**Discoveries:**\n");
+        for d in &goal.discoveries {
+            out.push_str(&format!("- {d}\n"));
+        }
+    }
+    out
+}
+
 const ARCHIVE_PREFIX: &str = "[Earlier turns archived in .rs/history.md";
 
 fn extract_msg_text(msg: &ChatMessage) -> String {
@@ -835,5 +1143,82 @@ mod history_perm_tests {
         let mode = fs::metadata(d.join(".rs/history.md")).unwrap().permissions().mode() & 0o777;
         assert_eq!(mode, 0o600);
         let _ = fs::remove_dir_all(&d);
+    }
+}
+
+#[cfg(test)]
+mod goal_tests {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt;
+
+    #[test]
+    fn parse_goal_cmd_variants() {
+        assert_eq!(parse_goal_cmd("/goal"), Some(GoalCmd::Status));
+        assert_eq!(parse_goal_cmd("/goal status"), Some(GoalCmd::Status));
+        assert_eq!(parse_goal_cmd("/goal resume"), Some(GoalCmd::Resume));
+        assert_eq!(parse_goal_cmd("/goal stop"), Some(GoalCmd::Stop));
+        assert_eq!(parse_goal_cmd("/goal clear"), Some(GoalCmd::Clear));
+        assert_eq!(parse_goal_cmd("/goals"), None);
+        assert_eq!(
+            parse_goal_cmd("/goal start Refactor auth | verify: cargo test"),
+            Some(GoalCmd::Start { objective: "Refactor auth".into(), verify_cmd: Some("cargo test".into()) })
+        );
+        assert_eq!(
+            parse_goal_cmd("/goal Add tests"),
+            Some(GoalCmd::Start { objective: "Add tests".into(), verify_cmd: None })
+        );
+    }
+
+    #[test]
+    fn parse_goal_plan_extracts_and_falls_back() {
+        let g =
+            parse_goal_plan("Ship feature", None, "VERIFY: `cargo test`\nMILESTONES:\n1. Add types\n2. Wire loop\n");
+        assert_eq!(g.verify_cmd.as_deref(), Some("cargo test"));
+        assert_eq!(g.milestones.len(), 2);
+        assert_eq!(g.milestones[0].title, "Add types");
+
+        let fallback = parse_goal_plan("Fix bug", Some("pytest".into()), "No list here");
+        assert_eq!(fallback.verify_cmd.as_deref(), Some("pytest"));
+        assert_eq!(fallback.milestones.len(), 1);
+        assert_eq!(fallback.milestones[0].title, "Fix bug");
+    }
+
+    #[test]
+    fn goal_state_roundtrip_0600_and_helpers() {
+        let dir = std::env::temp_dir().join(format!("railbot_goal_t_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+
+        let mut g = parse_goal_plan("Migrate", Some("cargo check".into()), "1. Step one\n2. Step two");
+        push_goal_discovery(&mut g, "Old API removed".into());
+        save_goal_state(&dir, &g).unwrap();
+
+        let mode = fs::metadata(goal_file_path(&dir)).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o600);
+
+        let loaded = load_goal_state(&dir).unwrap();
+        assert_eq!(loaded.milestones.len(), 2);
+        assert_eq!(loaded.discoveries, vec!["Old API removed"]);
+        assert!(build_milestone_prompt(&loaded, &loaded.milestones[0]).contains("Old API removed"));
+
+        clear_goal_state(&dir).unwrap();
+        assert!(load_goal_state(&dir).is_none());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn command_output_exit_detection() {
+        assert!(command_output_succeeded("(exit 0, no output)"));
+        assert!(command_output_succeeded("test result: ok."));
+        assert!(!command_output_succeeded("(exit 1)\nerror"));
+        assert!(!command_output_succeeded("(killed by signal 9)\nout"));
+        assert!(!command_output_succeeded("(terminated abnormally)\nout"));
+    }
+
+    #[test]
+    fn discovery_extraction_works() {
+        let r = "DISCOVERY: needs cargo fmt\nTask complete: updated state";
+        assert_eq!(extract_discovery_note(r).as_deref(), Some("needs cargo fmt"));
+        assert_eq!(extract_discovery_note("Task complete: ok"), None);
     }
 }

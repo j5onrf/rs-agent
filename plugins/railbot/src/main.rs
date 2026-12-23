@@ -1562,7 +1562,9 @@ fn is_protected_delete_path(rel: &str, target: &Path, root: &Path) -> bool {
     if rel.is_empty() || rel.split(['/', '\\']).any(|s| s == ".git" || s == ".env") {
         return true;
     }
-    let is_core_rs = |p: &Path| p == Path::new(".rs/config.json") || p == Path::new(".rs/memory.md");
+    let is_core_rs = |p: &Path| {
+        p == Path::new(".rs/config.json") || p == Path::new(".rs/memory.md") || p == Path::new(".rs/goal.json")
+    };
     if target.strip_prefix(root).is_ok_and(is_core_rs) {
         return true;
     }
@@ -1572,6 +1574,18 @@ fn is_protected_delete_path(rel: &str, target: &Path, root: &Path) -> bool {
         }
     }
     false
+}
+
+fn goal_read_only_tools(tools_opt: Option<&Value>) -> Option<Value> {
+    let arr = tools_opt.and_then(|v| v.as_array())?;
+    let filtered: Vec<Value> = arr
+        .iter()
+        .filter(|t| {
+            t.get("function").and_then(|f| f.get("name")).and_then(|n| n.as_str()).is_some_and(tools::is_read_only_tool)
+        })
+        .cloned()
+        .collect();
+    (!filtered.is_empty()).then_some(Value::Array(filtered))
 }
 
 fn finish_denied_batch(history: &mut Vec<ChatMessage>, calls: &[Value], denied_idx: usize, denied_msg: &str) {
@@ -6792,10 +6806,79 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
                 )
             };
 
+            let goal_cmd = state::parse_goal_cmd(&raw_msg);
+            if let Some(ref gcmd) = goal_cmd {
+                let immediate_reply: Option<String> = match gcmd {
+                    state::GoalCmd::Status => Some(match state::load_goal_state(&workspace) {
+                        Some(g) => state::format_goal_status(&g),
+                        None => {
+                            "No active goal. Start one with `/goal start <objective>` (optionally `| verify: <cmd>`)."
+                                .to_string()
+                        }
+                    }),
+                    state::GoalCmd::Stop => Some(match state::load_goal_state(&workspace) {
+                        Some(mut g) => {
+                            g.paused = true;
+                            match state::save_goal_state(&workspace, &g) {
+                                Ok(()) => format!("Goal paused.\n\n{}", state::format_goal_status(&g)),
+                                Err(e) => format!("Failed to save paused goal: {e}"),
+                            }
+                        }
+                        None => "No saved goal to pause.".to_string(),
+                    }),
+                    state::GoalCmd::Clear => Some(match state::clear_goal_state(&workspace) {
+                        Ok(()) => "Cleared saved goal (`.rs/goal.json`).".to_string(),
+                        Err(e) => format!("Failed to clear goal: {e}"),
+                    }),
+                    state::GoalCmd::Resume => match state::load_goal_state(&workspace) {
+                        None => Some(
+                            "No saved goal found in `.rs/goal.json`. Start one with `/goal start <objective>`."
+                                .to_string(),
+                        ),
+                        Some(g) if g.completed => {
+                            Some(format!("Goal already completed.\n\n{}", state::format_goal_status(&g)))
+                        }
+                        Some(_) => None,
+                    },
+                    state::GoalCmd::Start { .. } => None,
+                };
+                if let Some(msg) = immediate_reply {
+                    {
+                        let mut lock = app_clone.sessions.lock().await;
+                        if let Some(sess) = lock.get_mut(&active) {
+                            if sess.generation == start_gen {
+                                sess.ui_history.push(UiTurnItem {
+                                    role: "user".into(),
+                                    content: Some(raw_msg.clone()),
+                                    ..Default::default()
+                                });
+                                sess.ui_history.push(UiTurnItem {
+                                    role: "assistant".into(),
+                                    content: Some(msg.clone()),
+                                    ..Default::default()
+                                });
+                                save_rail_session(sess);
+                            }
+                        }
+                    }
+                    let _ = tx.send(emit("chunk", json!({ "text": msg })));
+                    let _ = tx.send(emit("done", json!({})));
+                    return;
+                }
+                if !is_agent {
+                    let _ = tx.send(emit("error", json!({ "message": "Goal loop requires an agent profile." })));
+                    let _ = tx.send(emit("done", json!({})));
+                    return;
+                }
+            }
+            let is_goal_run = matches!(goal_cmd, Some(state::GoalCmd::Start { .. }) | Some(state::GoalCmd::Resume));
+            let raw_msg_owned = raw_msg.clone();
             let is_task = raw_msg == "/task" || raw_msg.starts_with("/task ");
             let sub_prompt = if is_agent { strip_sub_prefix(&raw_msg) } else { None };
             let is_sub = sub_prompt.is_some();
-            let effective_prompt = if is_task {
+            let effective_prompt = if is_goal_run {
+                String::new()
+            } else if is_task {
                 let arg = raw_msg.strip_prefix("/task").unwrap_or("").trim();
                 if !arg.is_empty() {
                     arg.to_string()
@@ -6906,7 +6989,9 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
                         }
                     }
                 }
-                history.push(build_user_chat_message(&effective_prompt, &images));
+                if !is_goal_run {
+                    history.push(build_user_chat_message(&effective_prompt, &images));
+                }
             }
             let client = LlmClient::new(provider);
             let rail_cfg_chat = RailConfig::load(&app_clone.root.join("plugins/railbot/config.json"));
@@ -6939,414 +7024,410 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
 
             let mut last_stats = None;
             let mut round0_failed = false;
-            let mut exited_early = false;
+            let mut exited_early: bool;
             let mut seen_calls: HashSet<(String, String)> = HashSet::new();
-            let mut stalled_rounds: u8 = 0;
 
-            'rounds: for round in 0..max_rounds {
-                let mut round_progress = false;
-                if cancel_flag.load(Ordering::SeqCst) {
-                    if new_ui_items.is_empty() {
-                        round0_failed = true;
-                    }
-                    exited_early = true;
-                    break;
+            let sys_prompt =
+                history.first().cloned().unwrap_or_else(|| ChatMessage::system("You are a helpful coding assistant."));
+            let (mut goal_state, mut in_plan_phase, goal_obj, goal_verify) = match &goal_cmd {
+                Some(state::GoalCmd::Start { objective, verify_cmd }) => {
+                    history = vec![
+                        sys_prompt.clone(),
+                        ChatMessage::user(state::build_goal_plan_prompt(objective, verify_cmd.as_deref())),
+                    ];
+                    (None, true, objective.clone(), verify_cmd.clone())
                 }
-                let tx_chunk = tx.clone();
-                let llm_t0 = Instant::now();
-                let think_ms = Arc::new(AtomicU64::new(0));
-                let think_ms_c = Arc::clone(&think_ms);
-                let res = client
-                    .stream_chat_raw_with_reasoning(
-                        &history,
-                        active_tools.clone(),
-                        Some(cancel_flag.clone()),
-                        Some(reasoning.clone()),
-                        move |slice, is_t| {
-                            if is_t {
-                                think_ms_c.store(llm_t0.elapsed().as_millis() as u64, Ordering::Relaxed);
-                            }
-                            let ev = if is_t { "thinking" } else { "chunk" };
-                            let _ = tx_chunk.send(format!("event: {ev}\ndata: {}\n\n", json!({ "text": slice })));
-                        },
-                    )
-                    .await;
-                let llm_elapsed = llm_t0.elapsed().as_secs_f64().max(0.01);
-
-                let (reply, opt_reasoning, tool_calls, stats) = match res {
-                    Ok(v) => v,
-                    Err(e) => {
-                        let rolled_back = new_ui_items.is_empty();
-                        if rolled_back {
-                            round0_failed = true;
+                Some(state::GoalCmd::Resume) => {
+                    let mut g = match state::load_goal_state(&workspace) {
+                        Some(g) => g,
+                        None => {
+                            let _ = tx.send(emit("error", json!({ "message": "No saved goal found." })));
+                            let _ = tx.send(emit("done", json!({})));
+                            return;
                         }
-                        if !cancel_flag.load(Ordering::SeqCst) {
-                            let _ =
-                                tx.send(emit("error", json!({ "message": e.to_string(), "rolled_back": rolled_back })));
+                    };
+                    for m in &mut g.milestones {
+                        if m.status == state::MilestoneStatus::Failed {
+                            m.status = state::MilestoneStatus::Pending;
+                            m.attempts = 0;
                         }
-                        exited_early = true;
-                        break;
                     }
-                };
-                let round_fallback = client.last_fallback_model();
-                turn_fallback = round_fallback.clone();
-                let prompt_tokens = if stats.prompt_tokens > 0 {
-                    stats.prompt_tokens
-                } else {
-                    history.iter().map(|m| m.content_as_str().chars().count()).sum::<usize>() / 4
-                };
-                let (completion_tokens, reasoning_tokens, tps) = compute_turn_metrics(
-                    prompt_tokens,
-                    stats.completion_tokens,
-                    stats.reasoning_tokens,
-                    stats.total_tokens,
-                    stats.predicted_tps,
-                    stats.decode_secs,
-                    &reply,
-                    opt_reasoning.as_deref(),
-                    llm_elapsed,
-                );
-                last_stats = Some(TurnStats {
-                    prompt_tokens,
-                    completion_tokens,
-                    reasoning_tokens,
-                    cached_tokens: stats.cached_tokens,
-                    elapsed_s: llm_elapsed,
-                    tps,
-                });
-                if let Some(ref st) = last_stats {
-                    let _ = tx.send(emit("stats", json!(st)));
+                    g.paused = false;
+                    if let Err(e) = state::save_goal_state(&workspace, &g) {
+                        let _ = tx.send(emit("chunk", json!({ "text": format!("[Goal save warning: {e}]\n") })));
+                    }
+                    let total_m = g.milestones.len();
+                    if let Some(ms) = g.milestones.iter().find(|m| m.status == state::MilestoneStatus::Pending) {
+                        let banner = format!("**[Goal] Resuming Milestone {}/{}: {}**\n", ms.id, total_m, ms.title);
+                        let _ = tx.send(emit("chunk", json!({ "text": &banner })));
+                        new_ui_items.push(UiTurnItem {
+                            role: "assistant".into(),
+                            content: Some(banner),
+                            ..Default::default()
+                        });
+                        history = vec![sys_prompt.clone(), ChatMessage::user(state::build_milestone_prompt(&g, ms))];
+                    }
+                    let obj = g.objective.clone();
+                    let vcmd = g.verify_cmd.clone();
+                    (Some(g), false, obj, vcmd)
                 }
+                _ => (None, false, String::new(), None),
+            };
+            let mut goal_iters: usize = 0;
+            const MAX_GOAL_ITERS: usize = 12;
 
-                if !reply.is_empty() || opt_reasoning.is_some() {
-                    let ms = think_ms.load(Ordering::Relaxed);
-                    let think_s =
-                        opt_reasoning
-                            .as_ref()
-                            .map(|_| if ms > 0 { (ms as f64 / 1000.0).max(0.1) } else { llm_elapsed });
-                    new_ui_items.push(UiTurnItem {
-                        role: "assistant".into(),
-                        content: if reply.is_empty() { None } else { Some(reply.clone()) },
-                        reasoning: opt_reasoning.clone(),
-                        elapsed_s: think_s,
-                        served_model: round_fallback,
-                        ..Default::default()
-                    });
-                }
+            'goal: loop {
+                let phase_tools =
+                    if in_plan_phase { goal_read_only_tools(active_tools.as_ref()) } else { active_tools.clone() };
+                let phase_is_task = is_task || (is_goal_run && !in_plan_phase);
+                let phase_max_rounds = if in_plan_phase { max_rounds.clamp(2, 5) } else { max_rounds };
+                exited_early = false;
+                seen_calls.clear();
+                let mut stalled_rounds: u8 = 0;
+                let mut last_reply = String::new();
+                let mut denied_in_round = false;
 
-                let Some(calls) = tool_calls.filter(|c| !c.is_empty() && is_agent) else {
-                    if cancel_flag.load(Ordering::SeqCst) && reply.is_empty() && opt_reasoning.is_none() {
+                'rounds: for round in 0..phase_max_rounds {
+                    let mut round_progress = false;
+                    if cancel_flag.load(Ordering::SeqCst) {
                         if new_ui_items.is_empty() {
                             round0_failed = true;
                         }
                         exited_early = true;
                         break;
                     }
-                    history.push(ChatMessage::assistant_with_reasoning(reply.clone(), opt_reasoning));
-                    if cancel_flag.load(Ordering::SeqCst) {
-                        exited_early = true;
-                        break;
-                    }
-                    if is_task && !tools::is_task_complete(&reply) {
-                        stalled_rounds = stalled_rounds.saturating_add(1);
-                        if stalled_rounds >= 3 {
+                    let tx_chunk = tx.clone();
+                    let llm_t0 = Instant::now();
+                    let think_ms = Arc::new(AtomicU64::new(0));
+                    let think_ms_c = Arc::clone(&think_ms);
+                    let res = client
+                        .stream_chat_raw_with_reasoning(
+                            &history,
+                            phase_tools.clone(),
+                            Some(cancel_flag.clone()),
+                            Some(reasoning.clone()),
+                            move |slice, is_t| {
+                                if is_t {
+                                    think_ms_c.store(llm_t0.elapsed().as_millis() as u64, Ordering::Relaxed);
+                                }
+                                let ev = if is_t { "thinking" } else { "chunk" };
+                                let _ = tx_chunk.send(format!("event: {ev}\ndata: {}\n\n", json!({ "text": slice })));
+                            },
+                        )
+                        .await;
+                    let llm_elapsed = llm_t0.elapsed().as_secs_f64().max(0.01);
+
+                    let (reply, opt_reasoning, tool_calls, stats) = match res {
+                        Ok(v) => v,
+                        Err(e) => {
+                            let rolled_back = new_ui_items.is_empty();
+                            if rolled_back {
+                                round0_failed = true;
+                            }
+                            if !cancel_flag.load(Ordering::SeqCst) {
+                                let _ = tx.send(emit(
+                                    "error",
+                                    json!({ "message": e.to_string(), "rolled_back": rolled_back }),
+                                ));
+                            }
                             exited_early = true;
                             break;
                         }
-                        let nudge = if stats.hit_length_limit {
-                            "Response hit token limit before emitting a tool call. Be concise and emit the tool call now."
-                        } else {
-                            "Continue with the next action."
-                        };
-                        history.push(ChatMessage::user(nudge));
-                        let _ = state::auto_compact_if_needed(
-                            &workspace,
-                            &mut history,
-                            prompt_tokens + completion_tokens,
-                            ctx_override.unwrap_or_else(get_max_tokens),
-                        );
-                        continue;
+                    };
+                    last_reply = reply.clone();
+                    let round_fallback = client.last_fallback_model();
+                    turn_fallback = round_fallback.clone();
+                    let prompt_tokens = if stats.prompt_tokens > 0 {
+                        stats.prompt_tokens
+                    } else {
+                        history.iter().map(|m| m.content_as_str().chars().count()).sum::<usize>() / 4
+                    };
+                    let (completion_tokens, reasoning_tokens, tps) = compute_turn_metrics(
+                        prompt_tokens,
+                        stats.completion_tokens,
+                        stats.reasoning_tokens,
+                        stats.total_tokens,
+                        stats.predicted_tps,
+                        stats.decode_secs,
+                        &reply,
+                        opt_reasoning.as_deref(),
+                        llm_elapsed,
+                    );
+                    last_stats = Some(TurnStats {
+                        prompt_tokens,
+                        completion_tokens,
+                        reasoning_tokens,
+                        cached_tokens: stats.cached_tokens,
+                        elapsed_s: llm_elapsed,
+                        tps,
+                    });
+                    if let Some(ref st) = last_stats {
+                        let _ = tx.send(emit("stats", json!(st)));
                     }
-                    exited_early = true;
-                    break;
-                };
 
-                let mut assistant_msg = ChatMessage::assistant_with_reasoning(reply, opt_reasoning);
-                assistant_msg.tool_calls = Some(Value::Array(calls.clone()));
-                history.push(assistant_msg);
+                    if !reply.is_empty() || opt_reasoning.is_some() {
+                        let ms = think_ms.load(Ordering::Relaxed);
+                        let think_s = opt_reasoning.as_ref().map(|_| {
+                            if ms > 0 {
+                                (ms as f64 / 1000.0).max(0.1)
+                            } else {
+                                llm_elapsed
+                            }
+                        });
+                        new_ui_items.push(UiTurnItem {
+                            role: "assistant".into(),
+                            content: if reply.is_empty() { None } else { Some(reply.clone()) },
+                            reasoning: opt_reasoning.clone(),
+                            elapsed_s: think_s,
+                            served_model: round_fallback,
+                            ..Default::default()
+                        });
+                    }
 
-                let mut idx = 0;
-                while idx < calls.len() {
-                    if cancel_flag.load(Ordering::SeqCst) {
-                        for rem in &calls[idx..] {
-                            history.push(ChatMessage::tool_response(
-                                rem["id"].as_str().unwrap_or("call_0").into(),
-                                "[Cancelled]".into(),
-                            ));
+                    let Some(calls) = tool_calls.filter(|c| !c.is_empty() && is_agent) else {
+                        if cancel_flag.load(Ordering::SeqCst) && reply.is_empty() && opt_reasoning.is_none() {
+                            if new_ui_items.is_empty() {
+                                round0_failed = true;
+                            }
+                            exited_early = true;
+                            break;
+                        }
+                        history.push(ChatMessage::assistant_with_reasoning(reply.clone(), opt_reasoning));
+                        if cancel_flag.load(Ordering::SeqCst) {
+                            exited_early = true;
+                            break;
+                        }
+                        if phase_is_task && !tools::is_task_complete(&reply) {
+                            stalled_rounds = stalled_rounds.saturating_add(1);
+                            if stalled_rounds >= 3 {
+                                exited_early = true;
+                                break;
+                            }
+                            let nudge = if stats.hit_length_limit {
+                                "Response hit token limit before emitting a tool call. Be concise and emit the tool call now."
+                            } else {
+                                "Continue with the next action."
+                            };
+                            history.push(ChatMessage::user(nudge));
+                            let _ = state::auto_compact_if_needed(
+                                &workspace,
+                                &mut history,
+                                prompt_tokens + completion_tokens,
+                                ctx_override.unwrap_or_else(get_max_tokens),
+                            );
+                            continue;
                         }
                         exited_early = true;
-                        break 'rounds;
-                    }
-
-                    let fn_name = calls[idx]["function"]["name"].as_str().unwrap_or("tool");
-                    if tools::is_read_only_tool(fn_name) {
-                        let mut batch_end = idx + 1;
-                        while batch_end < calls.len()
-                            && tools::is_read_only_tool(calls[batch_end]["function"]["name"].as_str().unwrap_or("tool"))
-                        {
-                            batch_end += 1;
-                        }
-                        let mut futs = Vec::new();
-                        for c in &calls[idx..batch_end] {
-                            let c_id = c["id"].as_str().unwrap_or("call_0").to_string();
-                            let c_name = c["function"]["name"].as_str().unwrap_or("tool").to_string();
-                            let raw_a = c["function"]["arguments"].as_str().unwrap_or("{}");
-                            let args = if adapters { adapter::repair_tool_args(&c_name, raw_a) } else { raw_a.into() };
-                            let parsed_ro = serde_json::from_str::<Value>(&args).unwrap_or_else(|_| json!({}));
-                            let brief = parsed_ro
-                                .get("pattern")
-                                .or_else(|| parsed_ro.get("path"))
-                                .and_then(|x| x.as_str())
-                                .map(ToString::to_string)
-                                .unwrap_or_default();
-                            let ws = workspace.clone();
-                            let bnd = boundary.child(&ws);
-                            let env_blocked = tools::is_env_tool_blocked(&c_name, &parsed_ro, &bnd);
-                            let is_dup = !seen_calls.insert((c_name.clone(), args.trim().to_string()));
-                            futs.push(async move {
-                                let t0 = Instant::now();
-                                let out = if env_blocked {
-                                    Err(".env is always zero-trust".into())
-                                } else if is_dup {
-                                    Err("Duplicate call skipped (no workspace changes since last run)".into())
-                                } else {
-                                    tools::execute_tool_with_auth(&c_name, &args, &ws, &bnd, false).await
-                                };
-                                (c_id, c_name, brief, out, t0.elapsed().as_secs_f64())
-                            });
-                        }
-                        for (c_id, c_name, brief, res, elapsed) in futures_util::future::join_all(futs).await {
-                            let (ok, summary, raw_txt, resp_txt) = match res {
-                                Ok(o) => {
-                                    round_progress = true;
-                                    (true, format!("{} line(s)", o.lines().count()), Some(o.clone()), o)
-                                }
-                                Err(e) => (false, e.clone(), None, format!("[tool error] {e}")),
-                            };
-                            let item = UiTurnItem {
-                                role: "tool_card".into(),
-                                name: Some(c_name),
-                                brief: Some(brief),
-                                ok: Some(ok),
-                                summary: Some(summary),
-                                elapsed_s: Some(elapsed),
-                                raw: raw_txt,
-                                ..Default::default()
-                            };
-                            let _ = tx.send(emit("tool_result", serde_json::to_value(&item).unwrap_or(json!({}))));
-                            new_ui_items.push(item);
-                            history.push(ChatMessage::tool_response(c_id, resp_txt));
-                        }
-                        idx = batch_end;
-                        continue;
-                    }
-
-                    let call = &calls[idx];
-                    let call_id = call["id"].as_str().unwrap_or("call_0").to_string();
-                    let raw_args = call["function"]["arguments"].as_str().unwrap_or("{}");
-                    if fn_name == "call_bot" {
-                        let mut batch_end = idx + 1;
-                        while batch_end < calls.len()
-                            && calls[batch_end]["function"]["name"].as_str().unwrap_or("tool") == "call_bot"
-                        {
-                            batch_end += 1;
-                        }
-                        let hist_ref = &history;
-                        let root_ref = &app_clone.root;
-                        let active_ref = &active;
-                        let ws_ref = &workspace;
-                        let mode_ref = &collab_mode;
-                        let collabs_ref = &collabs;
-                        let mut futs = Vec::with_capacity(batch_end - idx);
-                        for c in &calls[idx..batch_end] {
-                            let c_id = c["id"].as_str().unwrap_or("call_0").to_string();
-                            let raw_a = c["function"]["arguments"].as_str().unwrap_or("{}");
-                            let clean_args = strip_json_fence(raw_a);
-                            let parsed: Value = serde_json::from_str(&clean_args).unwrap_or_else(|_| json!({}));
-                            let target =
-                                parsed.get("target").and_then(|v| v.as_str()).unwrap_or("").trim().to_ascii_lowercase();
-                            let task = parsed.get("task").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
-                            let extra_owned: Option<String> = parsed
-                                .get("context")
-                                .and_then(|v| v.as_str())
-                                .map(str::trim)
-                                .filter(|s| !s.is_empty())
-                                .map(ToString::to_string);
-                            let cancel = cancel_flag.clone();
-                            futs.push(async move {
-                                let res = if target.is_empty() || task.is_empty() {
-                                    let e = "Missing required 'target' or 'task' argument".to_string();
-                                    (false, e.clone(), e.clone(), 0.0, None, format!("[tool error] {e}"))
-                                } else if !collabs_ref.contains(&target) {
-                                    let e = format!(
-                                        "Target '{target}' is not in collaborators ({})",
-                                        collabs_ref.join(", ")
-                                    );
-                                    (false, e.clone(), e.clone(), 0.0, None, format!("[tool error] {e}"))
-                                } else {
-                                    match run_peer_call(
-                                        root_ref,
-                                        active_ref,
-                                        ws_ref,
-                                        &target,
-                                        mode_ref,
-                                        &task,
-                                        extra_owned.as_deref(),
-                                        hist_ref,
-                                        cancel,
-                                    )
-                                    .await
-                                    {
-                                        Ok(out) => {
-                                            let sum = if out.trace.is_empty() {
-                                                format!("auto · {}", out.provider_tag)
-                                            } else {
-                                                format!("auto · {} · {} read(s)", out.provider_tag, out.trace.len())
-                                            };
-                                            let raw_tr = Some(if out.trace.is_empty() {
-                                                format!("Model: {}", out.model_info)
-                                            } else {
-                                                format!("Model: {}\n{}", out.model_info, out.trace.join("\n"))
-                                            });
-                                            let resp = out.synthesis.clone();
-                                            (true, sum, out.synthesis, out.elapsed_s, raw_tr, resp)
-                                        }
-                                        Err(e) => (
-                                            false,
-                                            "peer call failed".into(),
-                                            e.clone(),
-                                            0.0,
-                                            None,
-                                            format!("[tool error] {e}"),
-                                        ),
-                                    }
-                                };
-                                (c_id, target, task, res)
-                            });
-                        }
-                        for (c_id, target, task, (ok, summary, synthesis, elapsed_s, raw_trace, tool_resp)) in
-                            futures_util::future::join_all(futs).await
-                        {
-                            if ok {
-                                round_progress = true;
-                            }
-                            let item = UiTurnItem {
-                                role: "peer_call".into(),
-                                name: Some(if target.is_empty() { "peer".into() } else { target }),
-                                brief: Some(task),
-                                ok: Some(ok),
-                                summary: Some(summary),
-                                content: Some(synthesis),
-                                elapsed_s: Some(elapsed_s),
-                                raw: raw_trace,
-                                ..Default::default()
-                            };
-                            let _ = tx.send(emit("peer_call", serde_json::to_value(&item).unwrap_or(json!({}))));
-                            new_ui_items.push(item);
-                            history.push(ChatMessage::tool_response(c_id, tool_resp));
-                        }
-                        idx = batch_end;
-                        continue;
-                    }
-                    let final_args =
-                        if adapters { adapter::repair_tool_args(fn_name, raw_args) } else { raw_args.into() };
-                    let parsed_args: Value = serde_json::from_str(&final_args).unwrap_or_else(|_| json!({}));
-                    let brief = parsed_args
-                        .get("path")
-                        .or_else(|| parsed_args.get("command"))
-                        .or_else(|| parsed_args.get("goal"))
-                        .and_then(|v| v.as_str())
-                        .unwrap_or("")
-                        .to_string();
-
-                    if !seen_calls.insert((fn_name.to_string(), final_args.trim().to_string())) {
-                        let msg = "Duplicate call skipped (no workspace changes since last run)".to_string();
-                        let item = UiTurnItem {
-                            role: "tool_card".into(),
-                            name: Some(fn_name.into()),
-                            brief: Some(brief),
-                            ok: Some(false),
-                            summary: Some(msg.clone()),
-                            elapsed_s: Some(0.0),
-                            ..Default::default()
-                        };
-                        let _ = tx.send(emit("tool_result", serde_json::to_value(&item).unwrap_or(json!({}))));
-                        new_ui_items.push(item);
-                        history.push(ChatMessage::tool_response(call_id, format!("[tool error] {msg}")));
-                        idx += 1;
-                        continue;
-                    }
-
-                    if tools::is_env_tool_blocked(fn_name, &parsed_args, &boundary) {
-                        let msg = "Blocked: .env is always zero-trust".to_string();
-                        let item = UiTurnItem {
-                            role: "tool_card".into(),
-                            name: Some(fn_name.into()),
-                            brief: Some(brief),
-                            ok: Some(false),
-                            summary: Some(msg.clone()),
-                            elapsed_s: Some(0.0),
-                            ..Default::default()
-                        };
-                        let _ = tx.send(emit("tool_result", serde_json::to_value(&item).unwrap_or(json!({}))));
-                        new_ui_items.push(item);
-                        history.push(ChatMessage::tool_response(call_id, format!("[denied] {msg}")));
-                        idx += 1;
-                        continue;
-                    }
-
-                    let mut preauthorized = false;
-                    let gate_info: Option<(&str, String, bool)> = if fn_name == "run_command" {
-                        let cmd_str = parsed_args.get("command").and_then(|v| v.as_str()).unwrap_or("");
-                        if let Some(reason) = boundary.check_command(cmd_str) {
-                            Some((reason, cmd_str.to_string(), true))
-                        } else if !allow_cmds {
-                            Some(("Zero Trust: run command", cmd_str.to_string(), false))
-                        } else {
-                            None
-                        }
-                    } else if fn_name == "delegate_task" && !allow_cmds {
-                        Some(("Zero Trust: delegate sub-agent", brief.clone(), false))
-                    } else if !allow_edits && matches!(fn_name, "edit_file" | "write_file") {
-                        let title =
-                            if fn_name == "edit_file" { "Zero Trust: edit file" } else { "Zero Trust: write file" };
-                        Some((title, brief.clone(), false))
-                    } else if fn_name.starts_with("mcp_") && !allow_cmds {
-                        let detail = if brief.is_empty() { dsp_truncate(&final_args, 160) } else { brief.clone() };
-                        Some(("Zero Trust: MCP tool", detail, false))
-                    } else {
-                        None
+                        break;
                     };
 
-                    if let Some((reason, detail, set_preauth)) = gate_info {
-                        let req_id = app_clone.next_perm_id.fetch_add(1, Ordering::SeqCst);
-                        let (ptx, prx) = oneshot::channel();
-                        app_clone.pending_perms.lock().await.insert(req_id, ptx);
-                        let _ = tx.send(emit(
-                            "permission",
-                            json!({ "req_id": req_id, "tool": fn_name, "title": reason, "detail": detail }),
-                        ));
-                        let approved = tokio::select! {
-                            _ = async {
-                                while !cancel_flag.load(Ordering::Relaxed) {
-                                    tokio::time::sleep(std::time::Duration::from_millis(80)).await;
+                    let mut assistant_msg = ChatMessage::assistant_with_reasoning(reply, opt_reasoning);
+                    assistant_msg.tool_calls = Some(Value::Array(calls.clone()));
+                    history.push(assistant_msg);
+
+                    let mut idx = 0;
+                    while idx < calls.len() {
+                        if cancel_flag.load(Ordering::SeqCst) {
+                            for rem in &calls[idx..] {
+                                history.push(ChatMessage::tool_response(
+                                    rem["id"].as_str().unwrap_or("call_0").into(),
+                                    "[Cancelled]".into(),
+                                ));
+                            }
+                            exited_early = true;
+                            break 'rounds;
+                        }
+
+                        let fn_name = calls[idx]["function"]["name"].as_str().unwrap_or("tool");
+                        if tools::is_read_only_tool(fn_name) {
+                            let mut batch_end = idx + 1;
+                            while batch_end < calls.len()
+                                && tools::is_read_only_tool(
+                                    calls[batch_end]["function"]["name"].as_str().unwrap_or("tool"),
+                                )
+                            {
+                                batch_end += 1;
+                            }
+                            let mut futs = Vec::new();
+                            for c in &calls[idx..batch_end] {
+                                let c_id = c["id"].as_str().unwrap_or("call_0").to_string();
+                                let c_name = c["function"]["name"].as_str().unwrap_or("tool").to_string();
+                                let raw_a = c["function"]["arguments"].as_str().unwrap_or("{}");
+                                let args =
+                                    if adapters { adapter::repair_tool_args(&c_name, raw_a) } else { raw_a.into() };
+                                let parsed_ro = serde_json::from_str::<Value>(&args).unwrap_or_else(|_| json!({}));
+                                let brief = parsed_ro
+                                    .get("pattern")
+                                    .or_else(|| parsed_ro.get("path"))
+                                    .and_then(|x| x.as_str())
+                                    .map(ToString::to_string)
+                                    .unwrap_or_default();
+                                let ws = workspace.clone();
+                                let bnd = boundary.child(&ws);
+                                let env_blocked = tools::is_env_tool_blocked(&c_name, &parsed_ro, &bnd);
+                                let is_dup = !seen_calls.insert((c_name.clone(), args.trim().to_string()));
+                                futs.push(async move {
+                                    let t0 = Instant::now();
+                                    let out = if env_blocked {
+                                        Err(".env is always zero-trust".into())
+                                    } else if is_dup {
+                                        Err("Duplicate call skipped (no workspace changes since last run)".into())
+                                    } else {
+                                        tools::execute_tool_with_auth(&c_name, &args, &ws, &bnd, false).await
+                                    };
+                                    (c_id, c_name, brief, out, t0.elapsed().as_secs_f64())
+                                });
+                            }
+                            for (c_id, c_name, brief, res, elapsed) in futures_util::future::join_all(futs).await {
+                                let (ok, summary, raw_txt, resp_txt) = match res {
+                                    Ok(o) => {
+                                        round_progress = true;
+                                        (true, format!("{} line(s)", o.lines().count()), Some(o.clone()), o)
+                                    }
+                                    Err(e) => (false, e.clone(), None, format!("[tool error] {e}")),
+                                };
+                                let item = UiTurnItem {
+                                    role: "tool_card".into(),
+                                    name: Some(c_name),
+                                    brief: Some(brief),
+                                    ok: Some(ok),
+                                    summary: Some(summary),
+                                    elapsed_s: Some(elapsed),
+                                    raw: raw_txt,
+                                    ..Default::default()
+                                };
+                                let _ = tx.send(emit("tool_result", serde_json::to_value(&item).unwrap_or(json!({}))));
+                                new_ui_items.push(item);
+                                history.push(ChatMessage::tool_response(c_id, resp_txt));
+                            }
+                            idx = batch_end;
+                            continue;
+                        }
+
+                        let call = &calls[idx];
+                        let call_id = call["id"].as_str().unwrap_or("call_0").to_string();
+                        let raw_args = call["function"]["arguments"].as_str().unwrap_or("{}");
+                        if fn_name == "call_bot" {
+                            let mut batch_end = idx + 1;
+                            while batch_end < calls.len()
+                                && calls[batch_end]["function"]["name"].as_str().unwrap_or("tool") == "call_bot"
+                            {
+                                batch_end += 1;
+                            }
+                            let hist_ref = &history;
+                            let root_ref = &app_clone.root;
+                            let active_ref = &active;
+                            let ws_ref = &workspace;
+                            let mode_ref = &collab_mode;
+                            let collabs_ref = &collabs;
+                            let mut futs = Vec::with_capacity(batch_end - idx);
+                            for c in &calls[idx..batch_end] {
+                                let c_id = c["id"].as_str().unwrap_or("call_0").to_string();
+                                let raw_a = c["function"]["arguments"].as_str().unwrap_or("{}");
+                                let clean_args = strip_json_fence(raw_a);
+                                let parsed: Value = serde_json::from_str(&clean_args).unwrap_or_else(|_| json!({}));
+                                let target = parsed
+                                    .get("target")
+                                    .and_then(|v| v.as_str())
+                                    .unwrap_or("")
+                                    .trim()
+                                    .to_ascii_lowercase();
+                                let task = parsed.get("task").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+                                let extra_owned: Option<String> = parsed
+                                    .get("context")
+                                    .and_then(|v| v.as_str())
+                                    .map(str::trim)
+                                    .filter(|s| !s.is_empty())
+                                    .map(ToString::to_string);
+                                let cancel = cancel_flag.clone();
+                                futs.push(async move {
+                                    let res = if target.is_empty() || task.is_empty() {
+                                        let e = "Missing required 'target' or 'task' argument".to_string();
+                                        (false, e.clone(), e.clone(), 0.0, None, format!("[tool error] {e}"))
+                                    } else if !collabs_ref.contains(&target) {
+                                        let e = format!(
+                                            "Target '{target}' is not in collaborators ({})",
+                                            collabs_ref.join(", ")
+                                        );
+                                        (false, e.clone(), e.clone(), 0.0, None, format!("[tool error] {e}"))
+                                    } else {
+                                        match run_peer_call(
+                                            root_ref,
+                                            active_ref,
+                                            ws_ref,
+                                            &target,
+                                            mode_ref,
+                                            &task,
+                                            extra_owned.as_deref(),
+                                            hist_ref,
+                                            cancel,
+                                        )
+                                        .await
+                                        {
+                                            Ok(out) => {
+                                                let sum = if out.trace.is_empty() {
+                                                    format!("auto · {}", out.provider_tag)
+                                                } else {
+                                                    format!("auto · {} · {} read(s)", out.provider_tag, out.trace.len())
+                                                };
+                                                let raw_tr = Some(if out.trace.is_empty() {
+                                                    format!("Model: {}", out.model_info)
+                                                } else {
+                                                    format!("Model: {}\n{}", out.model_info, out.trace.join("\n"))
+                                                });
+                                                let resp = out.synthesis.clone();
+                                                (true, sum, out.synthesis, out.elapsed_s, raw_tr, resp)
+                                            }
+                                            Err(e) => (
+                                                false,
+                                                "peer call failed".into(),
+                                                e.clone(),
+                                                0.0,
+                                                None,
+                                                format!("[tool error] {e}"),
+                                            ),
+                                        }
+                                    };
+                                    (c_id, target, task, res)
+                                });
+                            }
+                            for (c_id, target, task, (ok, summary, synthesis, elapsed_s, raw_trace, tool_resp)) in
+                                futures_util::future::join_all(futs).await
+                            {
+                                if ok {
+                                    round_progress = true;
                                 }
-                            } => false,
-                            r = prx => r.unwrap_or(false),
-                        };
-                        app_clone.pending_perms.lock().await.remove(&req_id);
-                        if !approved {
-                            let msg = format!("Denied by user ({reason})");
+                                let item = UiTurnItem {
+                                    role: "peer_call".into(),
+                                    name: Some(if target.is_empty() { "peer".into() } else { target }),
+                                    brief: Some(task),
+                                    ok: Some(ok),
+                                    summary: Some(summary),
+                                    content: Some(synthesis),
+                                    elapsed_s: Some(elapsed_s),
+                                    raw: raw_trace,
+                                    ..Default::default()
+                                };
+                                let _ = tx.send(emit("peer_call", serde_json::to_value(&item).unwrap_or(json!({}))));
+                                new_ui_items.push(item);
+                                history.push(ChatMessage::tool_response(c_id, tool_resp));
+                            }
+                            idx = batch_end;
+                            continue;
+                        }
+                        let final_args =
+                            if adapters { adapter::repair_tool_args(fn_name, raw_args) } else { raw_args.into() };
+                        let parsed_args: Value = serde_json::from_str(&final_args).unwrap_or_else(|_| json!({}));
+                        let brief = parsed_args
+                            .get("path")
+                            .or_else(|| parsed_args.get("command"))
+                            .or_else(|| parsed_args.get("goal"))
+                            .and_then(|v| v.as_str())
+                            .unwrap_or("")
+                            .to_string();
+
+                        if !seen_calls.insert((fn_name.to_string(), final_args.trim().to_string())) {
+                            let msg = "Duplicate call skipped (no workspace changes since last run)".to_string();
                             let item = UiTurnItem {
                                 role: "tool_card".into(),
                                 name: Some(fn_name.into()),
@@ -7358,167 +7439,556 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
                             };
                             let _ = tx.send(emit("tool_result", serde_json::to_value(&item).unwrap_or(json!({}))));
                             new_ui_items.push(item);
-                            finish_denied_batch(&mut history, &calls, idx, &msg);
-                            exited_early = true;
-                            break 'rounds;
+                            history.push(ChatMessage::tool_response(call_id, format!("[tool error] {msg}")));
+                            idx += 1;
+                            continue;
                         }
-                        if set_preauth {
-                            preauthorized = true;
-                        }
-                    }
 
-                    let pre_txt = if (fn_name == "edit_file" || fn_name == "write_file") && !brief.is_empty() {
-                        let p = boundary.resolve_path(&brief);
-                        if !boundary.is_outside(&p) {
-                            fs::read_to_string(&p).ok()
+                        if tools::is_env_tool_blocked(fn_name, &parsed_args, &boundary) {
+                            let msg = "Blocked: .env is always zero-trust".to_string();
+                            let item = UiTurnItem {
+                                role: "tool_card".into(),
+                                name: Some(fn_name.into()),
+                                brief: Some(brief),
+                                ok: Some(false),
+                                summary: Some(msg.clone()),
+                                elapsed_s: Some(0.0),
+                                ..Default::default()
+                            };
+                            let _ = tx.send(emit("tool_result", serde_json::to_value(&item).unwrap_or(json!({}))));
+                            new_ui_items.push(item);
+                            history.push(ChatMessage::tool_response(call_id, format!("[denied] {msg}")));
+                            idx += 1;
+                            continue;
+                        }
+
+                        let mut preauthorized = false;
+                        let gate_info: Option<(&str, String, bool)> = if fn_name == "run_command" {
+                            let cmd_str = parsed_args.get("command").and_then(|v| v.as_str()).unwrap_or("");
+                            if let Some(reason) = boundary.check_command(cmd_str) {
+                                Some((reason, cmd_str.to_string(), true))
+                            } else if !allow_cmds {
+                                Some(("Zero Trust: run command", cmd_str.to_string(), false))
+                            } else {
+                                None
+                            }
+                        } else if fn_name == "delegate_task" && !allow_cmds {
+                            Some(("Zero Trust: delegate sub-agent", brief.clone(), false))
+                        } else if !allow_edits && matches!(fn_name, "edit_file" | "write_file") {
+                            let title =
+                                if fn_name == "edit_file" { "Zero Trust: edit file" } else { "Zero Trust: write file" };
+                            Some((title, brief.clone(), false))
+                        } else if fn_name.starts_with("mcp_") && !allow_cmds {
+                            let detail = if brief.is_empty() { dsp_truncate(&final_args, 160) } else { brief.clone() };
+                            Some(("Zero Trust: MCP tool", detail, false))
                         } else {
                             None
-                        }
-                    } else {
-                        None
-                    };
+                        };
 
-                    let t0 = Instant::now();
-                    let res =
-                        tools::execute_tool_with_auth(fn_name, &final_args, &workspace, &boundary, preauthorized).await;
-                    let elapsed = t0.elapsed().as_secs_f64();
-
-                    let (ok, summary, diff, raw_txt, resp_txt) = match res {
-                        Ok(o) => {
-                            round_progress = true;
-                            if matches!(fn_name, "edit_file" | "write_file" | "delegate_task") {
-                                seen_calls.clear();
+                        if let Some((reason, detail, set_preauth)) = gate_info {
+                            let req_id = app_clone.next_perm_id.fetch_add(1, Ordering::SeqCst);
+                            let (ptx, prx) = oneshot::channel();
+                            app_clone.pending_perms.lock().await.insert(req_id, ptx);
+                            let _ = tx.send(emit(
+                                "permission",
+                                json!({ "req_id": req_id, "tool": fn_name, "title": reason, "detail": detail }),
+                            ));
+                            let approved = tokio::select! {
+                                _ = async {
+                                    while !cancel_flag.load(Ordering::Relaxed) {
+                                        tokio::time::sleep(std::time::Duration::from_millis(80)).await;
+                                    }
+                                } => false,
+                                r = prx => r.unwrap_or(false),
+                            };
+                            app_clone.pending_perms.lock().await.remove(&req_id);
+                            if !approved {
+                                let msg = format!("Denied by user ({reason})");
+                                let item = UiTurnItem {
+                                    role: "tool_card".into(),
+                                    name: Some(fn_name.into()),
+                                    brief: Some(brief),
+                                    ok: Some(false),
+                                    summary: Some(msg.clone()),
+                                    elapsed_s: Some(0.0),
+                                    ..Default::default()
+                                };
+                                let _ = tx.send(emit("tool_result", serde_json::to_value(&item).unwrap_or(json!({}))));
+                                new_ui_items.push(item);
+                                finish_denied_batch(&mut history, &calls, idx, &msg);
+                                denied_in_round = true;
+                                exited_early = true;
+                                break 'rounds;
                             }
-                            if fn_name == "edit_file" || fn_name == "write_file" {
-                                let p = boundary.resolve_path(&brief);
-                                let new_txt = if !boundary.is_outside(&p) { fs::read_to_string(&p).ok() } else { None };
-                                if let Some(nt) = new_txt {
-                                    let d = compute_diff(pre_txt.as_deref().unwrap_or(""), &nt);
-                                    (true, format!("Updated {} (+{} -{})", brief, d.adds, d.rems), Some(d), None, o)
-                                } else {
-                                    (true, format!("Updated {brief}"), None, None, o)
-                                }
+                            if set_preauth {
+                                preauthorized = true;
+                            }
+                        }
+
+                        let pre_txt = if (fn_name == "edit_file" || fn_name == "write_file") && !brief.is_empty() {
+                            let p = boundary.resolve_path(&brief);
+                            if !boundary.is_outside(&p) {
+                                fs::read_to_string(&p).ok()
                             } else {
-                                let first = o.lines().next().unwrap_or("(no output)").trim().to_string();
-                                (true, first, None, Some(o.clone()), o)
+                                None
+                            }
+                        } else {
+                            None
+                        };
+
+                        let t0 = Instant::now();
+                        let res =
+                            tools::execute_tool_with_auth(fn_name, &final_args, &workspace, &boundary, preauthorized)
+                                .await;
+                        let elapsed = t0.elapsed().as_secs_f64();
+
+                        let (ok, summary, diff, raw_txt, resp_txt) = match res {
+                            Ok(o) => {
+                                round_progress = true;
+                                if matches!(fn_name, "edit_file" | "write_file" | "delegate_task") {
+                                    seen_calls.clear();
+                                }
+                                if fn_name == "edit_file" || fn_name == "write_file" {
+                                    let p = boundary.resolve_path(&brief);
+                                    let new_txt =
+                                        if !boundary.is_outside(&p) { fs::read_to_string(&p).ok() } else { None };
+                                    if let Some(nt) = new_txt {
+                                        let d = compute_diff(pre_txt.as_deref().unwrap_or(""), &nt);
+                                        (true, format!("Updated {} (+{} -{})", brief, d.adds, d.rems), Some(d), None, o)
+                                    } else {
+                                        (true, format!("Updated {brief}"), None, None, o)
+                                    }
+                                } else {
+                                    let first = o.lines().next().unwrap_or("(no output)").trim().to_string();
+                                    (true, first, None, Some(o.clone()), o)
+                                }
+                            }
+                            Err(e) => (false, e.clone(), None, None, format!("[tool error] {e}")),
+                        };
+
+                        let item = UiTurnItem {
+                            role: "tool_card".into(),
+                            name: Some(fn_name.into()),
+                            brief: Some(brief),
+                            ok: Some(ok),
+                            summary: Some(summary),
+                            elapsed_s: Some(elapsed),
+                            diff,
+                            raw: raw_txt,
+                            ..Default::default()
+                        };
+                        let _ = tx.send(emit("tool_result", serde_json::to_value(&item).unwrap_or(json!({}))));
+                        new_ui_items.push(item);
+                        history.push(ChatMessage::tool_response(call_id, resp_txt));
+                        idx += 1;
+                    }
+                    stalled_rounds = next_stall_count(stalled_rounds, round_progress);
+                    if stalled_rounds >= 2 {
+                        if !rescued_once && round + 1 < max_rounds {
+                            if let Some(ref r_target) = auto_rescue_target {
+                                rescued_once = true;
+                                let r_ctx = build_rescue_context(&new_ui_items);
+                                match run_peer_call(
+                                    &app_clone.root,
+                                    &active,
+                                    &workspace,
+                                    r_target,
+                                    "last_turn",
+                                    "Auto-Rescue: the local agent stalled. Diagnose why and give 1 concrete fix.",
+                                    Some(&r_ctx),
+                                    &history,
+                                    cancel_flag.clone(),
+                                )
+                                .await
+                                {
+                                    Ok(out) => {
+                                        let sum = if out.trace.is_empty() {
+                                            format!("auto-rescue · {}", out.provider_tag)
+                                        } else {
+                                            format!("auto-rescue · {} · {} read(s)", out.provider_tag, out.trace.len())
+                                        };
+                                        let raw_tr = Some(if out.trace.is_empty() {
+                                            format!("Model: {}", out.model_info)
+                                        } else {
+                                            format!("Model: {}\n{}", out.model_info, out.trace.join("\n"))
+                                        });
+                                        let item = UiTurnItem {
+                                            role: "peer_call".into(),
+                                            name: Some(r_target.clone()),
+                                            brief: Some("Auto-Rescue on stall".into()),
+                                            ok: Some(true),
+                                            summary: Some(sum),
+                                            content: Some(out.synthesis.clone()),
+                                            elapsed_s: Some(out.elapsed_s),
+                                            raw: raw_tr,
+                                            ..Default::default()
+                                        };
+                                        let _ = tx
+                                            .send(emit("peer_call", serde_json::to_value(&item).unwrap_or(json!({}))));
+                                        new_ui_items.push(item);
+                                        history.push(ChatMessage::user(format!(
+                                            "[Auto-Rescue from @{r_target}]:\n{}\n\nApply this exact fix now.",
+                                            condense_for_caller(
+                                                &out.synthesis,
+                                                peer_reply_cap(ctx_override.unwrap_or_else(get_max_tokens))
+                                            )
+                                        )));
+                                        stalled_rounds = 0;
+                                        seen_calls.clear();
+                                        continue 'rounds;
+                                    }
+                                    Err(e) => {
+                                        let item = UiTurnItem {
+                                            role: "peer_call".into(),
+                                            name: Some(r_target.clone()),
+                                            brief: Some("Auto-Rescue failed".into()),
+                                            ok: Some(false),
+                                            summary: Some("rescue failed".into()),
+                                            content: Some(e),
+                                            elapsed_s: Some(0.0),
+                                            ..Default::default()
+                                        };
+                                        let _ = tx
+                                            .send(emit("peer_call", serde_json::to_value(&item).unwrap_or(json!({}))));
+                                        new_ui_items.push(item);
+                                    }
+                                }
                             }
                         }
-                        Err(e) => (false, e.clone(), None, None, format!("[tool error] {e}")),
-                    };
-
-                    let item = UiTurnItem {
-                        role: "tool_card".into(),
-                        name: Some(fn_name.into()),
-                        brief: Some(brief),
-                        ok: Some(ok),
-                        summary: Some(summary),
-                        elapsed_s: Some(elapsed),
-                        diff,
-                        raw: raw_txt,
-                        ..Default::default()
-                    };
-                    let _ = tx.send(emit("tool_result", serde_json::to_value(&item).unwrap_or(json!({}))));
-                    new_ui_items.push(item);
-                    history.push(ChatMessage::tool_response(call_id, resp_txt));
-                    idx += 1;
+                        let note = "Stopped: no progress (repeated errors or duplicate calls).".to_string();
+                        let _ = tx.send(emit("chunk", json!({ "text": note })));
+                        let _ = tx.send(emit("stalled", json!({})));
+                        new_ui_items.push(UiTurnItem {
+                            role: "assistant".into(),
+                            content: Some(note.clone()),
+                            summary: Some("stalled".into()),
+                            ..Default::default()
+                        });
+                        history.push(ChatMessage::assistant(note));
+                        exited_early = true;
+                        break 'rounds;
+                    }
                 }
-                stalled_rounds = next_stall_count(stalled_rounds, round_progress);
-                if stalled_rounds >= 2 {
-                    if !rescued_once && round + 1 < max_rounds {
-                        if let Some(ref r_target) = auto_rescue_target {
-                            rescued_once = true;
-                            let r_ctx = build_rescue_context(&new_ui_items);
-                            match run_peer_call(
-                                &app_clone.root,
-                                &active,
-                                &workspace,
-                                r_target,
-                                "last_turn",
-                                "Auto-Rescue: the local agent stalled. Diagnose why and give 1 concrete fix.",
-                                Some(&r_ctx),
-                                &history,
-                                cancel_flag.clone(),
-                            )
-                            .await
-                            {
-                                Ok(out) => {
-                                    let sum = if out.trace.is_empty() {
-                                        format!("auto-rescue · {}", out.provider_tag)
-                                    } else {
-                                        format!("auto-rescue · {} · {} read(s)", out.provider_tag, out.trace.len())
-                                    };
-                                    let raw_tr = Some(if out.trace.is_empty() {
-                                        format!("Model: {}", out.model_info)
-                                    } else {
-                                        format!("Model: {}\n{}", out.model_info, out.trace.join("\n"))
-                                    });
-                                    let item = UiTurnItem {
-                                        role: "peer_call".into(),
-                                        name: Some(r_target.clone()),
-                                        brief: Some("Auto-Rescue on stall".into()),
-                                        ok: Some(true),
-                                        summary: Some(sum),
-                                        content: Some(out.synthesis.clone()),
-                                        elapsed_s: Some(out.elapsed_s),
-                                        raw: raw_tr,
-                                        ..Default::default()
-                                    };
-                                    let _ =
-                                        tx.send(emit("peer_call", serde_json::to_value(&item).unwrap_or(json!({}))));
-                                    new_ui_items.push(item);
-                                    history.push(ChatMessage::user(format!(
-                                        "[Auto-Rescue from @{r_target}]:\n{}\n\nApply this exact fix now.",
-                                        condense_for_caller(
-                                            &out.synthesis,
-                                            peer_reply_cap(ctx_override.unwrap_or_else(get_max_tokens))
-                                        )
-                                    )));
-                                    stalled_rounds = 0;
-                                    seen_calls.clear();
-                                    continue 'rounds;
-                                }
-                                Err(e) => {
-                                    let item = UiTurnItem {
-                                        role: "peer_call".into(),
-                                        name: Some(r_target.clone()),
-                                        brief: Some("Auto-Rescue failed".into()),
-                                        ok: Some(false),
-                                        summary: Some("rescue failed".into()),
-                                        content: Some(e),
-                                        elapsed_s: Some(0.0),
-                                        ..Default::default()
-                                    };
-                                    let _ =
-                                        tx.send(emit("peer_call", serde_json::to_value(&item).unwrap_or(json!({}))));
-                                    new_ui_items.push(item);
-                                }
-                            }
+
+                if !is_goal_run {
+                    break 'goal;
+                }
+                if cancel_flag.load(Ordering::SeqCst) || round0_failed || denied_in_round {
+                    if let Some(ref mut g) = goal_state {
+                        g.paused = true;
+                        if let Err(e) = state::save_goal_state(&workspace, g) {
+                            let _ = tx.send(emit("chunk", json!({ "text": format!("\n[Goal save warning: {e}]") })));
                         }
                     }
-                    let note = "Stopped: no progress (repeated errors or duplicate calls).".to_string();
+                    break 'goal;
+                }
+                if in_plan_phase {
+                    in_plan_phase = false;
+                    let g = state::parse_goal_plan(&goal_obj, goal_verify.clone(), &last_reply);
+                    if let Err(e) = state::save_goal_state(&workspace, &g) {
+                        let _ = tx.send(emit("chunk", json!({ "text": format!("\n[Goal save warning: {e}]") })));
+                    }
+                    let plan_txt = format!("\n\n{}\n", state::format_goal_status(&g));
+                    let _ = tx.send(emit("chunk", json!({ "text": &plan_txt })));
+                    new_ui_items.push(UiTurnItem {
+                        role: "assistant".into(),
+                        content: Some(plan_txt),
+                        ..Default::default()
+                    });
+                    goal_state = Some(g);
+                } else {
+                    let model_claimed_done = tools::is_task_complete(&last_reply) && stalled_rounds < 2;
+                    let disc = state::extract_discovery_note(&last_reply);
+                    if let Some(ref mut g) = goal_state {
+                        if let Some(d) = disc {
+                            state::push_goal_discovery(g, d);
+                        }
+                        let mut pause_now = false;
+                        let mut failed_disc: Option<String> = None;
+                        if let Some(pos) = g.milestones.iter().position(|m| m.status == state::MilestoneStatus::Pending)
+                        {
+                            if let Some(ms) = g.milestones.get_mut(pos) {
+                                if model_claimed_done {
+                                    ms.status = state::MilestoneStatus::Done;
+                                    ms.note = None;
+                                    let msg = format!("\n\n**[Goal] Milestone {} complete.**\n", ms.id);
+                                    let _ = tx.send(emit("chunk", json!({ "text": &msg })));
+                                    new_ui_items.push(UiTurnItem {
+                                        role: "assistant".into(),
+                                        content: Some(msg),
+                                        ..Default::default()
+                                    });
+                                } else {
+                                    ms.attempts = ms.attempts.saturating_add(1);
+                                    let reason = if stalled_rounds >= 2 {
+                                        "stalled on repeated errors".to_string()
+                                    } else if !exited_early {
+                                        format!("hit {phase_max_rounds} step limit")
+                                    } else {
+                                        "did not report Task complete".to_string()
+                                    };
+                                    failed_disc = Some(format!("[M{} attempt {}] {reason}", ms.id, ms.attempts));
+                                    ms.note = Some(reason);
+                                    if ms.attempts >= 2 {
+                                        ms.status = state::MilestoneStatus::Failed;
+                                        g.paused = true;
+                                        pause_now = true;
+                                        let msg = format!(
+                                            "\n\n**[Goal paused]** Milestone {} failed after 2 attempts. Run `/goal resume` after checking.\n",
+                                            ms.id
+                                        );
+                                        let _ = tx.send(emit("chunk", json!({ "text": &msg })));
+                                        new_ui_items.push(UiTurnItem {
+                                            role: "assistant".into(),
+                                            content: Some(msg),
+                                            ..Default::default()
+                                        });
+                                    } else {
+                                        let msg = format!(
+                                            "\n\n**[Goal] Retrying Milestone {} with fresh context (attempt 2/2)...**\n",
+                                            ms.id
+                                        );
+                                        let _ = tx.send(emit("chunk", json!({ "text": &msg })));
+                                        new_ui_items.push(UiTurnItem {
+                                            role: "assistant".into(),
+                                            content: Some(msg),
+                                            ..Default::default()
+                                        });
+                                    }
+                                }
+                            }
+                        }
+                        if let Some(fd) = failed_disc {
+                            state::push_goal_discovery(g, fd);
+                        }
+                        if let Err(e) = state::save_goal_state(&workspace, g) {
+                            let _ = tx.send(emit("chunk", json!({ "text": format!("\n[Goal save warning: {e}]") })));
+                        }
+                        if pause_now {
+                            break 'goal;
+                        }
+                    }
+                }
+
+                let Some(ref mut g) = goal_state else {
+                    break 'goal;
+                };
+                let next_ms = g.milestones.iter().find(|m| m.status == state::MilestoneStatus::Pending).cloned();
+                let ms = match next_ms {
+                    Some(ms) => ms,
+                    None => {
+                        if let Some(vcmd) = g.verify_cmd.clone() {
+                            let gate_reason = if let Some(reason) = boundary.check_command(&vcmd) {
+                                Some((reason, true))
+                            } else if !allow_cmds {
+                                Some(("Zero Trust: run goal verify command", false))
+                            } else {
+                                None
+                            };
+                            let mut verify_preauth = false;
+                            let mut allowed = true;
+                            if let Some((reason, set_preauth)) = gate_reason {
+                                let req_id = app_clone.next_perm_id.fetch_add(1, Ordering::SeqCst);
+                                let (ptx, prx) = oneshot::channel();
+                                app_clone.pending_perms.lock().await.insert(req_id, ptx);
+                                let _ = tx.send(emit(
+                                    "permission",
+                                    json!({ "req_id": req_id, "tool": "run_command", "title": reason, "detail": &vcmd }),
+                                ));
+                                let approved = tokio::select! {
+                                    _ = async {
+                                        while !cancel_flag.load(Ordering::Relaxed) {
+                                            tokio::time::sleep(std::time::Duration::from_millis(80)).await;
+                                        }
+                                    } => false,
+                                    r = prx => r.unwrap_or(false),
+                                };
+                                app_clone.pending_perms.lock().await.remove(&req_id);
+                                if !approved {
+                                    allowed = false;
+                                } else if set_preauth {
+                                    verify_preauth = true;
+                                }
+                            }
+                            if !allowed {
+                                g.paused = true;
+                                if let Err(e) = state::save_goal_state(&workspace, g) {
+                                    let _ = tx
+                                        .send(emit("chunk", json!({ "text": format!("\n[Goal save warning: {e}]") })));
+                                }
+                                let note = "\n\n**[Goal paused]** Verification command denied by user.\n".to_string();
+                                let _ = tx.send(emit("chunk", json!({ "text": &note })));
+                                new_ui_items.push(UiTurnItem {
+                                    role: "assistant".into(),
+                                    content: Some(note),
+                                    ..Default::default()
+                                });
+                                break 'goal;
+                            }
+                            let t0 = Instant::now();
+                            let v_args = json!({ "command": &vcmd }).to_string();
+                            let v_res = tools::execute_tool_with_auth(
+                                "run_command",
+                                &v_args,
+                                &workspace,
+                                &boundary,
+                                verify_preauth,
+                            )
+                            .await;
+                            let elapsed = t0.elapsed().as_secs_f64();
+                            let (ok, summary, detail, raw_txt) = match &v_res {
+                                Ok(out) => {
+                                    let passed = state::command_output_succeeded(out);
+                                    let first = out.lines().next().unwrap_or("(no output)").trim().to_string();
+                                    let snippet = state::truncate_chars(
+                                        &out.lines()
+                                            .map(str::trim)
+                                            .filter(|l| !l.is_empty())
+                                            .take(3)
+                                            .collect::<Vec<_>>()
+                                            .join(" | "),
+                                        180,
+                                    );
+                                    (passed, first, snippet, Some(out.clone()))
+                                }
+                                Err(e) => (false, e.clone(), state::truncate_chars(e, 180), None),
+                            };
+                            let item = UiTurnItem {
+                                role: "tool_card".into(),
+                                name: Some("verify".into()),
+                                brief: Some(vcmd.clone()),
+                                ok: Some(ok),
+                                summary: Some(summary),
+                                elapsed_s: Some(elapsed),
+                                raw: raw_txt,
+                                ..Default::default()
+                            };
+                            let _ = tx.send(emit("tool_result", serde_json::to_value(&item).unwrap_or(json!({}))));
+                            new_ui_items.push(item);
+
+                            if ok {
+                                g.completed = true;
+                                g.paused = false;
+                                if let Err(e) = state::save_goal_state(&workspace, g) {
+                                    let _ = tx
+                                        .send(emit("chunk", json!({ "text": format!("\n[Goal save warning: {e}]") })));
+                                }
+                                let done_txt = format!("\n\n**Goal complete (verified):** {}\n", g.objective);
+                                let _ = tx.send(emit("chunk", json!({ "text": &done_txt })));
+                                new_ui_items.push(UiTurnItem {
+                                    role: "assistant".into(),
+                                    content: Some(done_txt),
+                                    ..Default::default()
+                                });
+                                break 'goal;
+                            }
+                            let repair_count =
+                                g.milestones.iter().filter(|m| m.title.starts_with("Fix verification failure")).count();
+                            if repair_count >= 2 {
+                                g.paused = true;
+                                if let Err(e) = state::save_goal_state(&workspace, g) {
+                                    let _ = tx
+                                        .send(emit("chunk", json!({ "text": format!("\n[Goal save warning: {e}]") })));
+                                }
+                                let fail_txt = format!(
+                                    "\n\n**[Goal paused]** Final verification failed after 2 repair passes (`{detail}`). Run `/goal resume` after checking.\n"
+                                );
+                                let _ = tx.send(emit("chunk", json!({ "text": &fail_txt })));
+                                new_ui_items.push(UiTurnItem {
+                                    role: "assistant".into(),
+                                    content: Some(fail_txt),
+                                    ..Default::default()
+                                });
+                                break 'goal;
+                            }
+                            let new_id = g.milestones.len() + 1;
+                            let repair_ms = state::GoalMilestone {
+                                id: new_id,
+                                title: format!("Fix verification failure ({vcmd})"),
+                                status: state::MilestoneStatus::Pending,
+                                attempts: 0,
+                                note: Some(detail.clone()),
+                            };
+                            state::push_goal_discovery(g, format!("[Verify failed] {detail}"));
+                            g.milestones.push(repair_ms.clone());
+                            if let Err(e) = state::save_goal_state(&workspace, g) {
+                                let _ =
+                                    tx.send(emit("chunk", json!({ "text": format!("\n[Goal save warning: {e}]") })));
+                            }
+                            let r_msg = format!(
+                                "\n\n**[Goal] Final verification failed (`{detail}`). Starting repair pass...**\n"
+                            );
+                            let _ = tx.send(emit("chunk", json!({ "text": &r_msg })));
+                            new_ui_items.push(UiTurnItem {
+                                role: "assistant".into(),
+                                content: Some(r_msg),
+                                ..Default::default()
+                            });
+                            repair_ms
+                        } else {
+                            g.completed = true;
+                            g.paused = false;
+                            if let Err(e) = state::save_goal_state(&workspace, g) {
+                                let _ =
+                                    tx.send(emit("chunk", json!({ "text": format!("\n[Goal save warning: {e}]") })));
+                            }
+                            let done_txt = format!("\n\n**Goal complete:** {}\n", g.objective);
+                            let _ = tx.send(emit("chunk", json!({ "text": &done_txt })));
+                            new_ui_items.push(UiTurnItem {
+                                role: "assistant".into(),
+                                content: Some(done_txt),
+                                ..Default::default()
+                            });
+                            break 'goal;
+                        }
+                    }
+                };
+                let total_m = g.milestones.len();
+                goal_iters += 1;
+                if goal_iters > MAX_GOAL_ITERS {
+                    g.paused = true;
+                    if let Err(e) = state::save_goal_state(&workspace, g) {
+                        let _ = tx.send(emit("chunk", json!({ "text": format!("\n[Goal save warning: {e}]") })));
+                    }
+                    let cap_txt = format!(
+                        "\n\n**[Goal paused]** Reached {MAX_GOAL_ITERS} milestone runs. Run `/goal resume` to continue.\n"
+                    );
+                    let _ = tx.send(emit("chunk", json!({ "text": &cap_txt })));
+                    new_ui_items.push(UiTurnItem {
+                        role: "assistant".into(),
+                        content: Some(cap_txt),
+                        ..Default::default()
+                    });
+                    break 'goal;
+                }
+                let banner = format!("\n\n**[Goal] Milestone {}/{}: {}**\n", ms.id, total_m, ms.title);
+                let _ = tx.send(emit("chunk", json!({ "text": &banner })));
+                new_ui_items.push(UiTurnItem { role: "assistant".into(), content: Some(banner), ..Default::default() });
+                history = vec![sys_prompt.clone(), ChatMessage::user(state::build_milestone_prompt(g, &ms))];
+            }
+
+            if !is_goal_run {
+                if let Some(note) =
+                    round_limit_note(is_agent, exited_early, cancel_flag.load(Ordering::SeqCst), max_rounds)
+                {
                     let _ = tx.send(emit("chunk", json!({ "text": note })));
-                    let _ = tx.send(emit("stalled", json!({})));
                     new_ui_items.push(UiTurnItem {
                         role: "assistant".into(),
                         content: Some(note.clone()),
-                        summary: Some("stalled".into()),
                         ..Default::default()
                     });
                     history.push(ChatMessage::assistant(note));
-                    exited_early = true;
-                    break 'rounds;
                 }
             }
 
-            if let Some(note) = round_limit_note(is_agent, exited_early, cancel_flag.load(Ordering::SeqCst), max_rounds)
-            {
-                let _ = tx.send(emit("chunk", json!({ "text": note })));
-                new_ui_items.push(UiTurnItem {
-                    role: "assistant".into(),
-                    content: Some(note.clone()),
-                    ..Default::default()
-                });
-                history.push(ChatMessage::assistant(note));
+            if is_goal_run {
+                if let Some(ref g) = goal_state {
+                    history = vec![
+                        sys_prompt,
+                        ChatMessage::user(raw_msg_owned),
+                        ChatMessage::assistant(state::format_goal_status(g)),
+                    ];
+                }
             }
 
             {

@@ -464,15 +464,21 @@
   }
   body.sb-rail .stream { scrollbar-width: none; padding-right: 24px; }
   body.sb-rail .stream::-webkit-scrollbar { width: 0; }
-  .stream-rail { display: none; position: absolute; right: 5px; width: 14px; z-index: 6; cursor: pointer; user-select: none; touch-action: none; opacity: 0.72; transition: opacity 150ms; }
-  .stream-rail:hover { opacity: 1; }
+  .stream-rail { display: none; position: absolute; right: 5px; width: 16px; z-index: 6; cursor: pointer; user-select: none; touch-action: none; opacity: 0.85; transition: opacity 150ms; }
+  .stream-rail:hover, .stream-rail:focus-within { opacity: 1; }
   body.sb-rail .stream-rail.active { display: block; }
-  .stream-rail::before { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; transform: translateX(-50%); background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--muted) 14%, transparent) 16px, color-mix(in srgb, var(--muted) 14%, transparent) calc(100% - 16px), transparent); }
-  .stream-rail-cap { position: absolute; top: 0; left: 50%; width: 6px; transform: translate3d(-50%, 0, 0); background: color-mix(in srgb, var(--muted) 24%, transparent); border-radius: 999px; pointer-events: none; transition: background-color 120ms; }
-  .stream-rail:hover .stream-rail-cap { background: color-mix(in srgb, var(--muted) 38%, transparent); }
-  .stream-rail-tick { position: absolute; left: 50%; width: 4px; height: 7px; z-index: 1; transform: translate(-50%, -50%); border-radius: 999px; background: color-mix(in srgb, var(--muted) 28%, transparent); transition: background-color 120ms, transform 120ms; }
-  .stream-rail-tick:hover { transform: translate(-50%, -50%) scale(1.25); background: var(--text); }
-  .stream-rail-tick.active { background: var(--text); height: 10px; width: 5px; }
+  .stream-rail::before { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; transform: translateX(-50%); background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--muted) 16%, transparent) 14px, color-mix(in srgb, var(--muted) 16%, transparent) calc(100% - 14px), transparent); }
+  .stream-rail-cap { position: absolute; top: 0; left: 50%; width: 6px; z-index: 0; transform: translate3d(-50%, 0, 0); background: color-mix(in srgb, var(--muted) 20%, transparent); border-radius: 999px; pointer-events: none; transition: background-color 120ms; }
+  .stream-rail:hover .stream-rail-cap { background: color-mix(in srgb, var(--muted) 30%, transparent); }
+  .stream-rail-tick { position: absolute; left: 50%; width: 6px; height: 11px; z-index: 2; transform: translate(-50%, -50%); border-radius: 999px; background: color-mix(in srgb, var(--muted) 38%, transparent); transition: background-color 120ms, transform 120ms; outline: none; }
+  .stream-rail-tick::after { content: ""; position: absolute; inset: -5px -6px; }
+  .stream-rail-tick.sub { width: 4px; height: 7px; background: color-mix(in srgb, var(--muted) 24%, transparent); }
+  .stream-rail-tick.crowded { display: none; }
+  .stream-rail-tick:hover, .stream-rail-tick:focus-visible { transform: translate(-50%, -50%) scale(1.18); background: var(--text); z-index: 3; }
+  .stream-rail-tick.active { background: var(--text); width: 6px; height: 12px; z-index: 3; }
+  .stream-rail-tick.sub.active { width: 5px; height: 9px; }
+  .stream-rail-tip { position: absolute; right: calc(100% + 8px); top: 0; transform: translateY(-50%); max-width: 240px; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--panel); color: var(--text); font-size: 11px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; opacity: 0; transition: opacity 100ms; box-shadow: 0 4px 12px rgba(0,0,0,0.22); }
+  .stream-rail-tip.open { opacity: 1; }
   .turn-wrap { max-width: var(--chat-max-w, 820px); width: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
   .msg-user { position: relative; align-self: flex-end; background: var(--user-bg); border: 1px solid var(--user-border); color: var(--user-text); padding: var(--user-pad, 8px 12px); border-radius: var(--user-radius, 8px); max-width: 85%; width: fit-content; white-space: pre-wrap; overflow-wrap: anywhere; line-height: var(--user-lh, 1.5); contain: layout style; }
   .msg-rewind { position: absolute; top: 4px; left: -26px; width: 24px; height: 22px; background: transparent; border: none; color: var(--dim); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; opacity: 0; transition: opacity .12s, color .12s; padding: 0; }
@@ -904,7 +910,7 @@
           <button class="btn btn-sm btn-icon" id="btn-open-task" aria-label="Show workspace panel"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="11" rx="2"/><line x1="10" y1="2.5" x2="10" y2="13.5"/></svg></button>
         </div>
       </header>
-      <div class="stream-rail" id="stream-rail" aria-hidden="true"><div class="stream-rail-cap" id="stream-rail-cap"></div></div>
+      <div class="stream-rail" id="stream-rail" role="navigation" aria-label="Conversation markers"><div class="stream-rail-cap" id="stream-rail-cap"></div></div>
       <div class="stream" id="stream">
         <div class="empty-state" id="empty-state">
           <div style="font-size:16px;color:var(--text);font-weight:600;margin-bottom:6px;">Ready</div>
@@ -1629,6 +1635,7 @@ if (typeof ResizeObserver !== "undefined") {
 
 const SLASH_CMDS = [
   { cmd: "/task", desc: "Run autonomous goal loop" },
+  { cmd: "/goal", desc: "Persistent multi-milestone goal (start/status/resume/stop)" },
   { cmd: "/sub", desc: "Run turn with isolated sub-agent delegation" },
   { cmd: "/r", desc: "Reset active session" },
   { cmd: "/s", desc: "Attach or detach skills" },
@@ -4624,6 +4631,7 @@ function renderModalTab() {
       row.querySelector("button").onclick = async () => {
         $("modal-settings").classList.remove("open");
         if (c.cmd === "/task") $("btn-run-task").click();
+        else if (c.cmd === "/goal") await sendMessage("/goal status");
         else await runLocalSlash(c.cmd);
       };
       pane.appendChild(row);
@@ -5112,51 +5120,101 @@ function renderModalTab() {
   const stream = $("stream"), rail = $("stream-rail"), cap = $("stream-rail-cap");
   const comp = document.querySelector(".composer-wrap");
   if (!stream || !rail || !cap) return;
-  let turns = [], turnMids = [], ticks = [], raf = 0, posRaf = 0, drag = false;
+  const tip = document.createElement("div");
+  tip.className = "stream-rail-tip";
+  rail.appendChild(tip);
+
+  let anchors = [], anchorTops = [], ticks = [], tickHidden = [], raf = 0, posRaf = 0, drag = false;
   let lastSh = -1, lastCh = -1, lastTopY = -1, lastRailH = -1, lastCapPx = -1, lastActive = -1, dirtyMeasure = true;
-  const getTurns = () => {
+
+  const docTop = (el) => {
+    let y = 0;
+    for (let n = el; n; n = n.offsetParent) y += n.offsetTop;
+    return y;
+  };
+  const labelFor = (a, i) => {
+    const raw = a.isUser
+      ? (a.el.textContent || "Prompt")
+      : (a.el.querySelector(".think-step")?.textContent || a.el.textContent || `Step ${i + 1}`);
+    const txt = raw.trim().replace(/\s+/g, " ");
+    return txt.length > 64 ? `${txt.slice(0, 61)}…` : (txt || (a.isUser ? "Prompt" : "Response"));
+  };
+  const hideTip = () => tip.classList.remove("open");
+  const showTip = (a, i, tk) => {
+    tip.textContent = labelFor(a, i);
+    tip.style.top = tk.style.top;
+    tip.classList.add("open");
+  };
+  const jumpTo = (i) => {
+    hideTip();
+    const top = anchorTops[i];
+    if (top == null) return;
+    stream.scrollTo({ top: Math.max(0, top - 18), behavior: "smooth" });
+  };
+  const getAnchors = () => {
     const wrap = stream.querySelector(".turn-wrap");
     if (!wrap) return [];
     const msgs = [...wrap.querySelectorAll(":scope > .msg-user, :scope > .msg-assistant")];
-    return msgs.length ? msgs : [...wrap.children].filter((el) => el.offsetHeight > 0);
+    const src = msgs.length ? msgs : [...wrap.children].filter((el) => el.offsetHeight > 0);
+    return src.map((el) => ({ el, isUser: el.classList.contains("msg-user") }));
   };
   const updatePos = (forceMeasure = false) => {
     posRaf = 0;
-    if (!document.body.classList.contains("sb-rail") || !turns.length) {
+    if (!document.body.classList.contains("sb-rail") || !anchors.length) {
       rail.classList.remove("active");
+      hideTip();
       return;
     }
     const st = stream.scrollTop, sh = stream.scrollHeight, ch = stream.clientHeight;
     if (sh <= ch + 8) {
       rail.classList.remove("active");
+      hideTip();
       return;
     }
     let topY = lastTopY, railH = lastRailH, capPx = lastCapPx;
+    const maxScroll = Math.max(1, sh - ch);
     const needMeasure = forceMeasure || dirtyMeasure || sh !== lastSh || ch !== lastCh;
     if (needMeasure) {
       const streamTop = stream.offsetTop;
+      const baseTop = docTop(stream);
       topY = streamTop + 12;
       const streamBot = streamTop + ch;
       const botY = Math.min(streamBot, comp ? comp.offsetTop : streamBot) - 14;
       railH = Math.max(40, botY - topY);
       capPx = Math.round(Math.min(56, Math.max(24, railH * 0.08)));
-      turnMids = turns.map((t) => t.offsetTop + t.offsetHeight * 0.5);
+      const travel = Math.max(1, railH - capPx);
+      anchorTops = anchors.map((a) => Math.max(0, docTop(a.el) - baseTop));
+      tickHidden = new Array(anchors.length).fill(false);
+      let prevUserY = -99, prevVisY = -99;
+      for (let i = 0; i < anchors.length; i++) {
+        const y = capPx * 0.5 + Math.max(0, Math.min(1, anchorTops[i] / maxScroll)) * travel;
+        const tk = ticks[i];
+        tk.style.top = `${y}px`;
+        const isUser = anchors[i].isUser;
+        const crowd = isUser ? (y - prevUserY < 13) : (y - prevVisY < 10);
+        tickHidden[i] = crowd;
+        tk.classList.toggle("crowded", crowd);
+        if (!crowd) {
+          prevVisY = y;
+          if (isUser) prevUserY = y;
+        }
+      }
       lastSh = sh;
       lastCh = ch;
       dirtyMeasure = false;
     }
-    const frac = Math.max(0, Math.min(1, st / Math.max(1, sh - ch)));
-    const capY = frac * (railH - capPx);
+    const frac = Math.max(0, Math.min(1, st / maxScroll));
+    const capY = frac * Math.max(0, railH - capPx);
     let active = 0;
-    if (st + ch >= sh - 8) active = turns.length - 1;
-    else {
-      const target = st + railH * 0.55;
-      let best = Infinity;
-      for (let i = 0; i < turnMids.length; i++) {
-        const d = Math.abs(turnMids[i] - target);
-        if (d < best) { best = d; active = i; }
+    if (st + ch >= sh - 8) active = anchors.length - 1;
+    else if (st > 8) {
+      const target = st + ch * 0.35;
+      for (let i = 0; i < anchorTops.length; i++) {
+        if (anchorTops[i] <= target) active = i;
+        else break;
       }
     }
+    while (active > 0 && tickHidden[active]) active--;
     rail.classList.add("active");
     if (topY !== lastTopY) { rail.style.top = `${topY}px`; lastTopY = topY; }
     if (railH !== lastRailH) { rail.style.height = `${railH}px`; lastRailH = railH; }
@@ -5175,35 +5233,52 @@ function renderModalTab() {
   const sync = () => {
     raf = 0;
     if (!document.body.classList.contains("sb-rail")) {
-      if (turns.length) {
-        turns = []; turnMids = [];
+      if (anchors.length) {
+        anchors = []; anchorTops = []; tickHidden = [];
         ticks.forEach((tk) => tk.remove());
         ticks = [];
         lastActive = -1; lastSh = -1;
       }
       rail.classList.remove("active");
+      hideTip();
       return;
     }
-    const next = getTurns();
-    if (next.length !== turns.length || next.some((t, i) => t !== turns[i])) {
-      turns = next;
+    const next = getAnchors();
+    const changed = next.length !== anchors.length || next.some((a, i) => a.el !== anchors[i].el || a.isUser !== anchors[i].isUser);
+    if (changed) {
+      anchors = next;
       ticks.forEach((tk) => tk.remove());
-      ticks = turns.map((t, i) => {
+      ticks = anchors.map((a, i) => {
         const tk = document.createElement("div");
-        tk.className = "stream-rail-tick";
-        tk.style.top = `${turns.length > 1 ? 4 + (i / (turns.length - 1)) * 92 : 50}%`;
-        tk.onclick = (e) => { e.stopPropagation(); t.scrollIntoView({ behavior: "smooth", block: "start" }); };
+        tk.className = a.isUser ? "stream-rail-tick" : "stream-rail-tick sub";
+        tk.setAttribute("role", "button");
+        tk.setAttribute("tabindex", "0");
+        tk.setAttribute("aria-label", a.isUser ? `Jump to prompt ${i + 1}` : `Jump to step ${i + 1}`);
+        tk.addEventListener("pointerenter", () => { if (!drag) showTip(a, i, tk); });
+        tk.addEventListener("pointerleave", hideTip);
+        tk.addEventListener("focus", () => showTip(a, i, tk));
+        tk.addEventListener("blur", hideTip);
+        tk.addEventListener("click", (e) => { e.stopPropagation(); jumpTo(i); });
+        tk.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); jumpTo(i); }
+        });
         rail.appendChild(tk);
         return tk;
       });
       lastActive = -1;
+      dirtyMeasure = true;
     }
-    dirtyMeasure = true;
-    updatePos(true);
+    const sh = stream.scrollHeight, ch = stream.clientHeight;
+    if (changed || sh !== lastSh || ch !== lastCh) {
+      dirtyMeasure = true;
+      updatePos(true);
+    } else {
+      updatePos(false);
+    }
   };
   const sched = () => {
     if (!document.body.classList.contains("sb-rail")) {
-      if (turns.length) sync();
+      if (anchors.length) sync();
       return;
     }
     if (!raf) raf = requestAnimationFrame(sync);
@@ -5217,15 +5292,22 @@ function renderModalTab() {
   if (comp) ro.observe(comp);
   const scrub = (y) => {
     const r = rail.getBoundingClientRect();
-    const f = Math.max(0, Math.min(1, (y - r.top) / Math.max(1, r.height)));
-    stream.scrollTop = f * (stream.scrollHeight - stream.clientHeight);
+    const travel = Math.max(1, r.height - Math.max(0, lastCapPx));
+    const f = Math.max(0, Math.min(1, (y - r.top - Math.max(0, lastCapPx) * 0.5) / travel));
+    stream.scrollTop = f * Math.max(0, stream.scrollHeight - stream.clientHeight);
   };
+  const endDrag = () => { drag = false; };
   rail.addEventListener("pointerdown", (e) => {
-    if (e.target.classList.contains("stream-rail-tick")) return;
-    drag = true; rail.setPointerCapture(e.pointerId); scrub(e.clientY);
+    if (e.target.closest?.(".stream-rail-tick")) return;
+    hideTip();
+    drag = true;
+    rail.setPointerCapture(e.pointerId);
+    scrub(e.clientY);
   });
   rail.addEventListener("pointermove", (e) => { if (drag) scrub(e.clientY); });
-  rail.addEventListener("pointerup", () => { drag = false; });
+  rail.addEventListener("pointerup", endDrag);
+  rail.addEventListener("pointercancel", endDrag);
+  rail.addEventListener("lostpointercapture", endDrag);
   sched();
 })();
 
@@ -5271,8 +5353,8 @@ async function pickAcItem(idx) {
     else { inp.value = "/task "; inp.focus(); }
     return;
   }
-  if (it.cmd === "/sub") {
-    inp.value = "/sub ";
+  if (it.cmd === "/sub" || it.cmd === "/goal") {
+    inp.value = it.cmd + " ";
     resizeInput();
     updateSendReady();
     inp.focus();
@@ -5501,6 +5583,7 @@ function defaultActionsFor(ap) {
   const defs = [];
   if (ap.is_agent) {
     defs.push({ cmd: "/task", desc: ap.task_md ? "Run TASK.md" : "Start autonomous goal" });
+    defs.push({ cmd: "/goal", desc: "Persistent multi-milestone goal" });
     defs.push({ cmd: "/sub", desc: "Delegate sub-task" });
   }
   if (ap.mcp_servers?.length) {
@@ -6234,6 +6317,13 @@ function renderActionsPane() {
       if (item.cmd === "/task" && !ap.task_md) {
         const inp = $("msg-input");
         if (!inp.value.startsWith("/task")) inp.value = "/task " + inp.value;
+        resizeInput(); updateSendReady(); inp.focus();
+        inp.setSelectionRange(inp.value.length, inp.value.length);
+        return;
+      }
+      if (item.cmd === "/goal") {
+        const inp = $("msg-input");
+        if (!inp.value.startsWith("/goal ")) inp.value = "/goal " + inp.value.replace(/^\/goal\s*/, "");
         resizeInput(); updateSendReady(); inp.focus();
         inp.setSelectionRange(inp.value.length, inp.value.length);
         return;
