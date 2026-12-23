@@ -35,7 +35,10 @@
 #   ├── plugins/railbot/themes/chatgpt.json - "name": "ChatGPT",
 #   ├── plugins/railbot/themes/claude.json - "name": "Claude",
 #   ├── plugins/railbot/themes/claudelight.json - "name": "Claude Light",
+#   ├── plugins/railbot/themes/darkmint.json - "name": "Dark Mint",
+#   ├── plugins/railbot/themes/dusk.json - "name": "Dusk",
 #   ├── plugins/railbot/themes/eldritch.json - "name": "Eldritch",
+#   ├── plugins/railbot/themes/ember.json - "name": "Ember",
 #   ├── plugins/railbot/themes/gemini.json - "name": "Gemini",
 #   ├── plugins/railbot/themes/kanzo.json - "name": "Kanzo",
 #   ├── plugins/railbot/themes/kanzolight.json - "name": "Kanzo Light",
@@ -60,6 +63,7 @@
 #   ├── profiles/lfm3.md                 - Liquid-lora AI LFM3-1.7B Ultra-Fast Edge Systems Engineer
 #   ├── profiles/lingtiny.md             - Ling-3.0-tiny Autonomous Systems Engineer
 #   ├── profiles/nemo.md                 - NVIDIA Nemotron Ultra & Lightning Autonomous Systems Architect
+#   ├── profiles/omarchy.md              - Swift-Qwen4 35B-A3B Omarchy & Hyprland Operator (Native6)
 #   ├── profiles/purebash.md             - Pure Bash LFM Minimalist Shell Agent
 #   ├── profiles/qwen38.md               - Qwen3.8-35B-Distill (Local)
 #   ├── profiles/qwen4.md                - Swift-Qwen4 35B-A3B Autonomous Systems Engineer
@@ -70,9 +74,7 @@
 #   ├── profiles/tokenlab.md             - AMD Token Lab DeepSeek-V4.1-Flash Systems & Coding Engineer
 #   ├── projects/chat/.gitkeep
 #   ├── projects/flint/.gitkeep
-#   ├── projects/gem35/.gitkeep
 #   ├── projects/inkling2a/.gitkeep
-#   ├── projects/inkling2b/.gitkeep
 #   ├── projects/nemo/.gitkeep
 #   ├── projects/qwen38/.gitkeep
 #   ├── projects/tokenlab/.gitkeep
@@ -139,16 +141,16 @@
   L098: impl Default for RailConfig {
     L099: fn default() -> Self;
   }
-  L7539: async fn main() -> Result<()>;
-  L7561: mod tests;
-  L9021: mod voice_tests;
-  L9212: mod reasoning_resolve_tests;
-  L9225: mod chat_cfg_tests;
-  L9268: mod atomic_perm_tests;
-  L9334: mod profile_route_tests;
-  L9375: mod noctalia_theme_tests;
-  L9402: mod theme_passthrough_tests;
-  L10053: mod dispatch_tests;
+  L7602: async fn main() -> Result<()>;
+  L7624: mod tests;
+  L9116: mod voice_tests;
+  L9307: mod reasoning_resolve_tests;
+  L9320: mod chat_cfg_tests;
+  L9363: mod atomic_perm_tests;
+  L9429: mod profile_route_tests;
+  L9470: mod noctalia_theme_tests;
+  L9497: mod theme_passthrough_tests;
+  L10148: mod dispatch_tests;
 ```
 
 ### `plugins/t3code/src/main.rs`
@@ -250,11 +252,11 @@
     L649: pub fn last_model(&self) -> String;
     L653: pub fn last_fallback_model(&self) -> Option<String>;
     L657: pub fn new(config: ProviderConfig) -> Self;
-    L1295: pub async fn stream_chat_raw_with_reasoning<F>(&self, messages: &[ChatMessage], tools: Option<Value>, cancel_flag: Option<Arc<AtomicBool>>, reasoning_override: Option<Option<ReasoningSetting>>, mut on_chunk: F ,) -> Result<(String, Option<String>, Option<Vec<Value>>, UsageStats)>where F: FnMut(&str, bool) + Send ,;
-    L1314: pub async fn stream_chat_raw<F>(&self, messages: &[ChatMessage], tools: Option<Value>, cancel_flag: Option<Arc<AtomicBool>>, on_chunk: F ,) -> Result<(String, Option<String>, Option<Vec<Value>>, UsageStats)>where F: FnMut(&str, bool) + Send ,;
-    L1327: pub async fn stream_chat(&self, messages: &[ChatMessage], tools: Option<Value>, renderer: &mut StreamRenderer, spinner: &mut InlineSpinner ,) -> Result<(String, Option<String>, Option<Vec<Value>>, UsageStats)>;
+    L1296: pub async fn stream_chat_raw_with_reasoning<F>(&self, messages: &[ChatMessage], tools: Option<Value>, cancel_flag: Option<Arc<AtomicBool>>, reasoning_override: Option<Option<ReasoningSetting>>, mut on_chunk: F ,) -> Result<(String, Option<String>, Option<Vec<Value>>, UsageStats)>where F: FnMut(&str, bool) + Send ,;
+    L1315: pub async fn stream_chat_raw<F>(&self, messages: &[ChatMessage], tools: Option<Value>, cancel_flag: Option<Arc<AtomicBool>>, on_chunk: F ,) -> Result<(String, Option<String>, Option<Vec<Value>>, UsageStats)>where F: FnMut(&str, bool) + Send ,;
+    L1328: pub async fn stream_chat(&self, messages: &[ChatMessage], tools: Option<Value>, renderer: &mut StreamRenderer, spinner: &mut InlineSpinner ,) -> Result<(String, Option<String>, Option<Vec<Value>>, UsageStats)>;
   }
-  L1487: mod tests;
+  L1488: mod tests;
 ```
 
 ### `src/config.rs`
@@ -309,13 +311,13 @@
   L076: impl McpSession {
     L077: pub async fn spawn(cfg: &McpServerConfig) -> Result<Self>;
     L081: pub async fn spawn_in_dir(cfg: &McpServerConfig, cwd: Option<&std :: path :: Path>) -> Result<Self>;
-    L206: pub async fn list_tools(&mut self) -> Result<Vec<Value>>;
-    L212: pub async fn call_tool(&mut self, tool_name: &str, arguments: &Value) -> Result<String>;
+    L208: pub async fn list_tools(&mut self) -> Result<Vec<Value>>;
+    L214: pub async fn call_tool(&mut self, tool_name: &str, arguments: &Value) -> Result<String>;
   }
-  L265: pub async fn get_server_tools_schema(server_name: &str) -> Result<Vec<Value>, String>;
-  L303: pub async fn call_tool(server_name: &str, tool_name: &str, arguments: &Value) -> Result<String, String>;
-  L307: pub async fn call_tool_in_dir(server_name: &str, tool_name: &str, arguments: &Value, cwd: Option<&std :: path :: Path>,) -> Result<String, String>;
-  L320: mod tests;
+  L267: pub async fn get_server_tools_schema(server_name: &str) -> Result<Vec<Value>, String>;
+  L305: pub async fn call_tool(server_name: &str, tool_name: &str, arguments: &Value) -> Result<String, String>;
+  L309: pub async fn call_tool_in_dir(server_name: &str, tool_name: &str, arguments: &Value, cwd: Option<&std :: path :: Path>,) -> Result<String, String>;
+  L322: mod tests;
 ```
 
 ### `src/profile.rs`
@@ -366,6 +368,10 @@
   }
   L417: mod tests;
   L491: mod hardening_tests;
+  L508: pub fn is_sensitive_env_name(name: &str) -> bool;
+  L516: pub fn scrub_command_env(cmd: &mut tokio :: process :: Command);
+  L571: pub fn redact_secrets(text: &str) -> String;
+  L587: mod secret_hygiene_tests;
 ```
 
 ### `src/skill.rs`
@@ -455,9 +461,10 @@
   L323: pub fn is_task_complete(text: &str) -> bool;
   L357: pub fn resilient_replace(original: &str, old_str: &str, new_str: &str) -> Result<String, String>; // 3-Stage Resilient Replacer (Exact -> Indent-Delta Whitespace -> Fuzzy)
   L501: pub async fn execute_tool(name: &str, raw_args: &str, workspace: &Path, boundary: &SecurityBoundary ,) -> Result<String, String>;
-  L556: pub async fn execute_tool_with_auth(name: &str, raw_args: &str, workspace: &Path, boundary: &SecurityBoundary, preauthorized_cmd: bool ,) -> Result<String, String>;
-  L1112: mod tests;
-  L1273: mod hardening_tests;
+  L570: pub async fn execute_tool_with_auth(name: &str, raw_args: &str, workspace: &Path, boundary: &SecurityBoundary, preauthorized_cmd: bool ,) -> Result<String, String>;
+  L1133: mod tests;
+  L1294: mod hardening_tests;
+  L1321: mod extended_root_tests;
 ```
 
 ### `src/ui.rs`

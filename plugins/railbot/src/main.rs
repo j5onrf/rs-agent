@@ -6831,11 +6831,6 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
                     return;
                 }
             };
-            if !images.is_empty() && is_local_endpoint(&provider.base_url) {
-                let _ = tx.send(emit("error", json!({ "message": "Switch to a cloud model to send images." })));
-                let _ = tx.send(emit("done", json!({})));
-                return;
-            }
 
             let mut new_ui_items = Vec::new();
             let mut turn_fallback: Option<String> = None;

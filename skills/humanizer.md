@@ -27,7 +27,7 @@ A. Staging instead of stating (edit on sight):
 B. Rhythm by rule:
   6. Forced triads (artificial 3-item lists/examples) -> use the count the meaning needs.
   7. Repeated sentence openings -> merge or vary subjects.
-  8. Dashes as universal connectors (weak alone: em/en dashes `—`, `–`, spaced `--` outside code/paths/commands) -> use periods, commas, colons, or parentheses unless matching a user sample.
+  8. Dashes as universal connectors (hard ban: no em dashes `—` outside code/paths/commands; weak alone: en dashes `–`, spaced `--`) -> use periods, commas, colons, or parentheses unless matching a user sample for en/spaced dashes.
   9. Stacked qualifiers (weak alone: `could potentially possibly`, `might arguably`) -> keep only real uncertainty.
   10. Hyphenated pairs everywhere (weak alone) -> keep hyphen before nouns (`high-quality report`), drop after (`report is high quality`), except dictionary forms (`third-party`).
   11. Passive voice / missing actor (weak alone) -> use active voice when clearer.
@@ -60,3 +60,4 @@ CUSTOM BANNED WORDS (never use; add more below):
 - zero-daemon
 - telemetry
 - engine
+- em dashes (`—`) outside code/paths/commands
