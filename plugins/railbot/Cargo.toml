@@ -1,6 +1,6 @@
 [package]
 name = "railbot"
-version = "0.9.46"
+version = "0.9.47"
 edition = "2021"
 
 [workspace]

@@ -155,6 +155,7 @@ fn get_config_options(current_val: &str, is_local: bool) -> Value {
             json!([
                 { "id": "0", "value": "0", "name": "Off (0 tokens)" },
                 { "id": "250", "value": "250", "name": "250 tokens" },
+                { "id": "350", "value": "350", "name": "350 tokens" },
                 { "id": "500", "value": "500", "name": "500 tokens" },
                 { "id": "1000", "value": "1000", "name": "1000 tokens" },
                 { "id": "4000", "value": "4000", "name": "4000 tokens" },
@@ -277,9 +278,63 @@ struct SessionSetup {
     reasoning: Option<ReasoningSetting>,
 }
 
+fn pick_best_model_profile(model_name: &str, available: &[String]) -> Option<String> {
+    let candidates = Profile::find_model_candidates(model_name, available);
+    if candidates.is_empty() {
+        return None;
+    }
+
+    let m_lower = model_name.to_lowercase();
+    let m_clean = m_lower.replace(['-', '_', '.', '/'], "");
+    let tokens: Vec<String> =
+        model_name.split(|c: char| !c.is_alphanumeric()).filter(|s| s.len() >= 3).map(|s| s.to_lowercase()).collect();
+
+    candidates.into_iter().max_by_key(|opt| {
+        let bare = opt.split('/').next_back().unwrap_or(opt);
+        let bare_lower = bare.to_lowercase();
+        let bare_clean = bare_lower.replace(['-', '_'], "");
+
+        let mut score: i32 = 0;
+        if bare_clean == m_clean {
+            score += 1000;
+        } else if m_clean.contains(&bare_clean) && !bare_clean.is_empty() {
+            score += 500;
+        } else if bare_clean.contains(&m_clean) && !m_clean.is_empty() {
+            score += 250;
+        }
+
+        for tok in &tokens {
+            if bare_lower == *tok {
+                score += 200;
+            } else if bare_lower.contains(tok) {
+                score += 100;
+            }
+        }
+
+        if bare_lower == "chat" || bare_lower == "purebash" {
+            score -= 500;
+        }
+        if bare_lower.ends_with("kan") && !m_lower.contains("kan") {
+            score -= 200;
+        }
+        if opt.contains('/') && !m_lower.contains('/') {
+            score -= 50;
+        }
+        score -= bare_clean.len() as i32;
+        score
+    })
+}
+
 async fn assemble_session_setup(workspace: &Path) -> Result<SessionSetup> {
     let cfg = WorkspaceConfig::load_or_default(workspace);
-    let inherited_profile = std::env::var("AI_ACTIVE_PROFILE").unwrap_or_else(|_| cfg.profile_name.clone());
+    let raw_profile = std::env::var("AI_ACTIVE_PROFILE").unwrap_or_else(|_| cfg.profile_name.clone());
+    let inherited_profile = if raw_profile.eq_ignore_ascii_case("auto") {
+        let live_provider = ProviderConfig::load().await;
+        pick_best_model_profile(&live_provider.model, &Profile::list_available())
+            .unwrap_or_else(|| cfg.profile_name.clone())
+    } else {
+        raw_profile
+    };
 
     let is_agent_env = std::env::var("AI_IS_AGENT").ok().and_then(|v| v.parse::<usize>().ok().map(|n| n == 1));
     let is_agent = is_agent_env.unwrap_or(cfg.is_agent && inherited_profile != "chat");
@@ -1107,5 +1162,17 @@ mod tests {
         assert!(!is_permission_approved(&json!({
             "error": { "code": -32602, "message": "Invalid params" }
         })));
+    }
+
+    #[test]
+    fn test_pick_best_model_profile() {
+        let available: Vec<String> = ["chat", "lingtiny", "omarchy", "purebash", "qwen38", "qwen4", "qwen4kan"]
+            .into_iter()
+            .map(String::from)
+            .collect();
+        assert_eq!(pick_best_model_profile("Ling-3.0-tiny", &available).as_deref(), Some("lingtiny"));
+        assert_eq!(pick_best_model_profile("Swift-Qwen4-35B-A3B", &available).as_deref(), Some("qwen4"));
+        assert_eq!(pick_best_model_profile("Qwen3.8-35B-Distill", &available).as_deref(), Some("qwen38"));
+        assert_eq!(pick_best_model_profile("unknown-xyz-model", &available), None);
     }
 }
