@@ -36,3 +36,7 @@ __pycache__/
 acp:*
 ta_probe.txt
 plugins/mcp/*.db
+
+# Backup files
+*.bak
+*.bak.*
