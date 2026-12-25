@@ -702,6 +702,7 @@
   .tool-group-toggle::after { content: "details"; }
   .tool-group[open] .tool-group-toggle::after { content: "hide"; }
   .tool-group-body { display: flex; flex-direction: column; margin: 2px 0 2px 10px; padding-left: 10px; border-left: 1px solid var(--border); }
+  .tool-group.turn-steps > .tool-group-body { margin: 2px 0; padding-left: 0; border-left: none; }
   .tool-group-body .tool-card { border: none; border-radius: 0; background: transparent; }
   .tool-group-body .tool-card + .tool-card { border-top: 1px solid color-mix(in srgb, var(--border) 42%, transparent); }
   .tool-group-body .tool-head { min-height: 28px; padding: 4px 8px; }
