@@ -2,6 +2,7 @@
 
 ```properties
 # --- Workspaces ---
+ai init ~/.config/rs-agent/projects/agent ---> agent, age
 ai init ~/.config/rs-agent/projects/qwen4 ---> qwen4, qwen
 ai init ~/.config/rs-agent/projects/surogate37 ---> surogate37, sur
 ai init ~/.config/rs-agent/projects/inkling2 ---> inkling2, ink

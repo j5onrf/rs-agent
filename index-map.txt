@@ -53,7 +53,6 @@
 #   ├── profiles/artcraft/photocraft-c.md - PhotoCraft Visual Engine & Automation Specialist (Cloud Model)
 #   ├── profiles/artcraft/photocraft-l.md - PhotoCraft Automation Engineer (Native MCP)
 #   ├── profiles/chat.md                 - Adaptive Conversation (Swift-Qwen4)
-#   ├── profiles/chat.md.bak.20261213-231027 - Adaptive Conversation
 #   ├── profiles/flint11.md              - Recursive Flint v1.1 40B-A2.5B Autonomous Systems Architect
 #   ├── profiles/gem35.md                - Google Gemini 3.5 Flash Lite High-Speed Conversational & Systems Engineer
 #   ├── profiles/gem4.md                 - Gemini 4 Hydrogen — Autonomous Planning, Parallel Explore & Verified Engineering
@@ -67,7 +66,6 @@
 #   ├── profiles/purebash.md             - Pure Bash LFM Minimalist Shell Agent
 #   ├── profiles/qwen38.md               - Qwen3.8-35B-Distill (Local)
 #   ├── profiles/qwen4.md                - Swift-Qwen4 35B-A3B Autonomous Systems Engineer
-#   ├── profiles/qwen4.md.bak.20261213-225546 - Qwen4 35B-A3B Autonomous Systems Engineer
 #   ├── profiles/qwen4kan.md             - Qwen4 35B-A3B Kanban Worker (mcp:kanzo)
 #   ├── profiles/sage.md                 - InternScience Sage-A1.5 35B Autonomous Systems Architect & Verification Agent
 #   ├── profiles/surogate37.md           - Surogate 3.7 35B-A3B Autonomous Systems Agent
@@ -80,6 +78,7 @@
 #   ├── projects/tokenlab/.gitkeep
 #   ├── rs-context.md                    - Rs-Agent Context Router
 #   ├── rs-hook.sh                       - Rs-Agent shell hook (minimal: < 0.2ms, Bash & Zsh, macOS & Linux)
+#   ├── skills/caveman5.md               - Caveman 5 terse output mode (ASD-STE100).
 #   ├── skills/css-perf.md               - Ponytail CSS & Render Perf Directive for RailBot (ui.html)
 #   ├── skills/humanizer.md              - Anti-AI Slop Humanizer Directive
 #   ├── skills/impeccable-ui.md          - Distilled Impeccable Operate/Polish rules for lightweight HTML/CSS product UI
@@ -141,16 +140,16 @@
   L098: impl Default for RailConfig {
     L099: fn default() -> Self;
   }
-  L7602: async fn main() -> Result<()>;
-  L7624: mod tests;
-  L9116: mod voice_tests;
-  L9307: mod reasoning_resolve_tests;
-  L9320: mod chat_cfg_tests;
-  L9363: mod atomic_perm_tests;
-  L9429: mod profile_route_tests;
-  L9470: mod noctalia_theme_tests;
-  L9497: mod theme_passthrough_tests;
-  L10148: mod dispatch_tests;
+  L8072: async fn main() -> Result<()>;
+  L8094: mod tests;
+  L9586: mod voice_tests;
+  L9777: mod reasoning_resolve_tests;
+  L9790: mod chat_cfg_tests;
+  L9833: mod atomic_perm_tests;
+  L9899: mod profile_route_tests;
+  L9940: mod noctalia_theme_tests;
+  L9967: mod theme_passthrough_tests;
+  L10618: mod dispatch_tests;
 ```
 
 ### `plugins/t3code/src/main.rs`
@@ -229,8 +228,8 @@
 
 ### `src/bridge.rs`
 ```rust
-  L588: pub async fn run_bridge() -> Result<()>;
-  L1092: mod tests;
+  L643: pub async fn run_bridge() -> Result<()>;
+  L1147: mod tests;
 ```
 
 ### `src/client.rs`
@@ -428,10 +427,28 @@
   L169: pub fn get_auto_compact() -> bool;
   L173: pub fn set_auto_compact(enabled: bool);
   L179: pub fn parse_compact_cmd(raw: &str) -> Option<CompactCmd>;
-  L512: pub fn compact_messages(workspace: Option<&Path>, history: &mut Vec<ChatMessage>, keep_turns: usize) -> usize; // Deterministically keeps `history[0]` (KV prefix) + last `keep_turns` turn groups; archives dropped turns to `.rs/history.md`.
-  L631: pub fn auto_compact_if_needed(workspace: &Path, history: &mut Vec<ChatMessage>, used_tokens: usize, max_ctx: usize ,) -> usize;
-  L643: mod tests;
-  L824: mod history_perm_tests;
+  L193: pub enum MilestoneStatus { Pending, Done, Failed }
+  L201: pub struct GoalMilestone { pub id: usize, pub title: String, pub status: MilestoneStatus, ... (5 fields) }
+  L212: pub struct GoalState { pub objective: String, pub verify_cmd: Option<String>, pub milestones: Vec<GoalMilestone>, ... (6 fields) }
+  L227: pub enum GoalCmd { Start { .. }, Resume, Status, Stop, Clear }
+  L236: pub fn goal_file_path(workspace: &Path) -> PathBuf;
+  L240: pub fn load_goal_state(workspace: &Path) -> Option<GoalState>;
+  L244: pub fn save_goal_state(workspace: &Path, goal: &GoalState) -> std :: io :: Result<()>;
+  L250: pub fn clear_goal_state(workspace: &Path) -> std :: io :: Result<()>;
+  L272: pub fn parse_goal_cmd(raw: &str) -> Option<GoalCmd>;
+  L321: pub fn parse_goal_plan(objective: &str, user_verify: Option<String>, raw_reply: &str) -> GoalState;
+  L375: pub fn build_goal_plan_prompt(objective: &str, user_verify: Option<&str>) -> String;
+  L392: pub fn build_milestone_prompt(goal: &GoalState, current: &GoalMilestone) -> String;
+  L427: pub fn extract_discovery_note(reply: &str) -> Option<String>;
+  L441: pub fn truncate_chars(s: &str, max_chars: usize) -> String;
+  L449: pub fn command_output_succeeded(out: &str) -> bool;
+  L460: pub fn push_goal_discovery(goal: &mut GoalState, note: String);
+  L471: pub fn format_goal_status(goal: &GoalState) -> String;
+  L820: pub fn compact_messages(workspace: Option<&Path>, history: &mut Vec<ChatMessage>, keep_turns: usize) -> usize; // Deterministically keeps `history[0]` (KV prefix) + last `keep_turns` turn groups; archives dropped turns to `.rs/history.md`.
+  L939: pub fn auto_compact_if_needed(workspace: &Path, history: &mut Vec<ChatMessage>, used_tokens: usize, max_ctx: usize ,) -> usize;
+  L951: mod tests;
+  L1132: mod history_perm_tests;
+  L1149: mod goal_tests;
 ```
 
 ### `src/stream.rs`

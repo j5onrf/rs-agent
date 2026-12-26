@@ -183,16 +183,16 @@
   .sec-head { padding: 4px 10px 6px 12px; font-size: 11px; font-weight: 600; color: var(--muted); display: flex; justify-content: space-between; align-items: center; }
   .sec-lbl { background: transparent; border: none; padding: 2px 5px; margin-left: -5px; border-radius: 5px; font: inherit; font-size: 12px; font-weight: 600; color: var(--muted); cursor: pointer; transition: background .12s, color .12s; }
   .sec-lbl:hover { background: var(--hover); color: var(--text); }
-  .sec-head .btn-icon { background: transparent; border-color: transparent; color: var(--muted); width: 24px; height: 24px; padding: 0; justify-content: center; border-radius: 6px; }
+  .sec-head .btn-icon { background: transparent; border-color: transparent; color: var(--muted); width: 28px; height: 28px; padding: 0; justify-content: center; border-radius: 6px; }
   .sec-head .btn-icon:hover { background: var(--topbar-hover, var(--hover)); color: var(--text); }
   .rs-head { padding: 4px 10px 6px; font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--dim); display: flex; justify-content: space-between; align-items: center; gap: 6px; }
   .rs-head .btn-sm { height: 24px; padding: 0 10px; }
-  .rs-head .btn-icon { background: transparent; border-color: transparent; color: var(--muted); width: 24px; height: 24px; padding: 0; justify-content: center; border-radius: 6px; }
+  .rs-head .btn-icon { background: transparent; border-color: transparent; color: var(--muted); width: 28px; height: 28px; padding: 0; justify-content: center; border-radius: 6px; }
   .rs-head .btn-icon:hover { background: var(--topbar-hover, var(--hover)); color: var(--text); }
   .rs-head .btn-icon.btn-danger { width: auto; background: var(--del-bg); border-color: rgba(239,68,68,.4); color: var(--err-text); padding: 2px 9px; }
   .proj-list { flex: 1; overflow-y: auto; padding: 6px 6px 8px; }
   .sb-foot { padding: 6px 8px 8px; display: flex; align-items: center; justify-content: space-between; gap: 6px; position: relative; }
-  .sb-foot .btn-icon { background: transparent; border-color: transparent; border-radius: 6px; color: var(--muted); opacity: 0; transition: opacity .15s, background .12s, color .12s; }
+  .sb-foot .btn-icon { width: 30px; height: 30px; background: transparent; border-color: transparent; border-radius: 6px; color: var(--muted); opacity: 0; transition: opacity .15s, background .12s, color .12s; }
   .sidebar-left:hover .sb-foot .btn-icon, .sb-foot .btn-icon:focus-visible { opacity: 1; }
   .sb-foot .btn-icon:hover { opacity: 1; background: var(--topbar-hover, var(--hover)); color: var(--text); }
   .upd-wrap { display: none; align-items: center; min-width: 0; flex: 1; justify-content: flex-end; }
@@ -214,6 +214,9 @@
   .proj-item { padding: 5px 8px; border-radius: var(--active-radius, 6px); cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 3px; border: 1px solid transparent; }
   .proj-item:hover { background: var(--hover); }
   .proj-item.active { background: var(--active-bg, var(--user-bg)); border-color: var(--active-border, var(--user-border)); }
+  body:not(.sb-tree) .sidebar-left:not(.hidden) .proj-item:not(:has(.proj-badge.lg)) { min-height: 32px; padding: 5px 9px; border-radius: var(--active-radius, 8px); margin-bottom: 2px; }
+  body:not(.sb-tree) .sidebar-left:not(.hidden) .proj-item:not(:has(.proj-badge.lg)) .proj-left { gap: 10px; }
+  body:not(.sb-tree) .sidebar-left:not(.hidden) .proj-badge:not(.lg) { width: 20px; height: 20px; }
   .swarm-btn-merge { color: var(--text); }
   .swarm-btn-drop:hover { color: var(--err-text); border-color: rgba(239,68,68,.45); }
   .sidebar-left:not(.hidden) .proj-item:is(.sw-master, .sw-worker) { position: relative; }
@@ -235,7 +238,7 @@
   body.logo-mono .proj-item.active .proj-badge.bot,
   body.logo-mono.sb-tree .sidebar-left:not(.hidden) .proj-item.active .proj-badge,
   body.logo-mono:is(.left-rail-auto, .left-rail-always) .sidebar-left.hidden .proj-item.active .proj-badge { color: var(--text); }
-  .proj-name { font-weight: 500; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .proj-name { font-weight: 400; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .proj-meta { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
   .proj-sub { font-size: 10px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.25; transition: color .12s; }
   .proj-item:hover .proj-sub, .proj-item.active .proj-sub { color: var(--muted); }
@@ -400,7 +403,7 @@
   :is(body.left-rail-auto, body.left-rail-always) .sidebar-left.hidden .proj-left { flex: 0 0 auto; justify-content: center; gap: 0; }
   :is(body.left-rail-auto, body.left-rail-always) .sidebar-left.hidden .proj-badge { display: inline-flex; width: 20px; height: 20px; font-size: 10px; background: transparent; border-color: transparent; }
   :is(body.left-rail-auto, body.left-rail-always) .sidebar-left.hidden .proj-item.active .proj-badge { background: transparent; border-color: transparent; color: var(--accent); }
-  :is(body.left-rail-auto, body.left-rail-always) .sidebar-left.hidden .proj-badge svg { width: 14px; height: 14px; }
+  :is(body.left-rail-auto, body.left-rail-always) .sidebar-left.hidden .proj-badge svg { width: 18px; height: 18px; }
   :is(body.left-rail-auto, body.left-rail-always) .sidebar-left.hidden .proj-item:has(.proj-status.running, .proj-status.waiting)::after { content: ""; position: absolute; right: 4px; top: 4px; width: 6px; height: 6px; border-radius: 50%; background: var(--cyan); }
   :is(body.left-rail-auto, body.left-rail-always) .sidebar-left.hidden .proj-item:has(.proj-status.waiting)::after { background: var(--warn-text, var(--accent)); }
   .proj-empty { padding: 10px 8px; display: flex; flex-direction: column; gap: 6px; }
@@ -857,7 +860,7 @@
   .dir-row:hover { background: var(--hover); }
   .muted { color: var(--muted); font-size: 12px; }
   .empty-state { margin: auto; padding-bottom: calc(8vh / var(--zoom, 1)); text-align: center; color: var(--muted); max-width: 780px; line-height: 1.55; }
-  .empty-title { display: inline-flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 14px; font-size: 2.35rem; font-weight: 600; letter-spacing: -0.025em; line-height: 1.2; color: var(--text); text-wrap: balance; }
+  .empty-title { display: inline-flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 14px; font-size: 2.35rem; font-weight: 400; letter-spacing: -0.025em; line-height: 1.2; color: var(--text); text-wrap: balance; }
   .empty-icon { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
   .hg3d { --a0: var(--accent); width: 170px; height: 170px; margin: 0 auto 10px; perspective: 800px; user-select: none; }
   .hg3d-stack { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; will-change: transform; }
@@ -871,20 +874,20 @@
   <div class="main right-hidden">
     <aside class="sidebar-left" id="sidebar-left">
       <div class="sb-top">
-        <button class="btn btn-sm btn-icon" id="btn-toggle-proj" aria-label="Toggle sidebar"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="11" rx="2"/><line x1="6" y1="2.5" x2="6" y2="13.5"/></svg></button>
+        <button class="btn btn-sm btn-icon" id="btn-toggle-proj" aria-label="Toggle sidebar"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="11" rx="2"/><line x1="6" y1="2.5" x2="6" y2="13.5"/></svg></button>
         <button type="button" class="brand" id="btn-brand-settings"><svg width="16" height="16" viewBox="0 0 16 16" style="display:block;color:currentColor" aria-hidden="true"><path d="M4.7 11.9L2.2 9.4V5.0L5.4 1.8H10.6L13.8 5.0V9.4L11.3 11.9" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linejoin="miter"/><path fill="currentColor" d="M4.3 5.5Q5.7 5.9 6.8 6.5Q5.2 6.8 4.3 5.5ZM11.7 5.5Q10.3 5.9 9.2 6.5Q10.8 6.8 11.7 5.5Z"/><rect x="5.4" y="8.2" width="1.4" height="6.2" rx="0.2" fill="currentColor"/><rect x="9.2" y="8.2" width="1.4" height="6.2" rx="0.2" fill="currentColor"/></svg></button>
         <span class="tele" id="tb-proj">—</span>
       </div>
       <div class="sec-head">
         <button type="button" class="sec-lbl" id="btn-projects-nav">Projects</button>
         <div style="display:flex;align-items:center;gap:2px;">
-          <button type="button" class="btn btn-sm btn-icon" id="btn-profiles-nav" aria-label="Profiles"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="5.2" r="2.4"/><path d="M3.2 13.2c.7-2.4 2.6-3.6 4.8-3.6s4.1 1.2 4.8 3.6"/></svg></button>
-          <button type="button" class="btn btn-sm btn-icon" id="btn-new-proj" aria-label="New Workspace"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="8" y1="3.5" x2="8" y2="12.5"/><line x1="3.5" y1="8" x2="12.5" y2="8"/></svg></button>
+          <button type="button" class="btn btn-sm btn-icon" id="btn-profiles-nav" aria-label="Profiles"><svg width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.05" stroke-linecap="round"><circle cx="8" cy="5.2" r="2.4"/><path d="M3.2 13.2c.7-2.4 2.6-3.6 4.8-3.6s4.1 1.2 4.8 3.6"/></svg></button>
+          <button type="button" class="btn btn-sm btn-icon" id="btn-new-proj" aria-label="New Workspace"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.0" stroke-linecap="round"><line x1="8" y1="3.5" x2="8" y2="12.5"/><line x1="3.5" y1="8" x2="12.5" y2="8"/></svg></button>
         </div>
       </div>
       <div class="proj-list" id="proj-list"></div>
       <div class="sb-foot">
-        <button class="btn btn-sm btn-icon" id="btn-settings" aria-label="Settings"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
+        <button class="btn btn-sm btn-icon" id="btn-settings" aria-label="Settings"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
         <div class="upd-wrap" id="upd-wrap">
           <div class="upd-tip" id="upd-tip" role="tooltip"></div>
           <button type="button" class="upd-btn" id="btn-update" aria-describedby="upd-tip"></button>
@@ -895,7 +898,7 @@
     <section class="center">
       <header class="topbar">
         <div class="tb-left">
-          <button class="btn btn-sm btn-icon" id="btn-open-proj" aria-label="Show sidebar"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="11" rx="2"/><line x1="6" y1="2.5" x2="6" y2="13.5"/></svg></button>
+          <button class="btn btn-sm btn-icon" id="btn-open-proj" aria-label="Show sidebar"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="11" rx="2"/><line x1="6" y1="2.5" x2="6" y2="13.5"/></svg></button>
           <button class="btn btn-sm btn-icon tb-nav" id="tb-prev" aria-label="Previous project"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3 5 8l5 5"/></svg></button>
           <button class="btn btn-sm btn-icon tb-nav" id="tb-next" aria-label="Next project"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 3 5 5-5 5"/></svg></button>
           <button type="button" class="tele" id="tb-proj-mini">—</button>
@@ -911,8 +914,8 @@
             <span class="ctx-tip" id="tb-ctx-tip"></span>
           </span>
           <button type="button" class="tele diff-pill" id="tb-diffs" title="Toggle session diffs"></button>
-          <button type="button" class="btn btn-sm btn-icon btn-compact-ui" id="btn-compact-tb" title="Cycle layout: Full → Slim Rail → Autohide" aria-label="Cycle compact layout"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6V3.5a1 1 0 0 1 1-1H6M10 2.5h2.5a1 1 0 0 1 1 1V6M13.5 10v2.5a1 1 0 0 1-1 1H10M6 13.5H3.5a1 1 0 0 1-1-1V10"/></svg></button>
-          <button class="btn btn-sm btn-icon" id="btn-open-task" aria-label="Show workspace panel"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="11" rx="2"/><line x1="10" y1="2.5" x2="10" y2="13.5"/></svg></button>
+          <button type="button" class="btn btn-sm btn-icon btn-compact-ui" id="btn-compact-tb" title="Cycle layout: Full → Slim Rail → Autohide" aria-label="Cycle compact layout"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6V3.5a1 1 0 0 1 1-1H6M10 2.5h2.5a1 1 0 0 1 1 1V6M13.5 10v2.5a1 1 0 0 1-1 1H10M6 13.5H3.5a1 1 0 0 1-1-1V10"/></svg></button>
+          <button class="btn btn-sm btn-icon" id="btn-open-task" aria-label="Show workspace panel"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="11" rx="2"/><line x1="10" y1="2.5" x2="10" y2="13.5"/></svg></button>
         </div>
       </header>
       <div class="stream-rail" id="stream-rail" role="navigation" aria-label="Conversation markers"><div class="stream-rail-cap" id="stream-rail-cap"></div></div>
@@ -958,16 +961,16 @@
     <aside class="sidebar-right hidden" id="sidebar-right">
       <div class="rs-bar">
         <button type="button" class="tele diff-pill" id="rs-diffs-pill" title="Toggle Diffs / Files"></button>
-        <button type="button" class="btn btn-sm btn-icon btn-compact-ui" id="btn-compact-ui" title="Cycle layout: Full → Slim Rail → Autohide" aria-label="Cycle compact layout"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6V3.5a1 1 0 0 1 1-1H6M10 2.5h2.5a1 1 0 0 1 1 1V6M13.5 10v2.5a1 1 0 0 1-1 1H10M6 13.5H3.5a1 1 0 0 1-1-1V10"/></svg></button>
-        <button class="btn btn-sm btn-icon" id="btn-toggle-task" aria-label="Toggle workspace panel"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="11" rx="2"/><line x1="10" y1="2.5" x2="10" y2="13.5"/></svg></button>
+        <button type="button" class="btn btn-sm btn-icon btn-compact-ui" id="btn-compact-ui" title="Cycle layout: Full → Slim Rail → Autohide" aria-label="Cycle compact layout"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6V3.5a1 1 0 0 1 1-1H6M10 2.5h2.5a1 1 0 0 1 1 1V6M13.5 10v2.5a1 1 0 0 1-1 1H10M6 13.5H3.5a1 1 0 0 1-1-1V10"/></svg></button>
+        <button class="btn btn-sm btn-icon" id="btn-toggle-task" aria-label="Toggle workspace panel"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="11" rx="2"/><line x1="10" y1="2.5" x2="10" y2="13.5"/></svg></button>
       </div>
       <div class="rs-rail" id="rs-rail">
-        <button type="button" class="rs-rail-btn" id="rs-rail-files" data-rs-top="files" aria-label="Files"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4.5a1.5 1.5 0 0 1 1.5-1.5H6l1.3 1.5h5.2A1.5 1.5 0 0 1 14 6v6a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 12z"/></svg></button>
-        <button type="button" class="rs-rail-btn" id="rs-rail-diffs" data-rs-top="diffs" aria-label="Diffs"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="4.5" cy="4" r="1.5"/><circle cx="4.5" cy="12" r="1.5"/><circle cx="11.5" cy="11" r="1.5"/><path d="M4.5 5.5v5"/><path d="M6 4h3a2.5 2.5 0 0 1 2.5 2.5V9.5"/></svg></button>
+        <button type="button" class="rs-rail-btn" id="rs-rail-files" data-rs-top="files" aria-label="Files"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4.5a1.5 1.5 0 0 1 1.5-1.5H6l1.3 1.5h5.2A1.5 1.5 0 0 1 14 6v6a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 12z"/></svg></button>
+        <button type="button" class="rs-rail-btn" id="rs-rail-diffs" data-rs-top="diffs" aria-label="Diffs"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round"><circle cx="4.5" cy="4" r="1.5"/><circle cx="4.5" cy="12" r="1.5"/><circle cx="11.5" cy="11" r="1.5"/><path d="M4.5 5.5v5"/><path d="M6 4h3a2.5 2.5 0 0 1 2.5 2.5V9.5"/></svg></button>
         <div class="rs-rail-sep"></div>
-        <button type="button" class="rs-rail-btn" id="rs-rail-acts" data-rs-bot="acts" aria-label="Actions"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2L4.5 9H8l-1 5 4.5-7H8z"/></svg></button>
-        <button type="button" class="rs-rail-btn" id="rs-rail-mem" data-rs-bot="mem" aria-label="Memory"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="2.5" width="10" height="11" rx="1.8"/><line x1="5.5" y1="6" x2="10.5" y2="6"/><line x1="5.5" y1="8.8" x2="9" y2="8.8"/></svg></button>
-        <button type="button" class="rs-rail-btn" id="rs-rail-dsp" data-rs-bot="dsp" aria-label="Dispatch" style="display:none;"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v3.2l2.2 1.3"/></svg></button>
+        <button type="button" class="rs-rail-btn" id="rs-rail-acts" data-rs-bot="acts" aria-label="Actions"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2L4.5 9H8l-1 5 4.5-7H8z"/></svg></button>
+        <button type="button" class="rs-rail-btn" id="rs-rail-mem" data-rs-bot="mem" aria-label="Memory"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="2.5" width="10" height="11" rx="1.8"/><line x1="5.5" y1="6" x2="10.5" y2="6"/><line x1="5.5" y1="8.8" x2="9" y2="8.8"/></svg></button>
+        <button type="button" class="rs-rail-btn" id="rs-rail-dsp" data-rs-bot="dsp" aria-label="Dispatch" style="display:none;"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v3.2l2.2 1.3"/></svg></button>
       </div>
       <div class="rs-top">
         <div class="rs-head">
@@ -976,8 +979,8 @@
             <button type="button" class="rs-tab" id="rs-tab-diffs">0 diffs</button>
           </div>
           <div style="display:flex;gap:3px;align-items:center;">
-            <button class="btn btn-sm btn-icon" id="btn-reset" aria-label="Reset session" style="display:none;"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9L2.5 5.7"/><path d="M2.5 2.5v3.2h3.2"/></svg></button>
-            <button class="btn btn-sm btn-icon" id="btn-export-md" aria-label="Export .md"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v7.5"/><path d="M5 7l3 3 3-3"/><path d="M3 12.5h10"/></svg></button>
+            <button class="btn btn-sm btn-icon" id="btn-reset" aria-label="Reset session" style="display:none;"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9L2.5 5.7"/><path d="M2.5 2.5v3.2h3.2"/></svg></button>
+            <button class="btn btn-sm btn-icon" id="btn-export-md" aria-label="Export .md"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v7.5"/><path d="M5 7l3 3 3-3"/><path d="M3 12.5h10"/></svg></button>
           </div>
         </div>
         <div class="file-list" id="file-list"></div>
@@ -992,7 +995,7 @@
           </div>
           <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
             <button class="btn btn-sm btn-primary" id="btn-run-task" style="display:none;">Run</button>
-            <button class="btn btn-sm btn-icon" id="btn-add-action" aria-label="Manage Actions"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="8" y1="3" x2="8" y2="13"/><line x1="3" y1="8" x2="13" y2="8"/></svg></button>
+            <button class="btn btn-sm btn-icon" id="btn-add-action" aria-label="Manage Actions"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"><line x1="8" y1="3" x2="8" y2="13"/><line x1="3" y1="8" x2="13" y2="8"/></svg></button>
             <button class="btn btn-sm" id="btn-save-mem" style="display:none;">Save</button>
             <button class="btn btn-sm btn-icon" id="btn-open-dsp" style="display:none;" title="Open Dispatch popup" aria-label="Open Dispatch popup"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 2.5h4v4"/><path d="M13.5 2.5L8.5 7.5"/><path d="M6.5 13.5h-4v-4"/><path d="M2.5 13.5l5-5"/></svg></button>
           </div>
@@ -2024,10 +2027,11 @@ function getPeerLinkInfo(ap, cols) {
 }
 
 
-function swarmIconSvg(isMaster, size = 12) {
+function swarmIconSvg(isMaster, size = 18) {
+  const sw = size >= 24 ? 0.85 : 1.0;
   return isMaster
-    ? `<svg width="${size}" height="${size}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="3.5" r="2"/><circle cx="3.5" cy="12" r="2"/><circle cx="12.5" cy="12" r="2"/><path d="M7 5.2 4.5 10.2M9 5.2l2.5 5"/></svg>`
-    : `<svg width="${size}" height="${size}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="4.5" cy="3.5" r="1.8"/><circle cx="4.5" cy="12.5" r="1.8"/><circle cx="11.5" cy="6.5" r="1.8"/><path d="M4.5 5.3v5.4M4.5 9c3 0 7-.5 7-0.7"/></svg>`;
+    ? `<svg width="${size}" height="${size}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="3.5" r="2"/><circle cx="3.5" cy="12" r="2"/><circle cx="12.5" cy="12" r="2"/><path d="M7 5.2 4.5 10.2M9 5.2l2.5 5"/></svg>`
+    : `<svg width="${size}" height="${size}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="4.5" cy="3.5" r="1.8"/><circle cx="4.5" cy="12.5" r="1.8"/><circle cx="11.5" cy="6.5" r="1.8"/><path d="M4.5 5.3v5.4M4.5 9c3 0 7-.5 7-0.7"/></svg>`;
 }
 async function finishSwarmWorker(name, action) {
   if (action === "discard") {
@@ -2250,10 +2254,10 @@ function renderAll() {
     const shownRaw = customDesc || (showDesc ? profileDesc : "");
     const pDesc = shortDesc(shownRaw);
     const hasCustomBot = Boolean(STATE?.ui_prefs?.project_bots?.[p.name]);
-    const baseBotSvg = iconsOn ? botSvg(p.name, pDesc ? 32 : 12) : "";
+    const baseBotSvg = iconsOn ? botSvg(p.name, pDesc ? 32 : 18) : "";
     const useSwarmIcon = Boolean(sw && !hasCustomBot && iconsOn && (!isSwMaster || sw.new_swarm || !baseBotSvg));
     const badgeHtml = useSwarmIcon
-      ? `<span class="proj-badge bot${pDesc ? " lg" : ""}">${swarmIconSvg(isSwMaster, pDesc ? 22 : 12)}</span>`
+      ? `<span class="proj-badge bot${pDesc ? " lg" : ""}">${swarmIconSvg(isSwMaster, pDesc ? 32 : 18)}</span>`
       : (iconsOn
         ? `<span class="proj-badge bot${pDesc ? " lg" : ""}">${baseBotSvg}</span>`
         : `<span class="proj-badge rail-only">${esc(dname.slice(0, 1))}</span>`);
@@ -4914,7 +4918,7 @@ function renderModalTab() {
     $("btn-reset-appearance").onclick = async () => {
       const { uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, brandBot, botAnim, showDesc, sidebarTree, showThink, compactSteps, stepSweep, showAttach, showMic, voiceAutoSend, scrollbar, streamFade, hideTopbar, leftRail, rightRail, streamResponse, compactComposer, hudPills, chatWidth, greeting, zoom, diffView } = DEFAULT_APPEARANCE;
       applyAppearance({ uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, brandBot, botAnim, showDesc, sidebarTree, showThink, compactSteps, stepSweep, showAttach, showMic, voiceAutoSend, scrollbar, streamFade, hideTopbar, leftRail, rightRail, streamResponse, compactComposer, hudPills, chatWidth, greeting, zoom, diffView });
-      try { await api("/api/settings/ui", { bot_mode: true }); } catch {}
+      try { await api("/api/settings/ui", { bot_mode: false }); } catch {}
       await loadState();
     };
 
