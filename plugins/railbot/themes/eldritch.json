@@ -9,5 +9,8 @@
   "muted": "#a4b1cd",
   "accent": "#37f499",
   "cyan": "#04d1f9",
-  "hud_pills": true
+  "hud_pills": true,
+  "sidebar": "detailed",
+  "right_rail": "open",
+  "micro_bots": "vector"
 }

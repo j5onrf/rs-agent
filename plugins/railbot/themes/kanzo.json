@@ -25,5 +25,8 @@
   "font_family": "\"Anthropic Sans\", \"Styrene B\", \"Plus Jakarta Sans\"",
   "letter_spacing": "-0.008em",
   "heading_tracking": "-0.02em",
-  "line_height": "1.62"
+  "line_height": "1.62",
+  "sidebar": "detailed",
+  "right_rail": "autohide",
+  "micro_bots": "vector"
 }

@@ -8,5 +8,8 @@
   "text": "#e2e2e2",
   "muted": "#c6c6c6",
   "accent": "#ffffff",
-  "cyan": "#c6c6c6"
+  "cyan": "#c6c6c6",
+  "sidebar": "detailed",
+  "right_rail": "autohide",
+  "micro_bots": "vector"
 }

@@ -214,9 +214,10 @@
   .proj-item { padding: 5px 8px; border-radius: var(--active-radius, 6px); cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 3px; border: 1px solid transparent; }
   .proj-item:hover { background: var(--hover); }
   .proj-item.active { background: var(--active-bg, var(--user-bg)); border-color: var(--active-border, var(--user-border)); }
-  body:not(.sb-tree) .sidebar-left:not(.hidden) .proj-item:not(:has(.proj-badge.lg)) { min-height: 32px; padding: 5px 9px; border-radius: var(--active-radius, 8px); margin-bottom: 2px; }
-  body:not(.sb-tree) .sidebar-left:not(.hidden) .proj-item:not(:has(.proj-badge.lg)) .proj-left { gap: 10px; }
-  body:not(.sb-tree) .sidebar-left:not(.hidden) .proj-badge:not(.lg) { width: 20px; height: 20px; }
+  body:is(.sb-compact, .sb-tree) .sidebar-left:not(.hidden) .proj-badge { display: none; }
+  body.sb-compact .sidebar-left:not(.hidden) .proj-item { min-height: 30px; padding: 4px 9px; border-radius: var(--active-radius, 8px); margin-bottom: 2px; }
+  body.sb-compact .sidebar-left:not(.hidden) .proj-left { gap: 8px; }
+  body.sb-compact .sidebar-left:not(.hidden) .proj-sub { display: none; }
   .swarm-btn-merge { color: var(--text); }
   .swarm-btn-drop:hover { color: var(--err-text); border-color: rgba(239,68,68,.45); }
   .sidebar-left:not(.hidden) .proj-item:is(.sw-master, .sw-worker) { position: relative; }
@@ -236,7 +237,6 @@
   .proj-item.active .proj-badge.bot { border-color: transparent; background: transparent; color: var(--active-icon, var(--accent)); }
   .proj-item.active .proj-badge.bot.lg { background: transparent; border-color: transparent; }
   body.logo-mono .proj-item.active .proj-badge.bot,
-  body.logo-mono.sb-tree .sidebar-left:not(.hidden) .proj-item.active .proj-badge,
   body.logo-mono:is(.left-rail-auto, .left-rail-always) .sidebar-left.hidden .proj-item.active .proj-badge { color: var(--text); }
   .proj-name { font-weight: 400; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .proj-meta { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
@@ -255,15 +255,6 @@
   body.sb-tree .sidebar-left:not(.hidden) .proj-item { height: 28px; padding: 0 8px; margin: 0; border-radius: var(--active-radius, 5px); border-color: transparent; font-size: 13px; }
   body.sb-tree .sidebar-left:not(.hidden) .proj-item.active { background: var(--active-bg, var(--user-bg)); border-color: var(--active-border, color-mix(in srgb, var(--accent) 55%, transparent)); }
   body.sb-tree .sidebar-left:not(.hidden) .proj-left { gap: 7px; }
-  body.sb-tree .sidebar-left:not(.hidden) .proj-badge { width: 14px; height: 14px; font-size: 9px; border-color: transparent; background: transparent; color: var(--muted); }
-  body.sb-tree .sidebar-left:not(.hidden) .proj-badge svg { width: 13px; height: 13px; }
-  /* gfd-tree-square */
-  body.sb-tree .sidebar-left:not(.hidden) .proj-badge:has(svg) svg { display: none; }
-  body.sb-tree .sidebar-left:not(.hidden) .proj-badge:has(svg)::before { content: ""; display: block; width: 13px; height: 13px; background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2016%2016%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.25%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M2%204.5a1.5%201.5%200%200%201%201.5-1.5H6l1.3%201.5h5.2A1.5%201.5%200%200%201%2014%206v6a1.5%201.5%200%200%201-1.5%201.5h-9A1.5%201.5%200%200%201%202%2012z%22%2F%3E%3C%2Fsvg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2016%2016%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.25%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M2%204.5a1.5%201.5%200%200%201%201.5-1.5H6l1.3%201.5h5.2A1.5%201.5%200%200%201%2014%206v6a1.5%201.5%200%200%201-1.5%201.5h-9A1.5%201.5%200%200%201%202%2012z%22%2F%3E%3C%2Fsvg%3E") center / contain no-repeat; }
-  body.sb-tree .sidebar-left:not(.hidden) .proj-item:not(.active):hover .proj-badge { color: var(--text); }
-  body.sb-tree:is(.left-rail-auto, .left-rail-always) .sidebar-left.hidden .proj-badge:has(svg) svg { display: block; }
-  body.sb-tree:is(.left-rail-auto, .left-rail-always) .sidebar-left.hidden .proj-badge:has(svg)::before { content: none; }
-  body.sb-tree .sidebar-left:not(.hidden) .proj-item.active .proj-badge { color: var(--active-icon, var(--accent)); background: transparent; border-color: transparent; }
   body.sb-tree .sidebar-left:not(.hidden) .proj-sub { display: none; }
   body.sb-tree .sidebar-left:not(.hidden) .proj-item.sw-worker { margin-left: 0; padding-left: 24px; }
   body.sb-tree .sidebar-left:not(.hidden) .proj-item.sw-master::before,
@@ -301,7 +292,7 @@
   .file-del { background: transparent; border: none; color: var(--dim); cursor: pointer; font-size: 10px; line-height: 1; height: 16px; padding: 0 4px; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; visibility: hidden; opacity: 0; pointer-events: none; }
   .file-row:hover .file-del, .file-del.arm, .file-del:focus-visible { visibility: visible; opacity: 1; pointer-events: auto; }
   .file-open-tab { font-size: 11px; }
-  .file-del.arm { color: var(--err-text); background: var(--del-bg); }
+  .file-del.arm, .btn-danger.arm { color: var(--err-text); background: var(--del-bg); border-color: rgba(239,68,68,.45); }
   .rs-bot { height: 42%; min-height: 175px; display: flex; flex-direction: column; flex-shrink: 0; }
   .rs-tabs { display: flex; gap: 2px; min-width: 0; overflow: hidden; }
   .rs-tab { background: transparent; border: 1px solid transparent; border-radius: 5px; padding: 2px 5px; font-size: 11px; color: var(--dim); cursor: pointer; text-transform: none; letter-spacing: 0; font-weight: 500; white-space: nowrap; }
@@ -594,66 +585,6 @@
     animation: rbGlint .42s ease-out 1;
   }
 
-  /* Scan (Head tilt + crest pulse + eye glint) */
-  body[data-bot-anim="large"] .proj-item:hover .proj-badge.lg .rb-bot-grp,
-  body[data-bot-anim="large"] #btn-brand-settings:hover .rb-bot-grp {
-    animation: rbTilt .38s ease-out 1;
-  }
-  body[data-bot-anim="large"] .proj-item:hover .proj-badge.lg .rb-crest,
-  body[data-bot-anim="large"] #btn-brand-settings:hover .rb-crest {
-    animation: rbCrest .38s ease-out 1;
-  }
-  body[data-bot-anim="large"] .proj-item:hover .proj-badge.lg .rb-eye-glow,
-  body[data-bot-anim="large"] #btn-brand-settings:hover .rb-eye-glow {
-    animation: rbGlint .42s ease-out 1;
-  }
-
-  /* Micro-Dash */
-  @keyframes rbDash {
-    0%   { transform: translateX(0) skewX(0deg); }
-    35%  { transform: translateX(2.2px) skewX(-9deg); }
-    70%  { transform: translateX(-0.6px) skewX(2deg); }
-    100% { transform: translateX(0) skewX(0deg); }
-  }
-  body[data-bot-anim="dash"] .proj-item:hover .proj-badge.lg .rb-bot-grp,
-  body[data-bot-anim="dash"] #btn-brand-settings:hover .rb-bot-grp {
-    animation: rbDash .34s cubic-bezier(.2,.8,.2,1) 1;
-  }
-
-  /* Nod + Blink */
-  @keyframes rbNod {
-    0%   { transform: translateY(0) scaleY(1); }
-    35%  { transform: translateY(1.4px) scaleY(0.94); }
-    70%  { transform: translateY(-0.5px) scaleY(1.02); }
-    100% { transform: translateY(0) scaleY(1); }
-  }
-  body[data-bot-anim="nod"] .proj-item:hover .proj-badge.lg .rb-bot-grp,
-  body[data-bot-anim="nod"] #btn-brand-settings:hover .rb-bot-grp {
-    animation: rbNod .34s ease-out 1;
-  }
-  body[data-bot-anim="nod"] .proj-item:hover .proj-badge.lg .rb-eye,
-  body[data-bot-anim="nod"] #btn-brand-settings:hover .rb-eye {
-    animation: rbBlink .30s ease-in-out 1;
-  }
-
-  /* Wake Pulse (centered pop + crest + eye glint) */
-  @keyframes rbPulse {
-    0%   { transform: scale(1); }
-    40%  { transform: scale(1.09); }
-    100% { transform: scale(1); }
-  }
-  body[data-bot-anim="pulse"] .proj-item:hover .proj-badge.lg .rb-bot-grp,
-  body[data-bot-anim="pulse"] #btn-brand-settings:hover .rb-bot-grp {
-    animation: rbPulse .34s cubic-bezier(.2,.8,.2,1) 1;
-  }
-  body[data-bot-anim="pulse"] .proj-item:hover .proj-badge.lg .rb-crest,
-  body[data-bot-anim="pulse"] #btn-brand-settings:hover .rb-crest {
-    animation: rbCrest .36s ease-out 1;
-  }
-  body[data-bot-anim="pulse"] .proj-item:hover .proj-badge.lg .rb-eye-glow,
-  body[data-bot-anim="pulse"] #btn-brand-settings:hover .rb-eye-glow {
-    animation: rbGlint .42s ease-out 1;
-  }
   #btn-brand-settings .rb-eye-glow, .proj-item.active .rb-eye-glow { fill: var(--text); }
 
 
@@ -740,6 +671,17 @@
   .composer-wrap { position: absolute; left: 0; right: 10px; bottom: 0; z-index: 6; padding: 10px 14px 16px 24px; background: var(--bg); }
   .composer { position: relative; max-width: var(--chat-max-w, 820px); margin: 0 auto; background: var(--card); border: 1px solid var(--comp-border, color-mix(in srgb, var(--border) 82%, transparent)); border-radius: var(--comp-radius, 12px); padding: 11px 13px 10px; display: flex; flex-direction: column; gap: 6px; transition: border-color .15s, box-shadow .15s; z-index: 1; contain: layout style; }
   .composer:focus-within { border-color: var(--comp-focus-border, color-mix(in srgb, var(--accent) 52%, var(--border))); box-shadow: var(--comp-focus-shadow, 0 0 0 3px color-mix(in srgb, var(--accent) 11%, transparent)); }
+  .comp-shell { max-width: var(--chat-max-w, 820px); margin: 0 auto; position: relative; }
+  body:not(.comp-proj-bar) .comp-proj-wrap { display: none; }
+  body.comp-proj-bar .comp-shell { background: var(--code-bg); border: 1px solid var(--border); border-radius: calc(var(--comp-radius, 12px) + 4px); }
+  body.comp-proj-bar .comp-proj-wrap { display: block; position: relative; padding: 4px 8px; }
+  body.comp-proj-bar .comp-proj-btn { display: inline-flex; align-items: center; gap: 5px; background: transparent; border: none; padding: 3px 10px; color: var(--muted); font: inherit; font-size: 12.5px; font-weight: 500; cursor: pointer; border-radius: 999px; transition: background .12s, color .12s; }
+  body.comp-proj-bar .comp-proj-btn:hover, body.comp-proj-bar .comp-proj-btn.open { background: var(--hover); color: var(--text); }
+  body.comp-proj-bar .comp-proj-btn .chev { width: 11px; height: 11px; opacity: 0.7; transition: transform .12s; }
+  body.comp-proj-bar .comp-proj-btn.open .chev { transform: rotate(180deg); }
+  body.comp-proj-bar #pop-comp-proj { left: 8px; bottom: calc(100% + 4px); min-width: 196px; background: var(--panel); border-color: var(--border); border-radius: var(--comp-radius, 12px); padding: 5px; }
+  body.comp-proj-bar #pop-comp-proj button { color: var(--text); font-size: 12.5px; padding: 7px 10px; }
+  body.comp-proj-bar .composer { max-width: none; width: calc(100% + 2px); margin: 0 -1px -1px; }
   .img-strip { display: none; gap: 6px; flex-wrap: wrap; }
   .img-strip.open { display: flex; }
   .img-thumb { position: relative; width: 44px; height: 44px; border-radius: 6px; border: 1px solid var(--border); overflow: hidden; background: var(--bg); }
@@ -849,13 +791,7 @@
   .theme-card { position: relative; }
   .theme-meta { flex: 1; }
   .theme-del { margin-left: auto; background: transparent; border: none; color: var(--dim); cursor: pointer; font-size: 10px; padding: 2px 5px; border-radius: 4px; display: none; flex-shrink: 0; }
-  .theme-card:hover .theme-del, .theme-del.arm, .noc-row:hover .theme-del { display: inline-flex; align-items: center; }
-  .noc-list { display: flex; flex-direction: column; gap: 6px; }
-  .noc-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; background: transparent; border: 1px solid var(--border); border-radius: 12px; cursor: pointer; text-align: left; transition: background .12s, border-color .12s; }
-  .noc-row:hover { background: var(--card); border-color: color-mix(in srgb, var(--text) 16%, var(--border)); }
-  .noc-row.active { border-color: var(--accent); background: var(--accent-bg); }
-  .noc-swatches { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
-  .noc-dot { width: 14px; height: 14px; border-radius: 50%; border: 1px solid var(--border); }
+  .theme-card:hover .theme-del, .theme-del.arm { display: inline-flex; align-items: center; }
   .theme-del:hover, .theme-del.arm { color: var(--err-text); background: var(--del-bg); }
   .file-view-pre { flex: 1; margin: 0; padding: 12px; background: var(--code-bg); border: 1px solid var(--border); border-radius: 8px; overflow: auto; font-family: var(--mono); font-size: var(--code-size); line-height: 1.45; white-space: pre-wrap; word-break: break-word; }
   .dir-box { display: none; flex-direction: column; gap: 6px; padding: 8px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; }
@@ -867,7 +803,7 @@
   .dir-row:hover { background: var(--hover); }
   .muted { color: var(--muted); font-size: 12px; }
   .empty-state { margin: auto; padding-bottom: calc(8vh / var(--zoom, 1)); text-align: center; color: var(--muted); max-width: 780px; line-height: 1.55; }
-  .empty-title { display: inline-flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 14px; font-size: 2.35rem; font-weight: 400; letter-spacing: -0.025em; line-height: 1.2; color: var(--text); text-wrap: balance; }
+  .empty-title { display: inline-flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 14px; font-family: var(--greeting-font, inherit); font-size: 2.35rem; font-weight: var(--greeting-weight, 400); letter-spacing: -0.025em; line-height: 1.2; color: var(--text); text-wrap: balance; }
   .empty-icon { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
   .hg3d { --a0: var(--accent); width: 170px; height: 170px; margin: 0 auto 10px; perspective: 800px; user-select: none; }
   .hg3d-stack { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; will-change: transform; }
@@ -880,7 +816,7 @@
   body.corners-soft { --box-r: 3px; --box-r-md: 3px; --box-r-sm: 3px; --box-r-xs: 2px; --active-radius: 3px; --comp-radius: 3px; --user-radius: 3px; --chat-asst-radius: 3px; }
   body.corners-square { --box-r: 0px; --box-r-md: 0px; --box-r-sm: 0px; --box-r-xs: 0px; --active-radius: 0px; --comp-radius: 0px; --user-radius: 0px; --chat-asst-radius: 0px; }
 
-  :is(.modal, .setting-row, .theme-card, .noc-row, .pop, .ac-pop, .code-wrap, .d-file, .task-box, .peer-card, .call-node, .bot-opt, .err-card, .gate-card, .dsp-toggle-row, .dsp-add, .dsp-feed, .upd-tip) { border-radius: var(--box-r); }
+  :is(.modal, .setting-row, .theme-card, .pop, .ac-pop, .code-wrap, .d-file, .task-box, .peer-card, .call-node, .bot-opt, .err-card, .gate-card, .dsp-toggle-row, .dsp-add, .dsp-feed, .upd-tip) { border-radius: var(--box-r); }
   :is(.proj-hover, .ctx-tip, .tool-card, .tool-group summary, .call-targets, .call-prompt, .file-view-pre, .dir-box, .dsp-rs-row, .roots-item) { border-radius: var(--box-r-md); }
   .tool-group-body .tool-card { border-radius: 0; }
   :is(.nav-btn, .setting-row select, .comp-select, .field input, .field select, .skills-filter, .btn, .lbl-chip, .btn-icon, .rs-rail-btn, .micro-pill, .comp-ghost, .skill-chip, .upd-btn, .collab-chip, .act-row, .mem-input, .file-row, .rs-tab, .dir-row, .file-edit-ta, .dsp-add select, .dsp-edit input, .dsp-edit select, .dsp-edit textarea, .dsp-running-box, .dsp-summary, .img-thumb, .file-chip, .msg-img, .queue-chip, .pop button, .ac-item, .call-target-opt, .think-box summary, .code-act-btn, .turn-file-pill, .diff-pill, #tb-proj, #tb-dsp, .tb-hud-chip, .tb-peer-chip, .sec-lbl, .mf-fm-pill) { border-radius: var(--box-r-sm); }
@@ -903,7 +839,7 @@
     <aside class="sidebar-left" id="sidebar-left">
       <div class="sb-top">
         <button class="btn btn-sm btn-icon" id="btn-toggle-proj" aria-label="Toggle sidebar"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="11" rx="2"/><line x1="6" y1="2.5" x2="6" y2="13.5"/></svg></button>
-        <button type="button" class="brand" id="btn-brand-settings"><svg width="16" height="16" viewBox="0 0 16 16" style="display:block;color:currentColor" aria-hidden="true"><path d="M4.7 11.9L2.2 9.4V5.0L5.4 1.8H10.6L13.8 5.0V9.4L11.3 11.9" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linejoin="miter"/><path fill="currentColor" d="M4.3 5.5Q5.7 5.9 6.8 6.5Q5.2 6.8 4.3 5.5ZM11.7 5.5Q10.3 5.9 9.2 6.5Q10.8 6.8 11.7 5.5Z"/><rect x="5.4" y="8.2" width="1.4" height="6.2" rx="0.2" fill="currentColor"/><rect x="9.2" y="8.2" width="1.4" height="6.2" rx="0.2" fill="currentColor"/></svg></button>
+        <button type="button" class="brand" id="btn-brand-settings"><svg width="16" height="16" viewBox="2 2 12 12" fill="currentColor" style="display:block;color:currentColor" aria-hidden="true"><defs><mask id="rb-init-m"><rect x="2" y="2" width="12" height="12" fill="white"/><path d="M5 5H7V7H5ZM9 5H11V7H9Z" fill="black"/></mask></defs><path d="M5 3H7V5H5ZM7 3H9V5H7ZM9 3H11V5H9ZM3 5H5V7H3ZM5 5H7V7H5ZM7 5H9V7H7ZM9 5H11V7H9ZM11 5H13V7H11ZM3 7H5V9H3ZM5 7H7V9H5ZM7 7H9V9H7ZM9 7H11V9H9ZM11 7H13V9H11ZM5 9H7V11H5ZM7 9H9V11H7ZM9 9H11V11H9ZM5 11H7V13H5Z" mask="url(#rb-init-m)"/></svg></button>
         <span class="tele" id="tb-proj">—</span>
       </div>
       <div class="sec-head">
@@ -955,7 +891,12 @@
       </div>
 
       <div class="composer-wrap">
-        <div class="composer">
+        <div class="comp-shell">
+          <div class="comp-proj-wrap pop-wrap">
+            <button type="button" class="comp-proj-btn" id="btn-comp-proj" aria-haspopup="menu" aria-expanded="false"><span id="comp-proj-name">—</span><svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4.5 6.5L8 10l3.5-3.5"/></svg></button>
+            <div class="pop" id="pop-comp-proj" role="menu"></div>
+          </div>
+          <div class="composer">
           <div class="ac-pop" id="ac-pop"></div>
           <input type="file" id="img-file" multiple hidden />
           <div class="queue-strip" id="queue-strip"></div>
@@ -981,6 +922,7 @@
               <button type="button" class="btn-send-circle" id="btn-send" aria-label="Send message"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 12.5V3.5"/><path d="M4 7.5L8 3.5l4 4"/></svg></button>
               <button type="button" class="btn-send-circle stop" id="btn-stop" aria-label="Stop generation" style="display:none;"><svg width="11" height="11" viewBox="0 0 12 12" fill="currentColor"><rect x="1.5" y="1.5" width="9" height="9" rx="2"/></svg></button>
             </div>
+          </div>
           </div>
         </div>
       </div>
@@ -1259,10 +1201,11 @@
           <span class="muted" id="mb-pack-name">None installed</span>
         </div>
         <div style="display:flex;gap:6px;">
-          <input id="mb-pack-url" value="https://github.com/j5onrf/railbot-bots" placeholder="Repo URL, pack .json, or single-bot .json" style="flex:1;min-width:0;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:5px 8px;font-size:12px;color:var(--text);" />
+          <input id="mb-pack-url" value="https://github.com/j5onrf/railbot-bots/blob/main/packs/starter.json" placeholder="Repo URL, pack .json, or single-bot .json" style="flex:1;min-width:0;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:5px 8px;font-size:12px;color:var(--text);" />
           <button type="button" class="btn btn-sm btn-primary" id="btn-pack-install">Add URL</button>
           <button type="button" class="btn btn-sm btn-danger" id="btn-pack-remove" style="display:none;">Clear</button>
         </div>
+        <div class="muted" style="font-size:11px;">Browse more icon packs: <a href="https://github.com/j5onrf/railbot-bots" target="_blank" rel="noopener noreferrer" style="color:var(--accent);text-decoration:none;">github.com/j5onrf/railbot-bots</a></div>
         <div class="tool-err" id="mb-pack-err"></div>
       </div>
       <div id="mb-collab-sec" style="display:none;flex-direction:column;gap:6px;padding-top:6px;">
@@ -1349,7 +1292,6 @@ const QUEUED_PROMPTS = new Map();
 let recallIdx = -1, recallDraft = "", recallProj = "";
 const isProjectStreaming = (name) => LIVE_STREAMS.has(name);
 let skillFilter = "";
-let noctaliaBrowse = false, noctaliaSource = "core", noctaliaMode = "dark", noctaliaFilter = "", noctaliaCore = null, noctaliaCommunity = null, noctaliaWarn = "", noctaliaBusy = "";
 
 const BUILTIN_THEMES = [];
 const FALLBACK_THEME = { id:"fallback", name:"Default", mode:"dark", bg:"#191919", panel:"#1f1f1f", card:"#252525", border:"#2e2e2e", text:"#e5e7eb", muted:"#8b92a0", accent:"#87a9ff", cyan:"#87a9ff" };
@@ -1361,11 +1303,11 @@ const DEFAULT_APPEARANCE = {
   codeFont: "JetBrains Mono",
   codeSize: 12,
   logoStyle: "d",
-  microBots: "vector",
+  microBots: "auto",
   brandBot: "",
+  brandBots: {},
   botAnim: "off",
-  showDesc: true,
-  sidebarTree: false,
+  sidebarMode: "auto",
   showThink: false,
   compactSteps: true,
   stepSweep: true,
@@ -1376,12 +1318,13 @@ const DEFAULT_APPEARANCE = {
   streamFade: true,
   hideTopbar: false,
   leftRail: "off",
-  rightRail: "off",
+  rightRail: "auto",
   streamResponse: true,
   compactComposer: "auto",
+  composerProjBar: "auto",
   hudPills: "auto",
   chatWidth: "auto",
-  greeting: "3d-hover",
+  greeting: "auto",
   zoom: 100,
   corners: "auto",
   diffView: "sidebar"
@@ -1402,6 +1345,7 @@ function getAppearance() {
     if (c.theme === "hydro") c.theme = "custom:hydro";
     if (c.theme === "pitch-dark" || c.theme === "dark-default") c.theme = "custom:dark-default";
     if (c.theme === "pure-light") c.theme = "custom:pure-light";
+    if (c.brandBot && c.brandBot !== "none") c.brandBot = "";
     return c;
   }
   catch { return { ...DEFAULT_APPEARANCE }; }
@@ -1420,8 +1364,16 @@ function packBots() {
   return Array.isArray(STATE?.botpack?.bots) ? STATE.botpack.bots : [];
 }
 
+const normSbMode = (v) => (v === "detailed" || v === "compact" || v === "tree") ? v : "auto";
+function effectiveSidebar(cfg = getAppearance(), t = resolveTheme(cfg)) {
+  const u = normSbMode(cfg.sidebarMode);
+  const th = (t?.sidebar === "detailed" || t?.sidebar === "compact" || t?.sidebar === "tree") ? t.sidebar : "detailed";
+  return u === "auto" ? th : u;
+}
 function getBadgeMode(cfg) {
-  const b = (cfg || getAppearance()).microBots;
+  const c = cfg || getAppearance();
+  const raw = c.microBots;
+  const b = (!raw || raw === "auto") ? (resolveTheme(c)?.micro_bots || "vector") : raw;
   if (b === "bot" || b === "rail" || b === "none" || b === false) return "bot";
   return (b === "plush" || b === "outline") ? b : "vector";
 }
@@ -1451,23 +1403,38 @@ function renderBrandLogo(cfg) {
   btn.innerHTML = brandMarkSvg(c, ap, 17);
 }
 
+let maskUid = 0;
+const DEFAULT_BRAND_BOT = {"crest":"","eyes":"M5 5H7V7H5ZM9 5H11V7H9Z","id":"px-chat","name":"Pixel Chat","shell":"M5 3H7V5H5ZM7 3H9V5H7ZM9 3H11V5H9ZM3 5H5V7H3ZM5 5H7V7H5ZM7 5H9V7H7ZM9 5H11V7H9ZM11 5H13V7H11ZM3 7H5V9H3ZM5 7H7V9H5ZM7 7H9V9H7ZM9 7H11V9H9ZM11 7H13V9H11ZM5 9H7V11H5ZM7 9H9V11H7ZM9 9H11V11H9ZM5 11H7V13H5Z","viewBox":"2 2 12 12"};
+function effectiveBrandBot(c = getAppearance(), t = resolveTheme(c)) {
+  const map = c.brandBots && typeof c.brandBots === "object" ? c.brandBots : null;
+  if (map && t?.id && Object.prototype.hasOwnProperty.call(map, t.id)) return map[t.id] || "";
+  if (c.brandBot === "none") return "none";
+  return t?.brand_bot || "";
+}
 function brandMarkSvg(c, ap, size = 17) {
   const color = c.logoStyle === "a" ? "currentColor" : "var(--accent)";
   const botMark = ap && showBotIcons(c) ? botSvg(ap.name, size, color) : "";
   if (botMark) return botMark;
-  if (c.brandBot) {
-    const brandEntry = packBots().find((b) => b.id === c.brandBot);
+  const brandId = effectiveBrandBot(c);
+  if (brandId && brandId !== "none") {
+    const brandEntry = packBots().find((b) => b.id === brandId);
     if (brandEntry) return botSvgFromEntry(brandEntry, size, color);
   }
   const s = Math.max(16, size - 1);
-  return `<svg width="${s}" height="${s}" viewBox="0 0 16 16" style="display:block;color:${color}" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M5.2 2.4h5.6l2.7 2.7v5.8l-2.7 2.7h-0.9v-1.8H8.8v1.8H7.2v-1.8H6.1v1.8H5.2L2.5 10.9V5.1ZM3.7 5.5L7.0 6.3L6.6 7.7L3.7 7.0ZM12.3 5.5L9.0 6.3L9.4 7.7L12.3 7.0Z"/></svg>`;
+  return botSvgFromEntry(DEFAULT_BRAND_BOT, s, color);
 }
 
 const normCc = (v) => (v === true || v === "compact" || v === "on") ? "on" : (v === "off" || v === "full" ? "off" : "auto");
+const normPb = (v) => (v === true || v === "on") ? "on" : (v === false || v === "off" ? "off" : "auto");
 const normHp = (v) => (v === "square" || v === "sq" || v === "soft") ? "square" : ((v === "round" || v === "on" || v === true || v === "pills") ? "round" : (v === false || v === "off" || v === "flat" ? "off" : "auto"));
-const normLr = (v) => (v === "autohide" || v === "always") ? v : "off";
+const normLr = (v) => (v === "autohide" || v === "always" || v === "auto") ? v : "off";
 const normSb = (c) => (c?.scrollbar === "auto" || c?.scrollbar === "rail" || c?.scrollbar === "pill" || c?.scrollbar === "autohide") ? c.scrollbar : (c?.autoHideScroll === true ? "autohide" : "auto");
-const normGr = (v) => (v === "off" || v === "3d" || v === "3d-static") ? v : "3d-hover";
+const normGr = (v) => (v === "3d-hover" || v === "3d-static" || v === "off") ? v : "auto";
+function effectiveGreeting(cfg = getAppearance(), t = resolveTheme(cfg)) {
+  const u = normGr(cfg.greeting);
+  const th = (t?.greeting === "3d-hover" || t?.greeting === "3d-static" || t?.greeting === "off") ? t.greeting : "3d-hover";
+  return u === "auto" ? th : u;
+}
 const normCw = (v) => {
   const s = String(v ?? "").trim().toLowerCase();
   if (s === "compact" || s === "768" || s === "768px" || s === "narrow") return "compact";
@@ -1515,8 +1482,12 @@ function applyAppearance(next) {
   const cfg = next ? { ...getAppearance(), ...next } : getAppearance();
   if (next) localStorage.setItem("railbot_appearance", JSON.stringify(cfg));
   const t = resolveTheme(cfg, Boolean(next));
-  document.body.dataset.botAnim = cfg.showDesc === false ? "off" : (["blink","pulse","large","dash","nod","off"].includes(cfg.botAnim) ? cfg.botAnim : "off");
-  document.body.classList.toggle("sb-tree", cfg.sidebarTree === true);
+  const sbEff = effectiveSidebar(cfg, t);
+  document.body.dataset.botAnim = sbEff === "detailed" && cfg.botAnim === "blink" ? "blink" : "off";
+  document.body.classList.toggle("sb-compact", sbEff === "compact");
+  document.body.classList.toggle("sb-tree", sbEff === "tree");
+  const pbMode = normPb(cfg.composerProjBar);
+  document.body.classList.toggle("comp-proj-bar", pbMode === "on" || (pbMode === "auto" && t?.composer_project_bar === true));
   const hpUser = normHp(cfg.hudPills);
   const themeHp = t?.hud_pills;
   const hpMode = hpUser === "auto" ? (themeHp === "round" ? "round" : ((themeHp === false || themeHp === "off" || themeHp === "flat") ? "off" : "square")) : hpUser;
@@ -1611,6 +1582,8 @@ function applyAppearance(next) {
   root.setProperty("--prose-lh", (useThemeFont && t.line_height) ? t.line_height : (usesInter ? "1.6" : "1.55"));
   root.setProperty("--user-lh", (useThemeFont && t.line_height) ? t.line_height : (usesInter ? "1.6" : "1.5"));
   root.setProperty("--heading-tracking", (useThemeFont && t.heading_tracking) ? t.heading_tracking : (usesInter ? "-0.02em" : "-0.015em"));
+  root.setProperty("--greeting-font", (useThemeFont && t.greeting_font) ? t.greeting_font : "inherit");
+  root.setProperty("--greeting-weight", (useThemeFont && t.greeting_weight) ? String(t.greeting_weight) : "400");
   const curZoom = Math.min(160, Math.max(70, Number(cfg.zoom) || 100));
   document.documentElement.style.zoom = curZoom === 100 ? "" : `${curZoom}%`;
   document.documentElement.style.setProperty("--zoom", curZoom === 100 ? "" : String(curZoom / 100));
@@ -1629,11 +1602,30 @@ function applyAppearance(next) {
     clearTimeout(topbarPeekTimer);
     document.querySelector(".topbar")?.classList.remove("peek");
   }
-  const lr = normLr(cfg.leftRail), rr = normLr(cfg.rightRail);
+  const lr = normLr(cfg.leftRail); const rrUser = normLr(cfg.rightRail); const rr = rrUser === "auto" ? (t?.right_rail ? normLr(t.right_rail) : "off") : rrUser;
   document.body.classList.toggle("left-rail-auto", lr === "autohide");
   document.body.classList.toggle("left-rail-always", lr === "always");
   document.body.classList.toggle("right-rail-auto", rr === "autohide");
   document.body.classList.toggle("right-rail-always", rr === "always");
+  if (Array.isArray(STATE?.themes) && (next?.theme || window.__rbRightTheme !== t.id)) {
+    window.__rbRightTheme = t.id;
+    if (rrUser === "auto") {
+      const wantOpen = t?.right_rail === "open" || t?.right_rail === "full";
+      const wantClose = rr === "autohide" || rr === "always";
+      if (wantOpen || wantClose) {
+        const show = wantOpen;
+        const prevShow = STATE?.ui_prefs?.show_right_panel === true;
+        const sr = $("sidebar-right"), mn = document.querySelector(".main");
+        sr?.classList.toggle("hidden", !show);
+        mn?.classList.toggle("right-hidden", !show);
+        if (STATE?.ui_prefs) STATE.ui_prefs.show_right_panel = show;
+        syncStreamPad();
+        if (show !== prevShow && window.innerWidth > 860 && typeof api === "function") {
+          api("/api/settings/ui", { show_right_panel: show }).catch(() => {});
+        }
+      }
+    }
+  }
   const compactOn = cfg.hideTopbar === true || lr !== "off" || rr !== "off";
   document.querySelectorAll(".btn-compact-ui").forEach((b) => b.classList.toggle("on", compactOn));
   syncComposerMode(cfg);
@@ -1783,10 +1775,25 @@ async function api(path, body) {
 function closeReasoningPop() {
   $("pop-reasoning")?.classList.remove("open");
   $("pop-sec")?.classList.remove("open");
-  for (const id of ["btn-reasoning-pill", "btn-sec-pill"]) {
+  $("pop-comp-proj")?.classList.remove("open");
+  for (const id of ["btn-reasoning-pill", "btn-sec-pill", "btn-comp-proj"]) {
     const b = $(id);
     if (b) { b.classList.remove("open"); b.setAttribute("aria-expanded", "false"); }
   }
+}
+
+function armConfirm(el, armLabel = "del?", idleLabel = "✕", ms = 2200) {
+  if (el.classList.contains("arm")) {
+    clearTimeout(el._t);
+    el.classList.remove("arm");
+    el.textContent = idleLabel;
+    return true;
+  }
+  el.classList.add("arm");
+  el.textContent = armLabel;
+  clearTimeout(el._t);
+  el._t = setTimeout(() => { el.classList.remove("arm"); el.textContent = idleLabel; }, ms);
+  return false;
 }
 
 function enterBatchDelete(pane, attr, actionsEl, onDelete) {
@@ -1875,7 +1882,6 @@ async function lazyAutoLabelProjects() {
 
 function openSettings(tab) {
   if (tab) ACTIVE_TAB = tab;
-  noctaliaBrowse = false;
   const verEl = $("settings-ver");
   if (verEl && STATE?.version) {
     verEl.textContent = `v${STATE.version}`;
@@ -1924,7 +1930,6 @@ function unpinSkill(proj, sk) {
   }
 }
 
-let maskUid = 0;
 function hashBotIdx(name, len) {
   if (!len) return 0;
   let h = 2166136261;
@@ -1998,11 +2003,15 @@ function botSvgFromEntry(bot, size = 12, fill = "currentColor", defs = "") {
     ? `<mask id="${id}"><rect x="${vx}" y="${vy}" width="${vw}" height="${vh}" fill="white"/><path class="rb-eye" d="${eyes}" fill="black"/></mask>`
     : "";
   const maskAttr = !isOutline && eyes ? ` mask="url(#${id})"` : "";
+  const gDef = !isOutline && bot.fade
+    ? `<linearGradient id="${id}g" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" style="stop-color:color-mix(in srgb, ${fill} 32%, var(--bg))"/><stop offset="100%" style="stop-color:color-mix(in srgb, ${fill} 8%, var(--bg))"/></linearGradient>`
+    : "";
+  const fillVal = gDef ? `url(#${id}g)` : fill;
   const svgStyle = isOutline
     ? `fill="none" stroke="${fill}" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"`
-    : `fill="${fill}"`;
+    : `fill="${fillVal}"`;
   return `<svg class="rb-svg${isOutline ? " outline" : ""}" width="${size}" height="${size}" viewBox="${vb}" ${svgStyle} aria-hidden="true">
-    ${defs}<defs>${pDef}${maskDef}</defs>
+    ${defs}<defs>${pDef}${gDef}${maskDef}</defs>
     <g class="rb-bot-grp">
       ${crest ? `<path class="rb-crest" d="${crest}"/>` : ""}
       <path class="rb-shell" d="${bot.shell}"${maskAttr}/>
@@ -2122,6 +2131,7 @@ function renderTopbarProfile(ap) {
   const projHtml = `<strong>${esc(dispName)}</strong>`;
   $("tb-proj").innerHTML = projHtml;
   $("tb-proj-mini").innerHTML = projHtml;
+  if ($("comp-proj-name")) $("comp-proj-name").textContent = dispName;
   const tp = $("tb-profile");
   tp.innerHTML = "";
   for (const t of hudParts) {
@@ -2256,7 +2266,7 @@ function renderAll() {
   const hc = $("proj-hover");
   plist.onscroll = () => hc.classList.remove("open");
   const curAp = getAppearance();
-  const showDesc = curAp.showDesc !== false;
+  const showDesc = effectiveSidebar(curAp) === "detailed";
   const iconsOn = showBotIcons(curAp);
   if (!shownProjects.length) {
     plist.innerHTML = `<div class="proj-empty"><span class="proj-empty-msg muted">No visible projects.</span><button type="button" class="btn btn-sm proj-empty-btn" id="btn-empty-proj-mgr" title="No visible projects — Manage Projects"><span class="proj-empty-lbl">Manage Projects</span><svg class="proj-empty-ico" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5"/><line x1="2" y1="6.5" x2="14" y2="6.5"/><line x1="6.5" y1="6.5" x2="6.5" y2="13"/></svg></button></div>`;
@@ -2292,11 +2302,15 @@ function renderAll() {
     const hasCustomBot = Boolean(STATE?.ui_prefs?.project_bots?.[p.name]);
     const baseBotSvg = iconsOn ? botSvg(p.name, pDesc ? 32 : 18) : "";
     const useSwarmIcon = Boolean(sw && !hasCustomBot && iconsOn && (!isSwMaster || sw.new_swarm || !baseBotSvg));
+    const railBotSvg = !iconsOn && packBots().length ? botSvgFromEntry(projectBotEntry(p.name), 18) : "";
+    const useRailSwarm = Boolean(sw && !hasCustomBot && !iconsOn && packBots().length && (!isSwMaster || sw.new_swarm || !railBotSvg));
+    const railInner = useRailSwarm ? swarmIconSvg(isSwMaster, 18) : (railBotSvg || esc(dname.slice(0, 1)));
+    const railCls = (useRailSwarm || railBotSvg) ? "proj-badge bot rail-only" : "proj-badge rail-only";
     const badgeHtml = useSwarmIcon
       ? `<span class="proj-badge bot${pDesc ? " lg" : ""}">${swarmIconSvg(isSwMaster, pDesc ? 32 : 18)}</span>`
       : (iconsOn
         ? `<span class="proj-badge bot${pDesc ? " lg" : ""}">${baseBotSvg}</span>`
-        : `<span class="proj-badge rail-only">${esc(dname.slice(0, 1))}</span>`);
+        : `<span class="${railCls}">${railInner}</span>`);
     const callBtn = isBotMode() && p.name !== ap.name
       ? `<button type="button" class="proj-call" title="Call ${esc(dname)}"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 3.5h11v7.5h-6l-3 2.5V11H2.5z"/></svg></button>`
       : "";
@@ -2574,12 +2588,7 @@ function renderAll() {
       const del = row.querySelector(".file-del:not(.file-open-tab)");
       del.onclick = async (e) => {
         e.stopPropagation();
-        if (!del.classList.contains("arm")) {
-          del.classList.add("arm");
-          del.textContent = "del?";
-          setTimeout(() => { del.classList.remove("arm"); del.textContent = "✕"; }, 2200);
-          return;
-        }
+        if (!armConfirm(del, "del?", "✕")) return;
         await api("/api/file/delete", { path: f });
         await loadState();
       };
@@ -2873,9 +2882,9 @@ function mountEmpty3d(target, ap, grMode = "3d") {
     stack.style.transform = "rotateX(-8.00deg) rotateY(8.00deg)";
     return;
   }
-  const hoverOnly = grMode === "3d-hover", BOX = 140, clamp = (v) => Math.max(-1, Math.min(1, v));
-  let t = 0, rx = -8, ry = hoverOnly ? 8 : 0, mx = 0, my = 0, near = false, miss = 0, rafId = 0, last = performance.now(), prevTr = "";
-  if (hoverOnly) stack.style.transform = prevTr = "rotateX(-8.00deg) rotateY(8.00deg)";
+  const BOX = 140, clamp = (v) => Math.max(-1, Math.min(1, v));
+  let rx = -8, ry = 8, mx = 0, my = 0, near = false, rafId = 0, last = performance.now(), prevTr = "rotateX(-8.00deg) rotateY(8.00deg)";
+  stack.style.transform = prevTr;
   const kick = () => { if (!rafId && !document.hidden) { last = performance.now(); rafId = requestAnimationFrame(frame); } };
   const cleanup = () => {
     cancelAnimationFrame(rafId); rafId = 0;
@@ -2890,42 +2899,37 @@ function mountEmpty3d(target, ap, grMode = "3d") {
     if (!root.isConnected) return cleanup();
     mx = e.clientX; my = e.clientY;
     const wasNear = near;
-    near = !hoverOnly || Boolean(inBox(mx, my));
-    if (hoverOnly && (near || wasNear)) kick();
+    near = Boolean(inBox(mx, my));
+    if (near || wasNear) kick();
   };
-  const onLeave = () => { const wasNear = near; near = false; if (hoverOnly && wasNear) kick(); };
+  const onLeave = () => { if (near) { near = false; kick(); } };
   document.addEventListener("mousemove", onMove, { passive: true });
   document.documentElement.addEventListener("mouseleave", onLeave);
   function frame(now) {
     rafId = 0;
-    if (!root.isConnected) {
-      if (!hoverOnly && ++miss < 3) return kick();
-      return cleanup();
-    }
-    miss = 0;
-    if (document.hidden) { last = now; if (!hoverOnly) rafId = requestAnimationFrame(frame); return; }
+    if (!root.isConnected) return cleanup();
+    if (document.hidden) { last = now; return; }
     const dt = Math.min(0.05, (now - last) / 1000);
-    last = now; t += dt;
-    let ty = hoverOnly ? 8 : 14 * Math.sin(t * 0.6), tx = -8;
+    last = now;
+    let ty = 8, tx = -8;
     if (near) {
       const r = inBox(mx, my);
       if (r) {
         ty = clamp((mx - r.left - r.width / 2) / (r.width / 2 + BOX)) * 40;
         tx = -clamp((my - r.top - r.height / 2) / (r.height / 2 + BOX)) * 25;
-      } else if (hoverOnly) {
+      } else {
         near = false;
       }
     }
-    const alpha = Math.min(1, dt * (hoverOnly ? 8 : 6));
+    const alpha = Math.min(1, dt * 8);
     ry += (ty - ry) * alpha;
     rx += (tx - rx) * alpha;
-    const settled = hoverOnly && !near && Math.abs(ty - ry) < 0.03 && Math.abs(tx - rx) < 0.03;
+    const settled = !near && Math.abs(ty - ry) < 0.03 && Math.abs(tx - rx) < 0.03;
     if (settled) { ry = ty; rx = tx; }
     const tr = `rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
     if (tr !== prevTr) { stack.style.transform = tr; prevTr = tr; }
     if (!settled) rafId = requestAnimationFrame(frame);
   }
-  if (!hoverOnly) kick();
 }
 
 function createEmpty() {
@@ -2941,7 +2945,7 @@ function createEmpty() {
   const tagTxt = STATE?.ui_prefs?.project_descriptions?.[ap.name] || ap.tagline;
   const sub = tagTxt ? `<div class="empty-sub">${esc(tagTxt)}</div>` : "";
   const cfg = getAppearance();
-  const grMode = normGr(cfg.greeting), is3d = grMode !== "off";
+  const grMode = effectiveGreeting(cfg), is3d = grMode !== "off";
   const iconRaw = is3d ? "" : `<span class="empty-icon">${brandMarkSvg(cfg, ap, 36)}</span>`;
 
   d.innerHTML = `<div class="empty-title">${iconRaw}<span>What should we ${verb} in ${esc(projDisplay(ap.name))}?</span></div>${sub}`;
@@ -2950,13 +2954,13 @@ function createEmpty() {
   d.querySelector(is3d ? ".hg3d" : ".empty-icon")?.addEventListener("dblclick", () => {
     window.getSelection()?.removeAllRanges();
     if (is3d) {
-      try { localStorage.setItem("rb_prev_greeting", grMode); } catch {}
+      try { localStorage.setItem("rb_prev_greeting", normGr(cfg.greeting)); } catch {}
       applyAppearance({ greeting: "off" });
     } else {
       let prev = "";
       try { prev = localStorage.getItem("rb_prev_greeting") || ""; } catch {}
       const g = normGr(prev);
-      applyAppearance({ greeting: g === "off" ? DEFAULT_APPEARANCE.greeting : g });
+      applyAppearance({ greeting: g === "off" ? "auto" : g });
     }
   });
   return d;
@@ -4170,12 +4174,7 @@ function renderModalTab() {
         };
         const ldel = chip.querySelector(".lbl-del");
         ldel.onclick = async () => {
-          if (!ldel.classList.contains("arm")) {
-            ldel.classList.add("arm");
-            ldel.textContent = "del?";
-            setTimeout(() => { ldel.classList.remove("arm"); ldel.textContent = "×"; }, 2200);
-            return;
-          }
+          if (!armConfirm(ldel, "del?", "×")) return;
           const nextMap = structuredClone(STATE.ui_prefs?.project_labels || {});
           for (const k of Object.keys(nextMap)) {
             nextMap[k] = (nextMap[k] || []).filter((x) => x !== lbl);
@@ -4347,12 +4346,7 @@ function renderModalTab() {
         gChip.innerHTML = `<span style="color:${p.dirty ? "var(--accent)" : "var(--text)"};">git</span>${p.external ? "" : '<button title="Remove .git repository">×</button>'}`;
         const gDel = gChip.querySelector("button");
         if (gDel) gDel.onclick = async () => {
-          if (!gDel.classList.contains("arm")) {
-            gDel.classList.add("arm");
-            gDel.textContent = "del?";
-            setTimeout(() => { gDel.classList.remove("arm"); gDel.textContent = "×"; }, 2200);
-            return;
-          }
+          if (!armConfirm(gDel, "del?", "×")) return;
           gDel.disabled = true;
           try {
             await api("/api/project/git", { name: p.name, enable: false });
@@ -4757,125 +4751,6 @@ function renderModalTab() {
     renderLocalTab();
   } else if (ACTIVE_TAB === "appearance") {
     const ap = getAppearance();
-    if (noctaliaBrowse) {
-      const activeList = noctaliaSource === "core" ? noctaliaCore : noctaliaCommunity;
-      pane.innerHTML = `
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-          <div style="display:flex;align-items:center;gap:8px;">
-            <button class="btn btn-sm" id="btn-noc-back">← Back</button>
-            <div class="rs-tabs">
-              <button class="rs-tab ${noctaliaSource==="core"?"active":""}" id="btn-noc-core">Built-in</button>
-              <button class="rs-tab ${noctaliaSource==="community"?"active":""}" id="btn-noc-comm">Community</button>
-            </div>
-          </div>
-          <div style="display:flex;align-items:center;gap:6px;">
-            <div class="rs-tabs">
-              <button class="rs-tab ${noctaliaMode==="dark"?"active":""}" id="btn-noc-dark">Dark</button>
-              <button class="rs-tab ${noctaliaMode==="light"?"active":""}" id="btn-noc-light">Light</button>
-            </div>
-            ${noctaliaSource==="community" ? `<button class="btn btn-sm" id="btn-noc-refresh" title="Refresh community catalog">↻</button>` : ""}
-          </div>
-        </div>
-        <input class="skills-filter" id="noc-search" placeholder="${noctaliaSource==="core"?"Filter built-in palettes...":"Search community palettes..."}" value="${esc(noctaliaFilter)}" />
-        ${noctaliaSource==="community" && noctaliaWarn ? `<div class="muted">${esc(noctaliaWarn)}</div>` : ""}
-        <div class="noc-list" id="noc-list"></div>`;
-
-      $("btn-noc-back").onclick = () => { noctaliaBrowse = false; renderModalTab(); };
-      $("btn-noc-core").onclick = () => { noctaliaSource = "core"; noctaliaWarn = ""; renderModalTab(); };
-      $("btn-noc-comm").onclick = () => { noctaliaSource = "community"; renderModalTab(); };
-      $("btn-noc-dark").onclick = () => { noctaliaMode = "dark"; renderModalTab(); };
-      $("btn-noc-light").onclick = () => { noctaliaMode = "light"; renderModalTab(); };
-      const fetchCatalog = async (scope, force) => {
-        if (force) { if (scope === "community") noctaliaCommunity = null; noctaliaWarn = ""; renderModalTab(); }
-        try {
-          const res = await api(`/api/noctalia/catalog?scope=${scope}${force ? "&refresh=1" : ""}`);
-          if (scope === "core") noctaliaCore = res.palettes || [];
-          else { noctaliaCommunity = res.palettes || []; noctaliaWarn = res.warning || ""; }
-        } catch (err) {
-          if (scope === "core") noctaliaCore = [];
-          else { noctaliaCommunity = []; noctaliaWarn = err.message; }
-        }
-        if ($("modal-settings").classList.contains("open") && ACTIVE_TAB === "appearance" && noctaliaBrowse) renderModalTab();
-      };
-      if ($("btn-noc-refresh")) $("btn-noc-refresh").onclick = () => fetchCatalog("community", true);
-
-      const drawNocList = () => {
-        const list = $("noc-list");
-        if (!activeList) { list.innerHTML = `<div class="muted">Loading ${noctaliaSource === "core" ? "built-in" : "community"} palettes...</div>`; return; }
-        const q = noctaliaFilter.trim().toLowerCase();
-        const items = activeList.filter((p) => !q || p.name.toLowerCase().includes(q) || (p.base || "").toLowerCase().includes(q));
-        list.innerHTML = "";
-        if (!items.length) { list.innerHTML = `<div class="muted">No matching palettes.</div>`; return; }
-        const installedIds = new Set((STATE?.themes || []).filter((x) => x.source === "custom").map((x) => x.id));
-        const curTheme = getAppearance().theme;
-        for (const p of items) {
-          const slug = noctaliaMode === "light" ? p.slug_light : p.slug_dark;
-          const customId = `custom:${slug}`;
-          const installed = installedIds.has(customId);
-          const sw = (noctaliaMode === "light" ? p.light : p.dark) || {};
-          const row = document.createElement("div");
-          row.className = "noc-row" + (curTheme === customId ? " active" : "");
-          const status = noctaliaBusy === customId ? "Adding..." : (curTheme === customId ? "Active" : (installed ? "✓ Added" : "Add"));
-          const delHtml = installed ? `<button class="theme-del" title="Delete theme">✕</button>` : "";
-          row.innerHTML = `
-            <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-              <span class="noc-swatches">
-                <span class="noc-dot" style="background:${esc(sw.bg || "#18181b")}"></span>
-                <span class="noc-dot" style="background:${esc(sw.accent || "#38bdf8")}"></span>
-                <span class="noc-dot" style="background:${esc(sw.cyan || sw.accent || "#38bdf8")}"></span>
-              </span>
-              <span style="min-width:0;display:flex;flex-direction:column;">
-                <span class="theme-name">${esc(p.name)}</span>
-                <span class="theme-tag">${esc(p.base || (p.core ? "Core" : "Community"))}</span>
-              </span>
-            </div>
-            <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
-              <span class="muted">${status}</span>${delHtml}
-            </div>`;
-          row.onclick = async () => {
-            if (noctaliaBusy) return;
-            if (installed) { applyAppearance({ theme: customId }); renderModalTab(); return; }
-            noctaliaBusy = customId;
-            drawNocList();
-            try {
-              const res = await api("/api/noctalia/install", { name: p.name, mode: noctaliaMode });
-              const tr = await api("/api/themes");
-              STATE.themes = tr.themes || [];
-              applyAppearance({ theme: res.id });
-            } catch (err) {
-              noctaliaWarn = err.message;
-            } finally {
-              noctaliaBusy = "";
-              renderModalTab();
-            }
-          };
-          const db = row.querySelector(".theme-del");
-          if (db) {
-            db.onclick = async (e) => {
-              e.stopPropagation();
-              if (!db.classList.contains("arm")) {
-                db.classList.add("arm"); db.textContent = "del?";
-                setTimeout(() => { db.classList.remove("arm"); db.textContent = "✕"; }, 2200);
-                return;
-              }
-              const wasActive = getAppearance().theme === customId;
-              await api("/api/themes/delete", { id: customId });
-              await loadState();
-              if (wasActive) applyAppearance({ theme: fallbackTheme().id });
-            };
-          }
-          list.appendChild(row);
-        }
-      };
-
-      drawNocList();
-      const sInp = $("noc-search");
-      sInp.oninput = (e) => { noctaliaFilter = e.target.value; drawNocList(); };
-      sInp.focus();
-      if (!activeList) fetchCatalog(noctaliaSource, false);
-      return;
-    }
-
     const customThemes = (STATE?.themes || []).filter((t) => t.source === "custom");
 
     const buildCard = (t) => {
@@ -4886,17 +4761,13 @@ function renderModalTab() {
       const tag = t.source === "custom" ? `custom ${t.mode}` : `${t.tag || "core"} ${t.mode}`;
       const delHtml = t.source === "custom" ? `<button class="theme-del" title="Delete theme">✕</button>` : "";
       card.innerHTML = `<span class="theme-swatch" style="background:linear-gradient(135deg, ${esc(t.bg)} 50%, ${esc(t.accent)} 50%)"></span><span class="theme-meta"><span class="theme-name">${esc(t.name)}</span><span class="theme-tag">${esc(tag)}</span></span>${delHtml}`;
-      card.onclick = () => { applyAppearance(t.font_family ? { theme: t.id, uiFont: "Theme" } : { theme: t.id }); renderModalTab(); };
+      card.onclick = () => { applyAppearance({ theme: t.id }); renderAll(); renderModalTab(); };
       card.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); card.click(); } };
       const db = card.querySelector(".theme-del");
       if (db) {
         db.onclick = async (e) => {
           e.stopPropagation();
-          if (!db.classList.contains("arm")) {
-            db.classList.add("arm"); db.textContent = "del?";
-            setTimeout(() => { db.classList.remove("arm"); db.textContent = "✕"; }, 2200);
-            return;
-          }
+          if (!armConfirm(db, "del?", "✕")) return;
           const wasActive = getAppearance().theme === t.id;
           await api("/api/themes/delete", { id: t.id });
           await loadState();
@@ -4909,9 +4780,8 @@ function renderModalTab() {
     pane.innerHTML = "";
     const thHead = document.createElement("div");
     thHead.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:8px;";
-    thHead.innerHTML = `<div><div style="font-weight:500">Themes</div><div class="muted">Custom <code>themes/*.json</code></div></div><div style="display:flex;gap:6px;"><button class="btn btn-sm" id="btn-browse-noctalia">+ Noctalia</button><button class="btn btn-sm" id="btn-reload-themes">Reload</button></div>`;
+    thHead.innerHTML = `<div><div style="font-weight:500">Themes</div><div class="muted">Custom <code>themes/*.json</code></div></div><div style="display:flex;gap:6px;"><button class="btn btn-sm" id="btn-reload-themes">Reload</button></div>`;
     pane.appendChild(thHead);
-    $("btn-browse-noctalia").onclick = () => { noctaliaBrowse = true; noctaliaSource = "core"; noctaliaWarn = ""; renderModalTab(); };
     $("btn-reload-themes").onclick = async () => { await loadState(); applyAppearance(); renderModalTab(); };
 
     const grid = document.createElement("div");
@@ -4924,11 +4794,11 @@ function renderModalTab() {
       && (ap.codeFont || "JetBrains Mono") === DEFAULT_APPEARANCE.codeFont
       && (ap.codeSize || 12) === DEFAULT_APPEARANCE.codeSize
       && (ap.logoStyle || DEFAULT_APPEARANCE.logoStyle) === DEFAULT_APPEARANCE.logoStyle
-      && getBadgeMode(ap) === DEFAULT_APPEARANCE.microBots
+      && (!ap.microBots || ap.microBots === "auto")
       && (ap.brandBot || "") === DEFAULT_APPEARANCE.brandBot
+      && (!ap.brandBots || Object.keys(ap.brandBots).length === 0)
       && (ap.botAnim || DEFAULT_APPEARANCE.botAnim) === DEFAULT_APPEARANCE.botAnim
-      && (ap.showDesc !== false) === DEFAULT_APPEARANCE.showDesc
-      && (ap.sidebarTree === true) === DEFAULT_APPEARANCE.sidebarTree
+      && normSbMode(ap.sidebarMode) === DEFAULT_APPEARANCE.sidebarMode
       && (ap.showThink === true) === DEFAULT_APPEARANCE.showThink
       && (ap.compactSteps === true) === DEFAULT_APPEARANCE.compactSteps
       && (ap.stepSweep !== false) === DEFAULT_APPEARANCE.stepSweep
@@ -4942,6 +4812,7 @@ function renderModalTab() {
       && normLr(ap.rightRail) === DEFAULT_APPEARANCE.rightRail
       && (ap.streamResponse !== false) === DEFAULT_APPEARANCE.streamResponse
       && normCc(ap.compactComposer) === DEFAULT_APPEARANCE.compactComposer
+      && normPb(ap.composerProjBar) === DEFAULT_APPEARANCE.composerProjBar
       && normHp(ap.hudPills) === DEFAULT_APPEARANCE.hudPills
       && normCw(ap.chatWidth) === DEFAULT_APPEARANCE.chatWidth
       && normGr(ap.greeting) === DEFAULT_APPEARANCE.greeting
@@ -4953,9 +4824,14 @@ function renderModalTab() {
     ctrlHead.innerHTML = `<div><div style="font-weight:500">Interface &amp; Layout</div><div class="muted">Fonts, logo, RailBot style, and sidebar density</div></div><button class="btn btn-sm" id="btn-reset-appearance" ${isApDef ? "disabled" : ""}>↺ Reset defaults</button>`;
     pane.appendChild(ctrlHead);
     $("btn-reset-appearance").onclick = async () => {
-      const { uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, brandBot, botAnim, showDesc, sidebarTree, showThink, compactSteps, stepSweep, showAttach, showMic, voiceAutoSend, scrollbar, streamFade, hideTopbar, leftRail, rightRail, streamResponse, compactComposer, hudPills, chatWidth, greeting, zoom, corners, diffView } = DEFAULT_APPEARANCE;
-      applyAppearance({ uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, brandBot, botAnim, showDesc, sidebarTree, showThink, compactSteps, stepSweep, showAttach, showMic, voiceAutoSend, scrollbar, streamFade, hideTopbar, leftRail, rightRail, streamResponse, compactComposer, hudPills, chatWidth, greeting, zoom, corners, diffView });
-      try { await api("/api/settings/ui", { bot_mode: false }); } catch {}
+      const { uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, brandBot, brandBots, botAnim, sidebarMode, showThink, compactSteps, stepSweep, showAttach, showMic, voiceAutoSend, scrollbar, streamFade, hideTopbar, leftRail, rightRail, streamResponse, compactComposer, composerProjBar, hudPills, chatWidth, greeting, zoom, corners, diffView } = DEFAULT_APPEARANCE;
+      const curT = resolveTheme(getAppearance());
+      const uiPatch = { bot_mode: false };
+      if (curT?.right_rail === "open" || curT?.right_rail === "full") uiPatch.show_right_panel = true;
+      else if (curT?.right_rail === "autohide" || curT?.right_rail === "always") uiPatch.show_right_panel = false;
+      window.__rbRightTheme = "";
+      applyAppearance({ uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, brandBot, brandBots, botAnim, sidebarMode, showThink, compactSteps, stepSweep, showAttach, showMic, voiceAutoSend, scrollbar, streamFade, hideTopbar, leftRail, rightRail, streamResponse, compactComposer, composerProjBar, hudPills, chatWidth, greeting, zoom, corners, diffView });
+      try { await api("/api/settings/ui", uiPatch); } catch {}
       await loadState();
     };
 
@@ -5002,13 +4878,13 @@ function renderModalTab() {
     $("btn-zoom-in").onclick = () => { applyAppearance({ zoom: Math.min(160, curZoom + 10) }); renderModalTab(); };
     $("btn-zoom-reset").onclick = () => { applyAppearance({ zoom: 100 }); renderModalTab(); };
 
-    const curCw = normCw(ap.chatWidth), curCc = normCc(ap.compactComposer), curHp = normHp(ap.hudPills), curGr = normGr(ap.greeting), curCr = normCr(ap.corners);
+    const curCw = normCw(ap.chatWidth), curCc = normCc(ap.compactComposer), curPb = normPb(ap.composerProjBar), curHp = normHp(ap.hudPills), curGr = normGr(ap.greeting), curCr = normCr(ap.corners);
     const layRow = document.createElement("div");
     layRow.className = "setting-row";
     layRow.innerHTML = `<div><strong>Layout</strong><div class="muted">Chat width, composer bar, pills, and greeting</div></div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;align-items:center;">
         <select id="ap-greeting" class="comp-select">
-          <option value="3d" ${curGr==="3d"?"selected":""}>Greeting: 3D Sway</option>
+          <option value="auto" ${curGr==="auto"?"selected":""}>Greeting: Auto</option>
           <option value="3d-hover" ${curGr==="3d-hover"?"selected":""}>Greeting: 3D Hover</option>
           <option value="3d-static" ${curGr==="3d-static"?"selected":""}>Greeting: 3D Static</option>
           <option value="off" ${curGr==="off"?"selected":""}>Greeting: Off</option>
@@ -5024,6 +4900,11 @@ function renderModalTab() {
           <option value="auto" ${curCc==="auto"?"selected":""}>Composer: Auto</option>
           <option value="off" ${curCc==="off"?"selected":""}>Composer: Full</option>
           <option value="on" ${curCc==="on"?"selected":""}>Composer: Compact</option>
+        </select>
+        <select id="ap-comp-proj-bar" class="comp-select">
+          <option value="auto" ${curPb==="auto"?"selected":""}>Project Bar: Auto</option>
+          <option value="on" ${curPb==="on"?"selected":""}>Project Bar: On</option>
+          <option value="off" ${curPb==="off"?"selected":""}>Project Bar: Off</option>
         </select>
         <select id="ap-hud-pills" class="comp-select">
           <option value="auto" ${curHp==="auto"?"selected":""}>Pills: Auto</option>
@@ -5043,59 +4924,62 @@ function renderModalTab() {
     $("ap-greeting").onchange = (e) => { applyAppearance({ greeting: e.target.value }); renderModalTab(); };
     $("ap-chat-width").onchange = (e) => { applyAppearance({ chatWidth: e.target.value }); renderModalTab(); };
     $("ap-composer").onchange = (e) => { applyAppearance({ compactComposer: e.target.value }); renderModalTab(); };
+    $("ap-comp-proj-bar").onchange = (e) => { applyAppearance({ composerProjBar: e.target.value }); renderModalTab(); };
     $("ap-hud-pills").onchange = (e) => { applyAppearance({ hudPills: e.target.value }); renderModalTab(); };
     $("ap-corners").onchange = (e) => { applyAppearance({ corners: e.target.value }); renderModalTab(); };
 
-    const curLogo = ap.logoStyle === "a" ? "a" : "d", badgeMode = getBadgeMode(ap);
-    const curAnim = ["blink","pulse","large","dash","nod","off"].includes(ap.botAnim) ? ap.botAnim : "off";
-    const isCompact = ap.showDesc === false;
-    const animOpts = [["off","Hover: Off"],["blink","Hover: Blink"],["pulse","Hover: Pulse"],["large","Hover: Scan"],["dash","Hover: Dash"],["nod","Hover: Nod"]];
+    const curLogo = ap.logoStyle === "a" ? "a" : "d", rawMb = (!ap.microBots || ap.microBots === "auto") ? "auto" : getBadgeMode(ap);
+    const curBlink = ap.botAnim === "blink";
+    const curSbU = normSbMode(ap.sidebarMode), curSbEff = effectiveSidebar(ap);
+    const isCompact = curSbEff !== "detailed";
     const botRow = document.createElement("div");
     botRow.className = "setting-row";
-    botRow.innerHTML = `<div><strong>RailBot &amp; Icons</strong><div class="muted">${isCompact ? "Hover requires Detailed sidebar" : "Icon style, accent/mono, and hover animation"}</div></div>
+    botRow.innerHTML = `<div><strong>RailBot &amp; Icons</strong><div class="muted">${isCompact ? "Icons &amp; hover blink require Detailed sidebar" : "Icon style, accent/mono, and hover blink"}</div></div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;align-items:center;">
         <div class="rs-tabs">
-          <button class="rs-tab ${badgeMode==="vector"?"active":""}" id="btn-bots-vector">Vector</button>
-          <button class="rs-tab ${badgeMode==="plush"?"active":""}" id="btn-bots-plush">Plush</button>
-          <button class="rs-tab ${badgeMode==="outline"?"active":""}" id="btn-bots-outline">Outline</button>
-          <button class="rs-tab ${badgeMode==="bot"?"active":""}" id="btn-bots-bot">Bot</button>
+          <button class="rs-tab ${rawMb==="auto"?"active":""}" id="btn-bots-auto">Auto</button>
+          <button class="rs-tab ${rawMb==="vector"?"active":""}" id="btn-bots-vector">Vector</button>
+          <button class="rs-tab ${rawMb==="plush"?"active":""}" id="btn-bots-plush">Plush</button>
+          <button class="rs-tab ${rawMb==="outline"?"active":""}" id="btn-bots-outline">Outline</button>
+          <button class="rs-tab ${rawMb==="bot"?"active":""}" id="btn-bots-bot">Bot</button>
         </div>
         <button class="btn btn-sm" id="btn-logo-toggle">${curLogo === "d" ? "Accent" : "Mono"}</button>
-        <select id="ap-bot-anim" class="comp-select" ${isCompact ? "disabled" : ""}>${animOpts.map(([v, l]) => `<option value="${v}" ${(isCompact ? v==="off" : curAnim===v)?"selected":""}>${l}</option>`).join("")}</select>
+        <button class="btn btn-sm" id="btn-bot-blink" ${isCompact ? "disabled" : ""}>Hover Blink: ${(!isCompact && curBlink) ? "On" : "Off"}</button>
       </div>`;
     pane.appendChild(botRow);
-    ["vector", "plush", "outline", "bot"].forEach((m) => { $(`btn-bots-${m}`).onclick = () => { applyAppearance({ microBots: m }); renderAll(); renderModalTab(); }; });
+    ["auto", "vector", "plush", "outline", "bot"].forEach((m) => { $(`btn-bots-${m}`).onclick = () => { applyAppearance({ microBots: m }); renderAll(); renderModalTab(); }; });
     $("btn-logo-toggle").onclick = () => { applyAppearance({ logoStyle: curLogo === "d" ? "a" : "d" }); renderModalTab(); };
-    $("ap-bot-anim").onchange = (e) => { applyAppearance({ botAnim: e.target.value }); renderModalTab(); };
+    $("btn-bot-blink").onclick = () => { applyAppearance({ botAnim: curBlink ? "off" : "blink" }); renderModalTab(); };
 
     const curDv = (ap.diffView || DEFAULT_APPEARANCE.diffView) === "inline" ? "inline" : "sidebar";
     const curLr = normLr(ap.leftRail), curRr = normLr(ap.rightRail);
     const panelRow = document.createElement("div");
     panelRow.className = "setting-row";
-    panelRow.innerHTML = `<div><strong>Panels</strong><div class="muted">Sidebar density, icon bars, and diff view</div></div>
+    panelRow.innerHTML = `<div><strong>Panels</strong><div class="muted">Sidebar layout, collapsed icon bars, and diff view</div></div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;align-items:center;">
-        <button class="btn btn-sm" id="btn-desc" title="Cycle: Detailed → Compact → Tree (VS Code / Zed minimal)">Sidebar: ${ap.sidebarTree === true ? "Tree" : (ap.showDesc !== false ? "Detailed" : "Compact")}</button>
-        <select id="ap-left-rail" class="comp-select">
-          <option value="off" ${curLr==="off"?"selected":""}>Left Bar: Off</option>
-          <option value="autohide" ${curLr==="autohide"?"selected":""}>Left Bar: Auto-Hide</option>
-          <option value="always" ${curLr==="always"?"selected":""}>Left Bar: Always</option>
+        <div class="rs-tabs" title="Sidebar layout (Auto follows active theme)">
+          <button class="rs-tab ${curSbU==="auto"?"active":""}" id="btn-sb-auto" title="Follow active theme (${curSbEff[0].toUpperCase() + curSbEff.slice(1)})">Auto</button>
+          <button class="rs-tab ${curSbU==="detailed"?"active":""}" id="btn-sb-detailed" title="Icons + descriptions">Detailed</button>
+          <button class="rs-tab ${curSbU==="compact"?"active":""}" id="btn-sb-compact" title="Text only">Compact</button>
+          <button class="rs-tab ${curSbU==="tree"?"active":""}" id="btn-sb-tree" title="Minimal tree list">Tree</button>
+        </div>
+        <select id="ap-left-rail" class="comp-select" title="Icon bar shown when the left sidebar is collapsed">
+          <option value="off" ${curLr==="off"?"selected":""}>Collapsed Left: Off</option>
+          <option value="autohide" ${curLr==="autohide"?"selected":""}>Collapsed Left: Auto-Hide</option>
+          <option value="always" ${curLr==="always"?"selected":""}>Collapsed Left: Always</option>
         </select>
-        <select id="ap-right-rail" class="comp-select">
-          <option value="off" ${curRr==="off"?"selected":""}>Right Bar: Off</option>
-          <option value="autohide" ${curRr==="autohide"?"selected":""}>Right Bar: Auto-Hide</option>
-          <option value="always" ${curRr==="always"?"selected":""}>Right Bar: Always</option>
+        <select id="ap-right-rail" class="comp-select" title="Icon bar shown when the right sidebar is collapsed">
+          <option value="auto" ${curRr==="auto"?"selected":""}>Collapsed Right: Auto</option>
+          <option value="off" ${curRr==="off"?"selected":""}>Collapsed Right: Off</option>
+          <option value="autohide" ${curRr==="autohide"?"selected":""}>Collapsed Right: Auto-Hide</option>
+          <option value="always" ${curRr==="always"?"selected":""}>Collapsed Right: Always</option>
         </select>
         <button class="btn btn-sm" id="btn-diff">Diffs: ${curDv === "inline" ? "Inline" : "Sidebar"}</button>
       </div>`;
     pane.appendChild(panelRow);
-    $("btn-desc").onclick = () => {
-      const next = ap.sidebarTree === true
-        ? { showDesc: true, sidebarTree: false }
-        : (ap.showDesc !== false ? { showDesc: false, sidebarTree: false } : { showDesc: false, sidebarTree: true });
-      applyAppearance(next);
-      renderAll();
-      renderModalTab();
-    };
+    ["auto", "detailed", "compact", "tree"].forEach((m) => {
+      $(`btn-sb-${m}`).onclick = () => { applyAppearance({ sidebarMode: m }); renderAll(); renderModalTab(); };
+    });
     $("ap-left-rail").onchange = (e) => { applyAppearance({ leftRail: e.target.value }); renderModalTab(); };
     $("ap-right-rail").onchange = (e) => { applyAppearance({ rightRail: e.target.value }); renderModalTab(); };
     $("btn-diff").onclick = () => { applyAppearance({ diffView: curDv === "inline" ? "sidebar" : "inline" }); renderAll(); renderModalTab(); };
@@ -6485,15 +6369,21 @@ function renderBotPicker() {
   grid.style.display = (!iconsOn || bots.length) ? "grid" : "none";
 
   grid.innerHTML = "";
+  const curTheme = resolveTheme(curAp);
+  const curBrandMap = (curAp.brandBots && typeof curAp.brandBots === "object") ? curAp.brandBots : {};
+  const curBrand = effectiveBrandBot(curAp, curTheme);
   if (!iconsOn) {
     const defBtn = document.createElement("button");
     defBtn.type = "button";
-    const defActive = !curAp.brandBot;
+    const defActive = !curBrand || curBrand === "none";
     defBtn.className = "bot-opt" + (defActive ? " active" : "");
-    defBtn.innerHTML = brandMarkSvg({ logoStyle: defActive && !isMono ? "d" : "a", brandBot: "" }, null, 22);
-    defBtn.title = "RailBot (Default)";
+    defBtn.innerHTML = brandMarkSvg({ logoStyle: defActive && !isMono ? "d" : "a", brandBot: "none" }, null, 22);
+    defBtn.title = curTheme?.brand_bot ? "Pixel Chat (This theme)" : "RailBot (Default)";
     defBtn.onclick = () => {
-      applyAppearance({ brandBot: "" });
+      const nextMap = { ...curBrandMap };
+      if (curTheme?.brand_bot) nextMap[curTheme.id] = "none";
+      else if (curTheme?.id) delete nextMap[curTheme.id];
+      applyAppearance({ brandBots: nextMap, brandBot: "" });
       renderAll();
       renderBotPicker();
     };
@@ -6501,9 +6391,10 @@ function renderBotPicker() {
   }
   if (bots.length) {
     for (const bot of bots) {
+      if (!iconsOn && bot.id === DEFAULT_BRAND_BOT.id) continue;
       const b = document.createElement("button");
       b.type = "button";
-      const active = iconsOn ? Boolean(cur && bot.id === cur.id) : (curAp.brandBot === bot.id);
+      const active = iconsOn ? Boolean(cur && bot.id === cur.id) : (curBrand === bot.id);
       b.className = "bot-opt" + (active ? " active" : "");
       b.innerHTML = botSvgFromEntry(bot, 22, active ? fill : "currentColor");
       b.title = bot.name || bot.id;
@@ -6518,13 +6409,7 @@ function renderBotPicker() {
         e.stopPropagation();
         e.preventDefault();
         if (del.dataset.busy) return;
-        if (!del.classList.contains("arm")) {
-          del.classList.add("arm");
-          del.textContent = "del?";
-          del._t = setTimeout(() => { del.classList.remove("arm"); del.textContent = "✕"; }, 2200);
-          return;
-        }
-        clearTimeout(del._t);
+        if (!armConfirm(del, "del?", "✕")) return;
         del.dataset.busy = "1";
         try {
           await api("/api/botpack/remove", { id: bot.id });
@@ -6542,7 +6427,13 @@ function renderBotPicker() {
       b.appendChild(del);
       b.onclick = async () => {
         if (!iconsOn) {
-          applyAppearance({ brandBot: curAp.brandBot === bot.id ? "" : bot.id });
+          const nextMap = { ...curBrandMap };
+          if (curBrand === bot.id && curTheme?.id && Object.prototype.hasOwnProperty.call(nextMap, curTheme.id)) {
+            delete nextMap[curTheme.id];
+          } else if (curTheme?.id) {
+            nextMap[curTheme.id] = bot.id;
+          }
+          applyAppearance({ brandBots: nextMap, brandBot: "" });
           renderAll();
           renderBotPicker();
           return;
@@ -6560,7 +6451,7 @@ function renderBotPicker() {
 
   $("mb-pack-name").textContent = pack ? `${pack.name} (${bots.length})` : "None installed";
   if ($("mb-pack-url") && document.activeElement !== $("mb-pack-url")) {
-    $("mb-pack-url").value = pack?.url || "https://github.com/j5onrf/railbot-bots";
+    $("mb-pack-url").value = pack?.url || "https://github.com/j5onrf/railbot-bots/blob/main/packs/starter.json";
   }
   $("btn-pack-remove").style.display = pack ? "inline-flex" : "none";
   $("mb-pack-err").textContent = "";
@@ -6616,6 +6507,8 @@ function renderBotPicker() {
   }
 }
 function openBotPicker() {
+  const rb = $("btn-pack-remove");
+  if (rb) { clearTimeout(rb._t); rb.classList.remove("arm"); rb.textContent = "Clear"; }
   renderBotPicker();
   $("modal-bot").classList.add("open");
 }
@@ -6644,10 +6537,17 @@ $("btn-pack-install").onclick = async () => {
   }
 };
 $("btn-pack-remove").onclick = async () => {
+  const b = $("btn-pack-remove");
+  if (!armConfirm(b, "Clear all?", "Clear")) return;
+  b.disabled = true;
   $("mb-pack-err").textContent = "";
-  await api("/api/botpack/remove", {});
-  await loadState();
-  renderBotPicker();
+  try {
+    await api("/api/botpack/remove", {});
+    await loadState();
+    renderBotPicker();
+  } finally {
+    b.disabled = false;
+  }
 };
 $("btn-brand-settings").onclick = () => {
   if (STATE?.active_project) openBotPicker();
@@ -6729,7 +6629,7 @@ document.querySelectorAll(".modal-backdrop").forEach((m) => {
   m.addEventListener("click", (e) => { if (downOnBg && e.target === m) { if (m.id === "modal-file") resetFileModal(); m.classList.remove("open"); } downOnBg = false; });
 });
 document.querySelectorAll(".nav-btn").forEach(b => b.onclick = () => {
-  ACTIVE_TAB = b.dataset.tab; noctaliaBrowse = false; renderModalTab();
+  ACTIVE_TAB = b.dataset.tab; renderModalTab();
   if (ACTIVE_TAB === "projects") lazyAutoLabelProjects();
 });
 
@@ -6973,6 +6873,42 @@ $("btn-new-proj").onclick = () => {
   $("np-name").focus();
 };
 $("np-name").onkeydown = $("np-path").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); $("btn-create-np").click(); } };
+if ($("btn-comp-proj")) $("btn-comp-proj").onclick = (e) => {
+  e.stopPropagation();
+  closeAc();
+  const pop = $("pop-comp-proj");
+  const wasOpen = pop.classList.contains("open");
+  closeReasoningPop();
+  if (wasOpen) return;
+  const ap = STATE?.active_project;
+  pop.innerHTML = "";
+  const addItem = (label, onClick) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.setAttribute("role", "menuitem");
+    b.textContent = label;
+    b.onclick = () => { closeReasoningPop(); onClick(); };
+    pop.appendChild(b);
+  };
+  addItem("+ New Project", () => $("btn-new-proj")?.click());
+  if (ap) {
+    const sep = document.createElement("div");
+    sep.className = "pop-sep";
+    pop.appendChild(sep);
+    addItem(`Clone ${projDisplay(ap.name)}`, () => {
+      $("btn-new-proj")?.click();
+      $("np-name").value = `${ap.name}-copy`;
+      npNameDirty = true;
+      if (ap.profile && [...$("np-prof").options].some((o) => o.value === ap.profile)) $("np-prof").value = ap.profile;
+      const srcPath = ap.workspace_path || ap.workspace || ap.path || "";
+      if (srcPath) $("np-path").value = srcPath;
+      $("np-name").select();
+    });
+  }
+  pop.classList.add("open");
+  $("btn-comp-proj").classList.add("open");
+  $("btn-comp-proj").setAttribute("aria-expanded", "true");
+};
 $("btn-close-new-proj").onclick = $("btn-cancel-np").onclick = () => $("modal-new-proj").classList.remove("open");
 $("btn-create-np").onclick = async () => {
   const name = $("np-name").value.trim(), profile = $("np-prof").value, path = $("np-path").value.trim();

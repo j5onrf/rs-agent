@@ -25,5 +25,9 @@
   "font_family": "\"Google Sans Flex\", \"Google Sans\", \"Google Sans Text\"",
   "letter_spacing": "normal",
   "heading_tracking": "-0.015em",
-  "line_height": "1.6"
+  "line_height": "1.6",
+  "sidebar": "detailed",
+  "right_rail": "autohide",
+  "micro_bots": "vector",
+  "brand_bot": "gemini"
 }

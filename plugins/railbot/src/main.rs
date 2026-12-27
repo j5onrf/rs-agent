@@ -541,7 +541,11 @@ fn parse_botpack_json(raw: &str, url: Option<&str>) -> Result<(Value, Option<Str
             .map(|s| s.trim().chars().take(32).collect::<String>())
             .filter(|s| !s.is_empty())
             .unwrap_or_else(|| id.to_string());
-        bots.push(json!({ "id": id, "name": bname, "viewBox": vb, "shell": shell, "eyes": eyes, "crest": crest }));
+        let mut entry = json!({ "id": id, "name": bname, "viewBox": vb, "shell": shell, "eyes": eyes, "crest": crest });
+        if item.get("fade").and_then(|x| x.as_bool()) == Some(true) {
+            entry["fade"] = Value::Bool(true);
+        }
+        bots.push(entry);
     }
     let mut out = json!({ "name": pack_name, "viewBox": default_vb, "bots": bots });
     if let Some(u) = url.filter(|s| !s.trim().is_empty()) {
@@ -1442,8 +1446,6 @@ struct AppRuntime {
     active_clients: AtomicUsize,
     client_seq: AtomicU64,
     http: reqwest::Client,
-    noctalia_catalog: Mutex<Option<Vec<Value>>>,
-    noctalia_registry: Mutex<HashMap<String, Value>>,
     last_model: Mutex<Option<String>>,
     voice_tx: tokio::sync::broadcast::Sender<String>,
     voice_enabled: std::sync::atomic::AtomicBool,
@@ -1483,8 +1485,6 @@ impl AppRuntime {
             active_clients: AtomicUsize::new(0),
             client_seq: AtomicU64::new(0),
             http,
-            noctalia_catalog: Mutex::new(None),
-            noctalia_registry: Mutex::new(HashMap::new()),
             last_model: Mutex::new(None),
             voice_tx,
             voice_enabled: std::sync::atomic::AtomicBool::new(rcfg.voice_enabled),
@@ -2846,198 +2846,6 @@ fn parse_noctalia_live_with_themes(themes_dir: &Path) -> Option<Value> {
         .or_else(|| std::env::var_os("XDG_STATE_HOME").map(|p| PathBuf::from(p).join("noctalia")))
         .unwrap_or_else(|| home.join(".local/state/noctalia"));
     parse_noctalia_live_in_with_themes(&cfg_dir, &state_dir, themes_dir)
-}
-
-fn url_encode_segment(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    for &b in s.as_bytes() {
-        if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~') {
-            out.push(b as char);
-        } else {
-            out.push_str(&format!("%{:02X}", b));
-        }
-    }
-    out
-}
-
-fn palette_slug(name: &str, mode: &str) -> String {
-    let mut base = String::new();
-    let mut prev_dash = true;
-    for ch in name.chars() {
-        let mapped = match ch {
-            'é' | 'è' | 'ê' | 'ë' | 'É' | 'È' | 'Ê' | 'Ë' => Some('e'),
-            c if c.is_ascii_alphanumeric() => Some(c.to_ascii_lowercase()),
-            _ => None,
-        };
-        if let Some(c) = mapped {
-            base.push(c);
-            prev_dash = false;
-        } else if !prev_dash {
-            base.push('-');
-            prev_dash = true;
-        }
-    }
-    while base.ends_with('-') {
-        base.pop();
-    }
-    if base.len() > 40 {
-        base.truncate(40);
-        while base.ends_with('-') {
-            base.pop();
-        }
-    }
-    if base.is_empty() {
-        base = "theme".into();
-    }
-    if mode == "light" {
-        format!("{base}-light")
-    } else {
-        base
-    }
-}
-
-fn preview_from_variant(v: &Value) -> Value {
-    let bg = pick_hex(v, &["surface", "mSurface"]).unwrap_or("#141416");
-    let accent = pick_hex(v, &["primary", "mPrimary"]).unwrap_or("#38bdf8");
-    let cyan = pick_hex(v, &["secondary", "mSecondary", "tertiary", "mTertiary"]).unwrap_or(accent);
-    json!({ "bg": bg, "accent": accent, "cyan": cyan })
-}
-
-async fn fetch_json_ok(http: &reqwest::Client, url: &str) -> Option<Value> {
-    let resp = http.get(url).send().await.ok()?;
-    if !resp.status().is_success() {
-        return None;
-    }
-    resp.json::<Value>().await.ok()
-}
-
-fn builtin_noctalia_list() -> Vec<Value> {
-    BUILTIN_NOCTALIA
-        .iter()
-        .map(|b| {
-            json!({
-                "name": b.name,
-                "base": "Core",
-                "core": true,
-                "slug_dark": palette_slug(b.name, "dark"),
-                "slug_light": palette_slug(b.name, "light"),
-                "dark": b.dark.preview(),
-                "light": b.light.preview()
-            })
-        })
-        .collect()
-}
-
-async fn fetch_community_catalog(app: &AppRuntime, force: bool) -> (Vec<Value>, Option<String>) {
-    if !force {
-        if let Some(ref cached) = *app.noctalia_catalog.lock().await {
-            return (cached.clone(), None);
-        }
-    }
-
-    let remote = match fetch_json_ok(&app.http, "https://api.noctalia.dev/palettes").await {
-        Some(v) => Some(v),
-        None => {
-            fetch_json_ok(
-                &app.http,
-                "https://raw.githubusercontent.com/noctalia-dev/community-palettes/main/registry.json",
-            )
-            .await
-        }
-    };
-
-    let Some(val) = remote else {
-        return (Vec::new(), Some("Offline: could not load community palettes".into()));
-    };
-
-    let mut reg_map = HashMap::new();
-    let arr_opt = val.as_array().or_else(|| val.get("themes").and_then(|t| t.as_array()));
-    let mut community = Vec::new();
-    if let Some(items) = arr_opt {
-        for item in items {
-            let Some(name) = item.get("name").and_then(|x| x.as_str()).filter(|s| !s.is_empty()) else {
-                continue;
-            };
-            if (item.pointer("/dark/mSurface").is_some() || item.pointer("/dark/surface").is_some())
-                && (item.pointer("/dark/mOutline").is_some() || item.pointer("/dark/outline_variant").is_some())
-            {
-                reg_map.insert(name.to_string(), item.clone());
-            }
-            let base = item.get("base").and_then(|x| x.as_str()).unwrap_or("Community");
-            let dark = item.get("dark").map(preview_from_variant).unwrap_or_else(|| json!({}));
-            let light = item.get("light").map(preview_from_variant).unwrap_or_else(|| json!({}));
-            community.push(json!({
-                "name": name,
-                "base": base,
-                "core": false,
-                "slug_dark": palette_slug(name, "dark"),
-                "slug_light": palette_slug(name, "light"),
-                "dark": dark,
-                "light": light
-            }));
-        }
-    }
-    community.sort_by(|a, b| a["name"].as_str().cmp(&b["name"].as_str()));
-    if !reg_map.is_empty() {
-        *app.noctalia_registry.lock().await = reg_map;
-    }
-    *app.noctalia_catalog.lock().await = Some(community.clone());
-    (community, None)
-}
-
-async fn install_noctalia_theme(app: &AppRuntime, name: &str, mode: &str) -> Result<Value> {
-    let name = name.trim();
-    if name.is_empty() || name.len() > 80 {
-        anyhow::bail!("Invalid palette name");
-    }
-    let norm_mode = if mode.eq_ignore_ascii_case("light") { "light" } else { "dark" };
-
-    let variant_val = if let Some(b) = BUILTIN_NOCTALIA.iter().find(|p| p.name.eq_ignore_ascii_case(name)) {
-        if norm_mode == "light" {
-            b.light.to_variant_json()
-        } else {
-            b.dark.to_variant_json()
-        }
-    } else {
-        let enc = url_encode_segment(name);
-        let cached = app.noctalia_registry.lock().await.get(name).cloned();
-        let palette = match cached {
-            Some(v) => Some(v),
-            None => {
-                let u1 = format!("https://api.noctalia.dev/palette/{enc}");
-                let u2 = format!("https://raw.githubusercontent.com/noctalia-dev/community-palettes/main/{enc}/{enc}.json");
-                match fetch_json_ok(&app.http, &u1).await {
-                    Some(v) => Some(v),
-                    None => match fetch_json_ok(&app.http, &u2).await {
-                        Some(v) => Some(v),
-                        None => {
-                            let reg = fetch_json_ok(&app.http, "https://raw.githubusercontent.com/noctalia-dev/community-palettes/main/registry.json").await;
-                            reg.and_then(|r| {
-                                r.get("themes")?
-                                    .as_array()?
-                                    .iter()
-                                    .find(|t| t.get("name").and_then(|x| x.as_str()) == Some(name))
-                                    .cloned()
-                            })
-                        }
-                    },
-                }
-            }
-        }
-        .ok_or_else(|| anyhow::anyhow!("Could not fetch palette '{name}'"))?;
-
-        palette.get(norm_mode).cloned().ok_or_else(|| anyhow::anyhow!("Palette '{name}' has no {norm_mode} variant"))?
-    };
-
-    let theme = map_noctalia_variant(name, norm_mode, &variant_val)
-        .ok_or_else(|| anyhow::anyhow!("Palette '{name}' missing required colors"))?;
-    let slug = palette_slug(name, norm_mode);
-    if !is_valid_slug(&slug) {
-        anyhow::bail!("Invalid generated theme slug");
-    }
-    let path = app.root.join("plugins/railbot/themes").join(format!("{slug}.json"));
-    atomic_write(&path, &(serde_json::to_string_pretty(&theme)? + "\n"))?;
-    Ok(json!({ "id": format!("custom:{slug}"), "slug": slug, "theme": theme }))
 }
 
 fn delete_custom_theme(themes_dir: &Path, id: &str) -> Result<()> {
@@ -4875,22 +4683,6 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
         return write_http_json(&mut stream, 200, &json!({ "themes": out })).await;
     }
 
-    if method == "GET" && path == "/api/noctalia/catalog" {
-        let force = query.split('&').any(|p| p == "refresh=1");
-        let scope = query.split('&').find_map(|p| p.strip_prefix("scope=")).unwrap_or("all");
-        let (palettes, warning) = match scope {
-            "core" => (builtin_noctalia_list(), None),
-            "community" => fetch_community_catalog(&app, force).await,
-            _ => {
-                let mut all = builtin_noctalia_list();
-                let (comm, warn) = fetch_community_catalog(&app, force).await;
-                all.extend(comm);
-                (all, warn)
-            }
-        };
-        return write_http_json(&mut stream, 200, &json!({ "palettes": palettes, "warning": warning })).await;
-    }
-
     if method == "GET" && path == "/api/fs/dirs" {
         let raw_p = query.split('&').find_map(|p| p.strip_prefix("path=")).map(url_decode).unwrap_or_default();
         let allow_dot_config = query.split('&').any(|p| p == "extra=1");
@@ -5467,15 +5259,6 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
             let _ = fs::remove_file(&bp);
         }
         return write_http_json(&mut stream, 200, &json!({ "ok": true })).await;
-    }
-
-    if method == "POST" && path == "/api/noctalia/install" {
-        let name = payload.get("name").and_then(|v| v.as_str()).unwrap_or("");
-        let mode = payload.get("mode").and_then(|v| v.as_str()).unwrap_or("dark");
-        return match install_noctalia_theme(&app, name, mode).await {
-            Ok(res) => write_http_json(&mut stream, 200, &res).await,
-            Err(e) => write_http_err(&mut stream, 400, &e.to_string()).await,
-        };
     }
 
     if method == "POST" && path == "/api/themes/delete" {
@@ -8478,21 +8261,12 @@ mod tests {
         fs::create_dir_all(&tmp).unwrap();
         fs::write(tmp.join("claude.json"), "{}").unwrap();
 
-        assert_eq!(palette_slug("Rosé Pine", "dark"), "rose-pine");
-        assert_eq!(palette_slug("Catppuccin Mocha", "light"), "catppuccin-mocha-light");
         assert!(delete_custom_theme(&tmp, "omarchy").is_err());
         assert!(delete_custom_theme(&tmp, "noctalia").is_err());
         assert!(delete_custom_theme(&tmp, "custom:../claude").is_err());
         delete_custom_theme(&tmp, "custom:claude").unwrap();
         assert!(!tmp.join("claude.json").exists());
         let _ = fs::remove_dir_all(&tmp);
-    }
-
-    #[test]
-    fn test_builtin_noctalia_list_is_core_and_offline() {
-        let list = builtin_noctalia_list();
-        assert_eq!(list.len(), BUILTIN_NOCTALIA.len());
-        assert!(list.iter().all(|v| v["core"] == true && v["base"] == "Core"));
     }
 
     #[test]

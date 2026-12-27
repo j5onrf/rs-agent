@@ -25,5 +25,12 @@
   "font_family": "\"Anthropic Sans\", \"Styrene B\", \"Plus Jakarta Sans\"",
   "letter_spacing": "-0.008em",
   "heading_tracking": "-0.02em",
-  "line_height": "1.62"
+  "greeting_font": "\"anthropic-serif\", \"Anthropic Serif\", \"Source Serif 4\", \"Newsreader\", \"Noto Serif\", Georgia, serif",
+  "greeting_weight": 300,
+  "line_height": "1.62",
+  "composer_mode": "compact",
+  "micro_bots": "bot",
+  "brand_bot": "claude",
+  "sidebar": "compact",
+  "right_rail": "autohide"
 }

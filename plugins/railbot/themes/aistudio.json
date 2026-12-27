@@ -32,5 +32,8 @@
   "active_bg": "#2a2a2a",
   "active_border": "transparent",
   "sidebar_border": "#242425",
-  "active_radius": "12px"
+  "active_radius": "12px",
+  "sidebar": "detailed",
+  "right_rail": "open",
+  "micro_bots": "vector"
 }

@@ -25,5 +25,9 @@
   "font_family": "\"pplxSans\", \"Figtree\", \"FK Grotesk\"",
   "letter_spacing": "-0.005em",
   "heading_tracking": "-0.018em",
-  "line_height": "1.58"
+  "line_height": "1.58",
+  "sidebar": "detailed",
+  "right_rail": "autohide",
+  "micro_bots": "vector",
+  "brand_bot": "perplexity"
 }

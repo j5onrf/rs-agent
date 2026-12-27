@@ -22,8 +22,12 @@
   "active_bg": "#2f2f2f",
   "active_border": "transparent",
   "chat_bubble": false,
-  "font_family": "\"Söhne\", \"OpenAI Sans\", \"DM Sans\"",
+  "font_family": "\"S\u00f6hne\", \"OpenAI Sans\", \"DM Sans\"",
   "letter_spacing": "-0.01em",
   "heading_tracking": "-0.02em",
-  "line_height": "1.6"
+  "line_height": "1.6",
+  "sidebar": "detailed",
+  "right_rail": "autohide",
+  "micro_bots": "vector",
+  "brand_bot": "openai"
 }
