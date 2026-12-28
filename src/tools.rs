@@ -287,7 +287,7 @@ struct SubagentDepthGuard;
 impl SubagentDepthGuard {
     fn enter() -> Option<Self> {
         SUBAGENT_DEPTH
-            .fetch_update(std::sync::atomic::Ordering::SeqCst, std::sync::atomic::Ordering::SeqCst, |d| {
+            .try_update(std::sync::atomic::Ordering::SeqCst, std::sync::atomic::Ordering::SeqCst, |d| {
                 if d < 1 {
                     Some(d + 1)
                 } else {

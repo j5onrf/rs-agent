@@ -61,7 +61,8 @@ impl ReasoningSetting {
             let m = model.to_lowercase();
             let no_minimal =
                 m.contains("gemini-4") || m.contains("gemini-3.8") || m.contains("gemini-3.7") || m.contains("-pro");
-            let no_none = m.contains("gemini-3") || m.contains("gemini-4") || m.contains("pro");
+            let no_none =
+                m.contains("gemini-3") || m.contains("gemini-4") || m.contains("gemini-helium") || m.contains("pro");
             if no_minimal && matches!(raw, "none" | "minimal") {
                 return "low".to_string();
             }
@@ -69,7 +70,8 @@ impl ReasoningSetting {
                 return "minimal".to_string();
             }
             if matches!(raw, "xhigh" | "max") {
-                return if m.contains("gemini-4-hydrogen") { "xhigh" } else { "high" }.to_string();
+                return if m.contains("gemini-4-hydrogen") || m.contains("gemini-helium") { "xhigh" } else { "high" }
+                    .to_string();
             }
         }
         raw.to_string()
@@ -1192,6 +1194,8 @@ mod tests {
         assert_eq!(ReasoningSetting::Tier("xhigh".into()).to_cloud_tier(true, "gemini-3.5-flash-lite"), "high");
         assert_eq!(ReasoningSetting::Tier("xhigh".into()).to_cloud_tier(true, "gemini-4-hydrogen"), "xhigh");
         assert_eq!(ReasoningSetting::Tier("none".into()).to_cloud_tier(true, "gemini-4-hydrogen"), "low");
+        assert_eq!(ReasoningSetting::Tokens(0).to_cloud_tier(true, "gemini-helium"), "minimal");
+        assert_eq!(ReasoningSetting::Tier("xhigh".into()).to_cloud_tier(true, "gemini-helium"), "xhigh");
     }
 
     #[test]
