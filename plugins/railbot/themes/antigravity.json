@@ -35,6 +35,5 @@
   "micro_bots": "bot",
   "brand_bot": "antigravity-fade",
   "sidebar": "compact",
-  "right_rail": "autohide",
-  "composer_project_bar": true
+  "right_rail": "autohide"
 }

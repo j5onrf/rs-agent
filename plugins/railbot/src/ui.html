@@ -103,7 +103,7 @@
   .dsp-sig.review { color: var(--warn-text); }
   .dsp-sig.queued { color: var(--accent); }
   .dsp-sig.done { color: var(--dim); }
-  .dsp-title { min-width: 0; font-weight: 400; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dsp-title { min-width: 0; font-weight: 600; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .dsp-sub { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .dsp-acts { display: flex; align-items: center; gap: 5px; flex-shrink: 0; font-family: var(--mono); font-size: 11px; }
   .dsp-edit { padding: 10px 12px 12px; background: var(--panel); border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
@@ -208,7 +208,7 @@
   @keyframes upd-pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.75); } }
   .upd-tip { display: none; position: absolute; left: 8px; right: 8px; bottom: calc(100% + 6px); padding: 9px 10px; border-radius: 10px; background: var(--card); border: 1px solid var(--border); box-shadow: 0 10px 26px rgba(0, 0, 0, .42); font-size: 11px; line-height: 1.4; color: var(--text); z-index: 60; pointer-events: none; }
   .upd-wrap:hover .upd-tip.ready, .upd-wrap:focus-within .upd-tip.ready { display: block; }
-  .upd-tip-title { font-weight: 400; margin-bottom: 3px; color: var(--text); }
+  .upd-tip-title { font-weight: 600; margin-bottom: 3px; color: var(--text); }
   .upd-tip-sub { color: var(--muted); white-space: pre-wrap; word-break: break-word; max-height: 110px; overflow: hidden; }
   .upd-tip-warn { margin-top: 5px; color: var(--err-text); font-weight: 400; }
   .proj-item { padding: 5px 8px; border-radius: var(--active-radius, 6px); cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 3px; border: 1px solid transparent; }
@@ -291,7 +291,7 @@
   .lbl-chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 6px; font-size: 12px; border: 1px solid var(--border); background: var(--card); color: var(--text); }
   .lbl-name { cursor: pointer; }
   .lbl-name:hover { color: var(--accent); }
-  .ph-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 400; color: var(--text); }
+  .ph-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 600; color: var(--text); }
   .ph-row { color: var(--muted); display: flex; justify-content: space-between; gap: 10px; }
 
   /* Right Sidebar 2-Pane Split: Files + [Actions | Memory] */
@@ -337,7 +337,7 @@
   .act-list { flex: 1; overflow-y: auto; padding: 6px 8px; display: flex; flex-direction: column; gap: 5px; }
   .task-box { border: 1px solid var(--border); background: color-mix(in srgb, var(--accent) 7%, var(--card)); border-radius: 10px; padding: 7px 9px; display: flex; flex-direction: column; gap: 4px; }
   .task-box-head { display: flex; justify-content: space-between; align-items: center; }
-  .task-box-title { font-size: 11px; font-weight: 400; color: var(--accent); }
+  .task-box-title { font-size: 11px; font-weight: 600; color: var(--accent); }
   .task-box-body { font-size: 11px; color: var(--muted); line-height: 1.4; white-space: pre-wrap; max-height: 90px; overflow-y: auto; font-family: var(--mono); }
   .act-row { padding: 6px 8px; border-radius: 6px; display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer; border: 1px solid transparent; background: transparent; transition: background .12s; min-width: 0; }
   .act-row:hover { background: var(--hover); }
@@ -555,7 +555,7 @@
   .bullet { display: none; }
   .tool-title .bullet { margin-top: 0; }
   .ans-body { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-  .ans-body h2, .ans-body h3, .ans-body h4 { margin: 14px 0 6px; font-weight: 400; line-height: 1.3; letter-spacing: var(--heading-tracking, -0.015em); color: var(--text); text-wrap: balance; }
+  .ans-body h2, .ans-body h3, .ans-body h4 { margin: 14px 0 6px; font-weight: 600; line-height: 1.3; letter-spacing: var(--heading-tracking, -0.015em); color: var(--text); text-wrap: balance; }
   .ans-body > :first-child { margin-top: 0; }
   .ans-body h2 { font-size: 15px; } .ans-body h3 { font-size: 14px; } .ans-body h4 { font-size: 13px; }
   .ans-body p { margin: 0 0 10px; }
@@ -695,7 +695,7 @@
 
   /* Security Gate Card */
   .gate-card { border: 1px solid var(--warn-border); background: var(--warn-bg); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
-  .gate-title { color: var(--warn-text); font-weight: 400; font-size: 12px; }
+  .gate-title { color: var(--warn-text); font-weight: 600; font-size: 12px; }
   .gate-cmd { font-family: var(--mono); font-size: 12px; background: var(--bg); padding: 6px 8px; border-radius: 5px; border: 1px solid var(--border); overflow-x: auto; }
   .gate-actions { display: flex; gap: 8px; }
 
@@ -703,17 +703,6 @@
   .composer-wrap { position: absolute; left: 0; right: 10px; bottom: 0; z-index: 6; padding: 10px 14px 16px 24px; background: var(--bg); }
   .composer { position: relative; max-width: var(--chat-max-w, 820px); margin: 0 auto; background: var(--card); border: 1px solid var(--comp-border, color-mix(in srgb, var(--border) 82%, transparent)); border-radius: var(--comp-radius, 12px); padding: 11px 13px 10px; display: flex; flex-direction: column; gap: 6px; transition: border-color .15s, box-shadow .15s; z-index: 1; contain: layout style; }
   .composer:focus-within { border-color: var(--comp-focus-border, color-mix(in srgb, var(--accent) 52%, var(--border))); box-shadow: var(--comp-focus-shadow, 0 0 0 3px color-mix(in srgb, var(--accent) 11%, transparent)); }
-  .comp-shell { max-width: var(--chat-max-w, 820px); margin: 0 auto; position: relative; }
-  body:not(.comp-proj-bar) .comp-proj-wrap { display: none; }
-  body.comp-proj-bar .comp-shell { background: var(--code-bg); border: 1px solid var(--border); border-radius: calc(var(--comp-radius, 12px) + 4px); }
-  body.comp-proj-bar .comp-proj-wrap { display: block; position: relative; padding: 4px 8px; }
-  body.comp-proj-bar .comp-proj-btn { display: inline-flex; align-items: center; gap: 5px; background: transparent; border: none; padding: 3px 10px; color: var(--muted); font: inherit; font-size: 12.5px; font-weight: 400; cursor: pointer; border-radius: 999px; transition: background .12s, color .12s; }
-  body.comp-proj-bar .comp-proj-btn:hover, body.comp-proj-bar .comp-proj-btn.open { background: var(--hover); color: var(--text); }
-  body.comp-proj-bar .comp-proj-btn .chev { width: 11px; height: 11px; opacity: 0.7; transition: transform .12s; }
-  body.comp-proj-bar .comp-proj-btn.open .chev { transform: rotate(180deg); }
-  body.comp-proj-bar #pop-comp-proj { left: 8px; bottom: calc(100% + 4px); min-width: 196px; background: var(--panel); border-color: var(--border); border-radius: var(--comp-radius, 12px); padding: 5px; }
-  body.comp-proj-bar #pop-comp-proj button { color: var(--text); font-size: 12.5px; padding: 7px 10px; }
-  body.comp-proj-bar .composer { max-width: none; width: calc(100% + 2px); margin: 0 -1px -1px; }
   .img-strip { display: none; gap: 6px; flex-wrap: wrap; }
   .img-strip.open { display: flex; }
   .img-thumb { position: relative; width: 44px; height: 44px; border-radius: 6px; border: 1px solid var(--border); overflow: hidden; background: var(--bg); }
@@ -782,10 +771,10 @@
   .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.68); display: none; align-items: center; justify-content: center; z-index: 50; }
   .modal-backdrop.open { display: flex; }
   .modal { width: 760px; max-width: calc(94vw / var(--zoom, 1)); height: 540px; max-height: calc(88vh / var(--zoom, 1)); background: var(--panel); border: 1px solid var(--modal-border, var(--border)); border-radius: 12px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,.6); contain: layout style; }
-  .modal-head { padding: 12px 16px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; font-weight: 400; }
+  .modal-head { padding: 12px 16px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; font-weight: 600; }
   #modal-bot .modal-head, #modal-file .modal-head, #modal-actions .modal-head { border-bottom: none; }
   #modal-settings .modal { flex-direction: row; }
-  .set-head { padding: 4px 10px 8px; display: flex; align-items: center; gap: 8px; font-weight: 400; }
+  .set-head { padding: 4px 10px 8px; display: flex; align-items: center; gap: 8px; font-weight: 600; }
   .set-top { position: relative; padding: 10px 14px 10px; display: flex; justify-content: flex-end; flex-shrink: 0; }
   .set-main { flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; }
   body.stream-fade .set-top::after { content: ""; position: absolute; top: 100%; left: 0; right: 10px; height: 16px; background: linear-gradient(to bottom, var(--panel) 0%, color-mix(in srgb, var(--panel) 65%, transparent) 45%, transparent 100%); pointer-events: none; z-index: 5; }
@@ -799,7 +788,7 @@
   .modal-pane { flex: 1; padding: 18px 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
   .setting-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; background: transparent; border: 1px solid var(--border); border-radius: 12px; gap: 12px; transition: background .12s, border-color .12s; }
   .setting-row:hover { background: var(--card); border-color: color-mix(in srgb, var(--text) 14%, var(--border)); }
-  .setting-row strong { font-weight: 400; }
+  .setting-row strong { font-weight: 600; }
   .setting-row select, .comp-select { background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; font: inherit; font-size: 12px; color: var(--text); outline: none; cursor: pointer; transition: border-color .12s, background .12s; }
   .setting-row select:hover, .comp-select:hover { background: var(--hover); border-color: color-mix(in srgb, var(--text) 18%, var(--border)); }
   .setting-row select:focus, .comp-select:focus { border-color: var(--accent); }
@@ -921,17 +910,12 @@
       <div class="stream-rail" id="stream-rail" role="navigation" aria-label="Conversation markers"><div class="stream-rail-cap" id="stream-rail-cap"></div></div>
       <div class="stream" id="stream">
         <div class="empty-state" id="empty-state">
-          <div style="font-size:16px;color:var(--text);font-weight:400;margin-bottom:6px;">Ready</div>
+          <div style="font-size:16px;color:var(--text);font-weight:600;margin-bottom:6px;">Ready</div>
           <div>Loading workspace...</div>
         </div>
       </div>
 
       <div class="composer-wrap">
-        <div class="comp-shell">
-          <div class="comp-proj-wrap pop-wrap">
-            <button type="button" class="comp-proj-btn" id="btn-comp-proj" aria-haspopup="menu" aria-expanded="false"><span id="comp-proj-name">—</span><svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4.5 6.5L8 10l3.5-3.5"/></svg></button>
-            <div class="pop" id="pop-comp-proj" role="menu"></div>
-          </div>
           <div class="composer">
           <div class="ac-pop" id="ac-pop"></div>
           <input type="file" id="img-file" multiple hidden />
@@ -960,7 +944,6 @@
             </div>
           </div>
           </div>
-        </div>
       </div>
     </section>
 
@@ -1217,7 +1200,7 @@
         <div style="display:flex;align-items:center;gap:10px;">
           <span id="mb-cur" style="width:34px;height:34px;border-radius:8px;background:var(--card);border:1px solid var(--border);display:inline-flex;align-items:center;justify-content:center;"></span>
           <div>
-            <div style="font-weight:400;font-size:12.5px;" id="mb-proj">—</div>
+            <div style="font-weight:600;font-size:12.5px;" id="mb-proj">—</div>
             <div class="muted" id="mb-sub">Pick a RailBot</div>
           </div>
         </div>
@@ -1234,7 +1217,7 @@
       <div class="bot-grid" id="mb-grid"></div>
       <div style="display:flex;flex-direction:column;gap:6px;padding-top:6px;">
         <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;">
-          <span style="font-weight:400;font-size:12px;">Bot Pack</span>
+          <span style="font-weight:600;font-size:12px;">Bot Pack</span>
           <span class="muted" id="mb-pack-name">None installed</span>
         </div>
         <div style="display:flex;gap:6px;">
@@ -1247,7 +1230,7 @@
       </div>
       <div id="mb-collab-sec" style="display:none;flex-direction:column;gap:6px;padding-top:6px;">
         <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;">
-          <span style="font-weight:400;font-size:12px;">Can auto-call</span>
+          <span style="font-weight:600;font-size:12px;">Can auto-call</span>
           <span class="muted">Sibling bots for call_bot &amp; Actions</span>
         </div>
         <div id="mb-collabs" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
@@ -1272,7 +1255,7 @@
       <div class="call-targets" id="call-targets"></div>
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
         <div>
-          <div style="font-weight:400;font-size:12px;">Context</div>
+          <div style="font-weight:600;font-size:12px;">Context</div>
           <div class="muted" id="call-mode-hint">Sends caller's last turn + your prompt</div>
         </div>
         <div class="rs-tabs" style="flex-shrink:0;">
@@ -1358,7 +1341,6 @@ const DEFAULT_APPEARANCE = {
   rightRail: "auto",
   streamResponse: true,
   compactComposer: "auto",
-  composerProjBar: "auto",
   hudPills: "auto",
   chatWidth: "auto",
   greeting: "auto",
@@ -1463,7 +1445,6 @@ function brandMarkSvg(c, ap, size = 17) {
 }
 
 const normCc = (v) => (v === true || v === "compact" || v === "on") ? "on" : (v === "off" || v === "full" ? "off" : "auto");
-const normPb = (v) => (v === true || v === "on") ? "on" : (v === false || v === "off" ? "off" : "auto");
 const normHp = (v) => (v === "square" || v === "sq" || v === "soft") ? "square" : ((v === "round" || v === "on" || v === true || v === "pills") ? "round" : (v === false || v === "off" || v === "flat" ? "off" : "auto"));
 const normLr = (v) => (v === "autohide" || v === "always" || v === "auto") ? v : "off";
 const normSi = (v) => (v === "on" || v === "off") ? v : "auto";
@@ -1527,8 +1508,6 @@ function applyAppearance(next) {
   document.body.classList.toggle("sb-tree", sbEff === "tree");
   const si = normSi(cfg.sidebarIcons);
   document.body.classList.toggle("no-sb-icons", si === "off" || (si === "auto" && t?.sidebar_icons === false));
-  const pbMode = normPb(cfg.composerProjBar);
-  document.body.classList.toggle("comp-proj-bar", pbMode === "on" || (pbMode === "auto" && t?.composer_project_bar === true));
   const hpUser = normHp(cfg.hudPills);
   const themeHp = t?.hud_pills;
   const hpMode = hpUser === "auto" ? (themeHp === "round" ? "round" : ((themeHp === false || themeHp === "off" || themeHp === "flat") ? "off" : "square")) : hpUser;
@@ -1816,8 +1795,7 @@ async function api(path, body) {
 function closeReasoningPop() {
   $("pop-reasoning")?.classList.remove("open");
   $("pop-sec")?.classList.remove("open");
-  $("pop-comp-proj")?.classList.remove("open");
-  for (const id of ["btn-reasoning-pill", "btn-sec-pill", "btn-comp-proj"]) {
+  for (const id of ["btn-reasoning-pill", "btn-sec-pill"]) {
     const b = $(id);
     if (b) { b.classList.remove("open"); b.setAttribute("aria-expanded", "false"); }
   }
@@ -2201,7 +2179,6 @@ function renderTopbarProfile(ap) {
   const projHtml = `<strong>${esc(dispName)}</strong>`;
   $("tb-proj").innerHTML = projHtml;
   $("tb-proj-mini").innerHTML = projHtml;
-  if ($("comp-proj-name")) $("comp-proj-name").textContent = dispName;
   const tp = $("tb-profile");
   tp.innerHTML = "";
   for (const t of hudParts) {
@@ -4020,7 +3997,7 @@ function renderModalTab() {
   const pane = $("modal-pane");
   pane.innerHTML = "";
   if (ACTIVE_TAB === "providers") {
-    pane.innerHTML = `<div style="font-weight:400">Providers & Runtime Governors</div><div class="muted">Click a configured .env slot to activate, or disable all to use Local :8080. API keys stay strictly server-side.</div>`;
+    pane.innerHTML = `<div style="font-weight:600">Providers & Runtime Governors</div><div class="muted">Click a configured .env slot to activate, or disable all to use Local :8080. API keys stay strictly server-side.</div>`;
     for (const s of STATE.providers) {
       const models = String(s.model || "").split(",").map((x) => x.trim()).filter(Boolean);
       const row = document.createElement("div");
@@ -4094,7 +4071,7 @@ function renderModalTab() {
 
     const head = document.createElement("div");
     head.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;";
-    head.innerHTML = `<div><div style="font-weight:400">Projects (${shownCount}/${STATE.projects.length} shown)</div><div class="muted">Filter sidebar by group or toggle workspace visibility.</div></div>
+    head.innerHTML = `<div><div style="font-weight:600">Projects (${shownCount}/${STATE.projects.length} shown)</div><div class="muted">Filter sidebar by group or toggle workspace visibility.</div></div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;">
         <button type="button" class="btn btn-primary btn-sm" id="btn-proj-new">+ New Project</button>
         <button class="btn btn-sm" id="btn-proj-show-all">Show All</button>
@@ -4609,7 +4586,7 @@ function renderModalTab() {
     const ap = STATE.active_project;
     const locked = ap.name === "chat";
     const botOn = isBotMode();
-    pane.innerHTML = `<div style="font-weight:400">Workspace Profile</div><div class="muted">${locked ? "The base <code>chat</code> workspace is locked to the <code>chat</code> profile." : "Select which profile in <code>profiles/*.md</code> drives the active project."}</div>`;
+    pane.innerHTML = `<div style="font-weight:600">Workspace Profile</div><div class="muted">${locked ? "The base <code>chat</code> workspace is locked to the <code>chat</code> profile." : "Select which profile in <code>profiles/*.md</code> drives the active project."}</div>`;
     const botRow = document.createElement("div");
     botRow.className = "setting-row";
     botRow.innerHTML = `<div><strong>Peer Bots (/call)</strong><div class="muted">Enable multi-agent consultation, /call commands, and collaborator links</div></div>
@@ -4720,7 +4697,7 @@ function renderModalTab() {
     pane.appendChild(fmBox);
   } else if (ACTIVE_TAB === "skills") {
     const active = STATE.active_project.active_skills || [];
-    pane.innerHTML = `<div><div style="font-weight:400">Skills (${active.length} active)</div><div class="muted">Attached skills are injected into the system prompt for the next turn.</div></div><input class="skills-filter" id="modal-skills-filter" placeholder="Filter skills..." value="${esc(skillFilter)}" /><div id="modal-skills-list" style="display:flex;flex-direction:column;gap:8px;"></div>`;
+    pane.innerHTML = `<div><div style="font-weight:600">Skills (${active.length} active)</div><div class="muted">Attached skills are injected into the system prompt for the next turn.</div></div><input class="skills-filter" id="modal-skills-filter" placeholder="Filter skills..." value="${esc(skillFilter)}" /><div id="modal-skills-list" style="display:flex;flex-direction:column;gap:8px;"></div>`;
     const drawSkillsList = () => {
       const list = $("modal-skills-list");
       const q = skillFilter.trim().toLowerCase();
@@ -4743,7 +4720,7 @@ function renderModalTab() {
     drawSkillsList();
     $("modal-skills-filter").oninput = (e) => { skillFilter = e.target.value; drawSkillsList(); };
   } else if (ACTIVE_TAB === "commands") {
-    pane.innerHTML = `<div style="font-weight:400">Slash Commands</div><div class="muted">Type <code>/</code> in the composer or run an action below.</div>`;
+    pane.innerHTML = `<div style="font-weight:600">Slash Commands</div><div class="muted">Type <code>/</code> in the composer or run an action below.</div>`;
     for (const c of SLASH_CMDS.filter((x) => isBotMode() || x.cmd !== "/call")) {
       const row = document.createElement("div");
       row.className = "setting-row";
@@ -4776,7 +4753,7 @@ function renderModalTab() {
       }
       return lines.join("\n");
     };
-    pane.innerHTML = `<div style="font-weight:400">MCP Servers (plugins/mcp/servers.json)</div><div class="muted">${canToggle ? `Toggle updates <code>mcp:</code> in <code>profiles/${esc(apProf)}.md</code>.` : "Select an agent profile to attach MCP servers."}</div>`;
+    pane.innerHTML = `<div style="font-weight:600">MCP Servers (plugins/mcp/servers.json)</div><div class="muted">${canToggle ? `Toggle updates <code>mcp:</code> in <code>profiles/${esc(apProf)}.md</code>.` : "Select an agent profile to attach MCP servers."}</div>`;
     for (const m of STATE.mcp_servers) {
       const on = canToggle && activeMcp.includes(m.name);
       const row = document.createElement("div");
@@ -4817,7 +4794,7 @@ function renderModalTab() {
       await loadState();
     };
   } else if (ACTIVE_TAB === "local") {
-    pane.innerHTML = `<div style="font-weight:400">Local Models</div>
+    pane.innerHTML = `<div style="font-weight:600">Local Models</div>
       <div class="muted">Set local server port (<code>.env</code>), pick models from any OpenAI-compatible router (<code>llama-server --models-dir</code>, Ollama, LM Studio), or link a custom script.</div>
       <div id="loc-settings-body" style="display:flex;flex-direction:column;gap:10px;"><div class="muted">Loading local status...</div></div>`;
     renderLocalTab();
@@ -4852,7 +4829,7 @@ function renderModalTab() {
     pane.innerHTML = "";
     const thHead = document.createElement("div");
     thHead.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:8px;";
-    thHead.innerHTML = `<div><div style="font-weight:400">Themes</div><div class="muted">Custom <code>themes/*.json</code></div></div><div style="display:flex;gap:6px;"><button class="btn btn-sm" id="btn-reload-themes">Reload</button></div>`;
+    thHead.innerHTML = `<div><div style="font-weight:600">Themes</div><div class="muted">Custom <code>themes/*.json</code></div></div><div style="display:flex;gap:6px;"><button class="btn btn-sm" id="btn-reload-themes">Reload</button></div>`;
     pane.appendChild(thHead);
     $("btn-reload-themes").onclick = async () => { await loadState(); applyAppearance(); renderModalTab(); };
 
@@ -4884,7 +4861,6 @@ function renderModalTab() {
       && normLr(ap.rightRail) === DEFAULT_APPEARANCE.rightRail
       && (ap.streamResponse !== false) === DEFAULT_APPEARANCE.streamResponse
       && normCc(ap.compactComposer) === DEFAULT_APPEARANCE.compactComposer
-      && normPb(ap.composerProjBar) === DEFAULT_APPEARANCE.composerProjBar
       && normHp(ap.hudPills) === DEFAULT_APPEARANCE.hudPills
       && normCw(ap.chatWidth) === DEFAULT_APPEARANCE.chatWidth
       && normGr(ap.greeting) === DEFAULT_APPEARANCE.greeting
@@ -4894,17 +4870,17 @@ function renderModalTab() {
       && normSi(ap.sidebarIcons) === DEFAULT_APPEARANCE.sidebarIcons;
     const ctrlHead = document.createElement("div");
     ctrlHead.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:2px;";
-    ctrlHead.innerHTML = `<div><div style="font-weight:400">Interface &amp; Layout</div><div class="muted">Fonts, logo, RailBot style, and sidebar density</div></div><button class="btn btn-sm" id="btn-reset-appearance" ${isApDef ? "disabled" : ""}>↺ Reset defaults</button>`;
+    ctrlHead.innerHTML = `<div><div style="font-weight:600">Interface &amp; Layout</div><div class="muted">Fonts, logo, RailBot style, and sidebar density</div></div><button class="btn btn-sm" id="btn-reset-appearance" ${isApDef ? "disabled" : ""}>↺ Reset defaults</button>`;
     pane.appendChild(ctrlHead);
     $("btn-reset-appearance").onclick = async () => {
-      const { uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, brandBot, brandBots, botAnim, sidebarMode, showThink, compactSteps, stepSweep, showAttach, showMic, voiceAutoSend, scrollbar, streamFade, hideTopbar, leftRail, rightRail, streamResponse, compactComposer, composerProjBar, hudPills, chatWidth, greeting, zoom, corners, diffView, sidebarIcons } = DEFAULT_APPEARANCE;
+      const { uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, brandBot, brandBots, botAnim, sidebarMode, showThink, compactSteps, stepSweep, showAttach, showMic, voiceAutoSend, scrollbar, streamFade, hideTopbar, leftRail, rightRail, streamResponse, compactComposer, hudPills, chatWidth, greeting, zoom, corners, diffView, sidebarIcons } = DEFAULT_APPEARANCE;
       const curT = resolveTheme(getAppearance());
       const uiPatch = { bot_mode: false };
       if (curT?.right_rail === "open" || curT?.right_rail === "full") uiPatch.show_right_panel = true;
       else if (curT?.right_rail === "autohide" || curT?.right_rail === "always") uiPatch.show_right_panel = false;
       window.__rbRightTheme = "";
       if ($("sidebar-left")?.classList.contains("hidden")) $("btn-toggle-proj")?.click();
-      applyAppearance({ uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, brandBot, brandBots, botAnim, sidebarMode, showThink, compactSteps, stepSweep, showAttach, showMic, voiceAutoSend, scrollbar, streamFade, hideTopbar, leftRail, rightRail, streamResponse, compactComposer, composerProjBar, hudPills, chatWidth, greeting, zoom, corners, diffView, sidebarIcons });
+      applyAppearance({ uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, brandBot, brandBots, botAnim, sidebarMode, showThink, compactSteps, stepSweep, showAttach, showMic, voiceAutoSend, scrollbar, streamFade, hideTopbar, leftRail, rightRail, streamResponse, compactComposer, hudPills, chatWidth, greeting, zoom, corners, diffView, sidebarIcons });
       try { await api("/api/settings/ui", uiPatch); } catch {}
       await loadState();
     };
@@ -4952,7 +4928,7 @@ function renderModalTab() {
     $("btn-zoom-in").onclick = () => { applyAppearance({ zoom: Math.min(160, curZoom + 10) }); renderModalTab(); };
     $("btn-zoom-reset").onclick = () => { applyAppearance({ zoom: 100 }); renderModalTab(); };
 
-    const curCw = normCw(ap.chatWidth), curCc = normCc(ap.compactComposer), curPb = normPb(ap.composerProjBar), curHp = normHp(ap.hudPills), curGr = normGr(ap.greeting), curCr = normCr(ap.corners);
+    const curCw = normCw(ap.chatWidth), curCc = normCc(ap.compactComposer), curHp = normHp(ap.hudPills), curGr = normGr(ap.greeting), curCr = normCr(ap.corners);
     const layRow = document.createElement("div");
     layRow.className = "setting-row";
     layRow.innerHTML = `<div><strong>Layout</strong><div class="muted">Chat width, composer bar, pills, and greeting</div></div>
@@ -4975,11 +4951,6 @@ function renderModalTab() {
           <option value="off" ${curCc==="off"?"selected":""}>Composer: Full</option>
           <option value="on" ${curCc==="on"?"selected":""}>Composer: Compact</option>
         </select>
-        <select id="ap-comp-proj-bar" class="comp-select">
-          <option value="auto" ${curPb==="auto"?"selected":""}>Project Bar: Auto</option>
-          <option value="on" ${curPb==="on"?"selected":""}>Project Bar: On</option>
-          <option value="off" ${curPb==="off"?"selected":""}>Project Bar: Off</option>
-        </select>
         <select id="ap-hud-pills" class="comp-select">
           <option value="auto" ${curHp==="auto"?"selected":""}>Pills: Auto</option>
           <option value="round" ${curHp==="round"?"selected":""}>Pills: Round</option>
@@ -4998,7 +4969,6 @@ function renderModalTab() {
     $("ap-greeting").onchange = (e) => { applyAppearance({ greeting: e.target.value }); renderModalTab(); };
     $("ap-chat-width").onchange = (e) => { applyAppearance({ chatWidth: e.target.value }); renderModalTab(); };
     $("ap-composer").onchange = (e) => { applyAppearance({ compactComposer: e.target.value }); renderModalTab(); };
-    $("ap-comp-proj-bar").onchange = (e) => { applyAppearance({ composerProjBar: e.target.value }); renderModalTab(); };
     $("ap-hud-pills").onchange = (e) => { applyAppearance({ hudPills: e.target.value }); renderModalTab(); };
     $("ap-corners").onchange = (e) => { applyAppearance({ corners: e.target.value }); renderModalTab(); };
 
@@ -6979,28 +6949,6 @@ $("btn-new-proj").onclick = () => {
   $("np-name").focus();
 };
 $("np-name").onkeydown = $("np-path").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); $("btn-create-np").click(); } };
-if ($("btn-comp-proj")) $("btn-comp-proj").onclick = (e) => {
-  e.stopPropagation();
-  closeAc();
-  const pop = $("pop-comp-proj");
-  const wasOpen = pop.classList.contains("open");
-  closeReasoningPop();
-  if (wasOpen) return;
-  const ap = STATE?.active_project;
-  pop.innerHTML = "";
-  const addItem = (label, onClick) => {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.setAttribute("role", "menuitem");
-    b.textContent = label;
-    b.onclick = () => { closeReasoningPop(); onClick(); };
-    pop.appendChild(b);
-  };
-  addItem("+ New Project", () => $("btn-new-proj")?.click());
-  pop.classList.add("open");
-  $("btn-comp-proj").classList.add("open");
-  $("btn-comp-proj").setAttribute("aria-expanded", "true");
-};
 $("btn-close-new-proj").onclick = $("btn-cancel-np").onclick = () => $("modal-new-proj").classList.remove("open");
 $("btn-create-np").onclick = async () => {
   const name = $("np-name").value.trim(), profile = $("np-prof").value, path = $("np-path").value.trim();
