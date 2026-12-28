@@ -1189,8 +1189,8 @@ fn derive_auto_labels_in(root: &Path, cfg: &RailConfig, project: &str, prof_name
         return Vec::new();
     };
     let (fm, _) = split_frontmatter(&raw);
-    for (k, v) in fm {
-        if matches!(k, "label" | "labels") {
+    for (k, v) in &fm {
+        if matches!(*k, "label" | "labels") {
             let mut list = Vec::new();
             for item in v.trim_matches(['[', ']']).split(',') {
                 if let Some(lbl) = sanitize_label(item.trim_matches(['\"', '\'', ' '])) {
@@ -1209,10 +1209,24 @@ fn derive_auto_labels_in(root: &Path, cfg: &RailConfig, project: &str, prof_name
     if !prof.mcp_servers.is_empty() {
         list.push("mcp".into());
     } else {
+        let is_cloud_provider = cfg
+            .project_providers
+            .get(project)
+            .map(String::as_str)
+            .or_else(|| {
+                fm.iter()
+                    .find(|(k, _)| *k == "provider")
+                    .map(|(_, v)| v.trim().trim_matches(['"', '\'']))
+            })
+            .map(|p| {
+                let u = p.trim().to_ascii_uppercase();
+                !u.is_empty() && u != "LOCAL"
+            })
+            .unwrap_or(false);
         match prof.tier {
             ToolTier::PureBash => list.push("purebash".into()),
             ToolTier::Core4 => list.push("cloud".into()),
-            ToolTier::Smol => list.push("local".into()),
+            ToolTier::Smol => list.push(if is_cloud_provider { "cloud" } else { "local" }.into()),
         }
     }
     if is_call_linked(root, cfg, project, prof_name) && !list.contains(&"railbot".to_string()) && list.len() < 8 {

@@ -37,5 +37,6 @@
   "micro_bots": "bot",
   "brand_bot": "pi",
   "sidebar": "compact",
-  "right_rail": "autohide"
+  "right_rail": "autohide",
+  "sidebar_icons": false
 }

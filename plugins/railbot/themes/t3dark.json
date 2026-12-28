@@ -28,7 +28,7 @@
   "line_height": "1.55",
   "chat_width": "736px",
   "modal_border": "#2c2c30",
-  "sidebar": "detailed",
+  "sidebar": "compact",
   "right_rail": "autohide",
   "micro_bots": "vector"
 }
