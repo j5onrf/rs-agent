@@ -75,7 +75,8 @@
   .tele strong { color: var(--text); font-weight: 400; }
   #tb-proj, :where(.topbar) :is(.tele, .tb-hud-chip, .tb-peer-chip) { background: transparent; border: 1px solid transparent; border-radius: 6px; padding: 2px 9px; gap: 1.5ch; transition: background .12s, border-color .12s, color .12s; }
   #tb-proj, #tb-proj-mini { min-width: 0; overflow: hidden; }
-  #tb-proj { padding: 0 2px; border: none; }
+  #tb-proj { padding: 0 2px; border: none; font: inherit; cursor: pointer; }
+  #tb-proj:hover { color: var(--text); }
   #tb-profile, #tb-profile:hover { padding: 0; border: none; background: transparent; gap: 6px; }
   #tb-proj strong, #tb-proj-mini strong { overflow: hidden; text-overflow: ellipsis; }
   #tb-proj-mini { cursor: pointer; display: none; }
@@ -123,7 +124,7 @@
   .tb-hud-chip, .tb-peer-chip { border: 1px solid transparent; border-radius: 6px; padding: 2px 9px; cursor: pointer; transition: color .12s ease, background .12s, border-color .12s; }
   .tb-hud-chip:hover, .tb-peer-chip:hover { color: var(--accent); }
   #modal-file { z-index: 55; }
-  .file-edit-ta { width: 100%; min-height: min(calc(65vh / var(--zoom, 1)), 520px); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; font-family: var(--mono); font-size: 12px; color: var(--text); line-height: 1.5; resize: vertical; outline: none; tab-size: 2; box-sizing: border-box; }
+  .file-edit-ta { width: 100%; min-height: min(65vh, 520px); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; font-family: var(--mono); font-size: 12px; color: var(--text); line-height: 1.5; resize: vertical; outline: none; tab-size: 2; box-sizing: border-box; }
   .file-edit-ta:focus { border-color: var(--accent); }
   .bg-dot, .proj-status { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; display: inline-block; }
   .proj-status { display: none; }
@@ -151,6 +152,7 @@
   :is(.topbar, .sb-top, .rs-bar) .btn-icon:hover { background: var(--topbar-hover, color-mix(in srgb, var(--text) 13%, var(--bg))); color: var(--text); border-color: transparent; }
   body.hud-pills :is(#tb-proj, .diff-pill), body.hud-pills :where(.topbar) :is(.tele, .tb-hud-chip, .tb-peer-chip) { background: var(--card); border: 1px solid var(--border); padding: 2px 9px; }
   body.hud-pills #tb-proj { padding: 2px 9px; border: 1px solid var(--border); }
+  body.hud-pills #tb-proj:hover { background: var(--hover); border-color: var(--border); color: var(--text); }
   body.hud-pills #tb-profile, body.hud-pills #tb-profile:hover { background: transparent; border: none; padding: 0; }
   body.hud-pills .diff-pill:hover, body.hud-pills :where(.topbar) :is(.tele, .tb-hud-chip, .tb-peer-chip):hover { background: var(--hover); border-color: var(--border); }
   body.hud-pills #tb-bg-pill:hover { background: var(--hover); border-color: color-mix(in srgb, var(--cyan) 45%, var(--border)); }
@@ -180,23 +182,20 @@
   .sidebar-left.hidden, .sidebar-right.hidden { display: none; }
   .sidebar-left.hidden { border-right-color: transparent; }
   .sidebar-right.hidden { border-left-color: transparent; }
-  .sec-head { padding: 4px 10px 6px 12px; font-size: 11px; font-weight: 400; color: var(--muted); display: flex; justify-content: space-between; align-items: center; }
-  .sec-lbl { background: transparent; border: none; padding: 2px 5px; margin-left: -5px; border-radius: 5px; font: inherit; font-size: 12px; font-weight: 400; color: var(--muted); cursor: pointer; transition: background .12s, color .12s; }
-  .sec-lbl:hover { background: var(--hover); color: var(--text); }
-  .sec-head .btn-icon { background: transparent; border-color: transparent; color: var(--muted); width: 28px; height: 28px; padding: 0; justify-content: center; border-radius: 6px; }
-  .sec-head .btn-icon:hover { background: var(--topbar-hover, var(--hover)); color: var(--text); }
   .rs-head { padding: 0 10px; height: 36px; min-height: 36px; flex-shrink: 0; font-size: 11px; font-weight: 400; letter-spacing: .05em; text-transform: uppercase; color: var(--dim); display: flex; justify-content: space-between; align-items: center; gap: 6px; }
   .rs-head .btn-sm { height: 24px; padding: 0 10px; }
   .rs-head .btn-icon { background: transparent; border-color: transparent; color: var(--muted); width: 28px; height: 28px; padding: 0; justify-content: center; border-radius: 6px; }
   .rs-head .btn-icon:hover { background: var(--topbar-hover, var(--hover)); color: var(--text); }
   .rs-head .btn-icon.btn-danger { width: auto; background: var(--del-bg); border-color: rgba(239,68,68,.4); color: var(--err-text); padding: 2px 9px; }
-  .proj-list { flex: 1; overflow-y: auto; padding: 6px 6px 8px; }
+  .proj-list { flex: 1; overflow-y: auto; padding: 10px 6px 8px; }
   .sb-foot { padding: 6px 8px 8px; display: flex; align-items: center; justify-content: space-between; gap: 6px; position: relative; }
   .sb-foot .btn-icon { width: 30px; height: 30px; background: transparent; border-color: transparent; border-radius: 6px; color: var(--muted); opacity: 0; transition: opacity .15s, background .12s, color .12s; }
   .sidebar-left:hover .sb-foot .btn-icon, .sb-foot .btn-icon:focus-visible { opacity: 1; }
   .sb-foot .btn-icon:hover { opacity: 1; background: var(--topbar-hover, var(--hover)); color: var(--text); }
-  .upd-wrap { display: none; align-items: center; min-width: 0; flex: 1; justify-content: flex-end; }
+  .sb-foot-acts { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
+  .upd-wrap { display: none; position: relative; align-items: center; padding: 0 8px 4px; flex-shrink: 0; }
   .upd-wrap.visible { display: flex; }
+  .upd-wrap .upd-btn { width: 100%; justify-content: center; }
   .upd-btn { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 4px 10px; border-radius: 6px; border: 1px solid color-mix(in srgb, var(--accent) 42%, var(--border)); background: var(--accent-bg); color: var(--accent); font: inherit; font-size: 11px; font-weight: 400; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: background .12s, border-color .12s, color .12s, opacity .12s; }
   .upd-btn:hover:not(:disabled) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 22%, var(--panel)); }
   .upd-btn:disabled { cursor: wait; opacity: 0.85; }
@@ -216,16 +215,15 @@
   .proj-item.active { background: var(--active-bg, var(--user-bg)); border-color: var(--active-border, var(--user-border)); }
   body.no-sb-icons .sidebar-left:not(.hidden) .proj-badge { display: none; }
   body:is(.sb-compact, .sb-tree):not(.no-sb-icons) .sidebar-left:not(.hidden) .proj-badge.rail-only:has(svg) { display: inline-flex; }
-  body:is(.sb-compact, .sb-tree):not(.no-sb-icons) .sidebar-left:not(.hidden) .proj-badge { width: 16px; height: 16px; border-color: transparent; background: transparent; color: var(--muted); }
+  body:is(.sb-compact, .sb-tree) .sidebar-left .proj-badge { color: var(--muted); }
+  body:is(.sb-compact, .sb-tree) .sidebar-left .proj-item:hover .proj-badge { color: var(--text); }
+  body:is(.sb-compact, .sb-tree) .sidebar-left .proj-item.active .proj-badge { color: var(--active-icon, var(--accent)); }
+  body.logo-mono:is(.sb-compact, .sb-tree) .sidebar-left .proj-item.active .proj-badge { color: var(--text); }
+  body:is(.sb-compact, .sb-tree) .sidebar-left .proj-badge svg .rb-shell[style*="pointer-events:none"] { display: none; }
+  body:is(.sb-compact, .sb-tree):not(.no-sb-icons) .sidebar-left:not(.hidden) .proj-badge { width: 16px; height: 16px; border-color: transparent; background: transparent; }
   body.sb-tree:not(.no-sb-icons) .sidebar-left:not(.hidden) .proj-badge { width: 14px; height: 14px; }
-  body:is(.sb-compact, .sb-tree):not(.no-sb-icons) .sidebar-left:not(.hidden) .proj-item:hover .proj-badge { color: var(--text); }
-  body:is(.sb-compact, .sb-tree):not(.no-sb-icons) .sidebar-left:not(.hidden) .proj-item.active .proj-badge { color: var(--active-icon, var(--accent)); }
-  body.logo-mono:is(.sb-compact, .sb-tree):not(.no-sb-icons) .sidebar-left:not(.hidden) .proj-item.active .proj-badge { color: var(--text); }
-  body:is(.sb-compact, .sb-tree):not(.no-sb-icons) .sidebar-left:not(.hidden) .proj-badge svg { width: 16px; height: 16px; fill: none !important; stroke: currentColor !important; stroke-width: 1px !important; stroke-linecap: round; stroke-linejoin: round; }
+  body:is(.sb-compact, .sb-tree):not(.no-sb-icons) .sidebar-left:not(.hidden) .proj-badge svg { width: 16px; height: 16px; }
   body.sb-tree:not(.no-sb-icons) .sidebar-left:not(.hidden) .proj-badge svg { width: 14px; height: 14px; }
-  body:is(.sb-compact, .sb-tree):not(.no-sb-icons) .sidebar-left:not(.hidden) .proj-badge svg path { vector-effect: non-scaling-stroke; fill: none !important; }
-  body:is(.sb-compact, .sb-tree):not(.no-sb-icons) .sidebar-left:not(.hidden) .proj-badge svg .rb-eye-glow { fill: none !important; stroke: currentColor !important; }
-  body:is(.sb-compact, .sb-tree):not(.no-sb-icons) .sidebar-left:not(.hidden) .proj-badge svg .rb-shell[style*="pointer-events:none"] { display: none; }
   body.sb-compact .sidebar-left:not(.hidden) .proj-item { min-height: 30px; padding: 4px 9px; border-radius: var(--active-radius, 8px); margin-bottom: 2px; }
   body.sb-compact .sidebar-left:not(.hidden) .proj-left { gap: 9px; }
   body.sb-compact .sidebar-left:not(.hidden) .proj-sub { display: none; }
@@ -261,8 +259,7 @@
   .proj-item:hover .proj-dot.dirty { opacity: 1; }
   .proj-del { background: transparent; border: none; padding: 2px; border-radius: 4px; color: var(--muted); cursor: pointer; display: none; align-items: center; justify-content: center; line-height: 0; }
   .proj-item:hover .proj-del { display: inline-flex; }
-  body.sb-tree .sidebar-left:not(.hidden) .sec-head { font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; }
-  body.sb-tree .sidebar-left:not(.hidden) .proj-list { padding: 4px 6px 8px; display: flex; flex-direction: column; gap: 1px; }
+  body.sb-tree .sidebar-left:not(.hidden) .proj-list { padding: 8px 6px 8px; display: flex; flex-direction: column; gap: 1px; }
   body.sb-tree .sidebar-left:not(.hidden) .proj-item { height: 28px; padding: 0 8px; margin: 0; border-radius: var(--active-radius, 5px); border-color: transparent; font-size: 13px; }
   body.sb-tree .sidebar-left:not(.hidden) .proj-item.active { background: var(--active-bg, var(--user-bg)); border-color: var(--active-border, color-mix(in srgb, var(--accent) 55%, transparent)); }
   body.sb-tree .sidebar-left:not(.hidden) .proj-left { gap: 7px; }
@@ -405,7 +402,7 @@
   .rb-svg.outline path { vector-effect: non-scaling-stroke; }
   .rb-svg.outline .rb-eye-glow { fill: none; stroke: currentColor; }
   :is(body.left-rail-auto, body.left-rail-always) .sidebar-left.hidden, :is(body.right-rail-auto, body.right-rail-always) .sidebar-right.hidden { display: flex; width: 46px; min-width: 0; flex-shrink: 0; align-items: center; overflow: visible; background: var(--topbar-bg, var(--bg)); }
-  :is(body.left-rail-auto, body.left-rail-always) .sidebar-left.hidden :is(.sec-head, .proj-meta, .proj-name, .proj-acts, .upd-wrap, #btn-brand-settings, #tb-proj),
+  :is(body.left-rail-auto, body.left-rail-always) .sidebar-left.hidden :is(.sb-foot-acts, .proj-meta, .proj-name, .proj-acts, .upd-wrap, #btn-brand-settings, #tb-proj),
   :is(body.right-rail-auto, body.right-rail-always) .sidebar-right.hidden :is(.rs-top, .rs-bot, #rs-diffs-pill, #btn-compact-ui),
   :is(body.left-rail-auto, body.left-rail-always):not(.topbar-hover) .sidebar-left.hidden .sb-top,
   :is(body.right-rail-auto, body.right-rail-always):not(.topbar-hover) .sidebar-right.hidden .rs-bar { display: none; }
@@ -417,15 +414,9 @@
   :is(body.left-rail-auto, body.left-rail-always) .sidebar-left.hidden .proj-badge { display: inline-flex; width: 20px; height: 20px; font-size: 10px; background: transparent; border-color: transparent; }
   :is(body.left-rail-auto, body.left-rail-always) .sidebar-left.hidden .proj-item.active .proj-badge { background: transparent; border-color: transparent; color: var(--accent); }
   :is(body.left-rail-auto, body.left-rail-always) .sidebar-left.hidden .proj-badge svg { width: 18px; height: 18px; }
-  body:is(.sb-compact, .sb-tree):is(.left-rail-auto, .left-rail-always) .sidebar-left.hidden .proj-badge { color: var(--muted); }
-  body:is(.sb-compact, .sb-tree):is(.left-rail-auto, .left-rail-always) .sidebar-left.hidden .proj-item:hover .proj-badge { color: var(--text); }
-  body:is(.sb-compact, .sb-tree):is(.left-rail-auto, .left-rail-always) .sidebar-left.hidden .proj-item.active .proj-badge { color: var(--active-icon, var(--accent)); }
-  body.logo-mono:is(.sb-compact, .sb-tree):is(.left-rail-auto, .left-rail-always) .sidebar-left.hidden .proj-item.active .proj-badge { color: var(--text); }
   body:is(.sb-compact, .sb-tree):is(.left-rail-auto, .left-rail-always) .sidebar-left.hidden .proj-item.active { background: var(--active-bg, var(--user-bg)); border-color: var(--active-border, var(--user-border)); }
-  body:is(.sb-compact, .sb-tree):is(.left-rail-auto, .left-rail-always) .sidebar-left.hidden .proj-badge svg { fill: none !important; stroke: currentColor !important; stroke-width: 1px !important; stroke-linecap: round; stroke-linejoin: round; }
-  body:is(.sb-compact, .sb-tree):is(.left-rail-auto, .left-rail-always) .sidebar-left.hidden .proj-badge svg path { vector-effect: non-scaling-stroke; fill: none !important; }
-  body:is(.sb-compact, .sb-tree):is(.left-rail-auto, .left-rail-always) .sidebar-left.hidden .proj-badge svg .rb-eye-glow { fill: none !important; stroke: currentColor !important; }
-  body:is(.sb-compact, .sb-tree):is(.left-rail-auto, .left-rail-always) .sidebar-left.hidden .proj-badge svg .rb-shell[style*="pointer-events:none"] { display: none; }
+  body:is(.sb-compact, .sb-tree):is(.left-rail-auto, .left-rail-always) .sidebar-left.hidden .proj-badge svg :is(.rb-shell, .rb-crest) { fill: none !important; stroke: currentColor !important; stroke-width: 1px !important; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+  body:is(.sb-compact, .sb-tree):is(.left-rail-auto, .left-rail-always) .sidebar-left.hidden .proj-badge svg .rb-eye-glow { fill: none !important; stroke: currentColor !important; stroke-width: 1px !important; vector-effect: non-scaling-stroke; }
   :is(body.left-rail-auto, body.left-rail-always) .sidebar-left.hidden .proj-item:has(.proj-status.running, .proj-status.waiting)::after { content: ""; position: absolute; right: 4px; top: 4px; width: 6px; height: 6px; border-radius: 50%; background: var(--cyan); }
   :is(body.left-rail-auto, body.left-rail-always) .sidebar-left.hidden .proj-item:has(.proj-status.waiting)::after { background: var(--warn-text, var(--accent)); }
   .proj-empty { padding: 10px 8px; display: flex; flex-direction: column; gap: 6px; }
@@ -436,7 +427,6 @@
   :is(body.left-rail-auto, body.left-rail-always) .sidebar-left.hidden .proj-empty-lbl { display: none; }
   :is(body.left-rail-auto, body.left-rail-always) .sidebar-left.hidden .proj-empty-ico { display: inline-flex; }
   :is(body.left-rail-auto, body.left-rail-always) .sidebar-left.hidden .sb-foot { width: 100%; justify-content: center; padding: 6px 0 8px; }
-  :is(body.left-rail-auto, body.left-rail-always) .sidebar-left.hidden .sb-foot .btn-icon { opacity: 1; }
   :is(body.right-rail-auto, body.right-rail-always) .sidebar-right.hidden .rs-rail { display: flex; flex: 1; width: 100%; flex-direction: column; align-items: center; padding: 6px 4px; gap: 4px; overflow-y: auto; }
   .rs-rail-btn { width: 34px; height: 34px; padding: 0; border-radius: 6px; border: 1px solid transparent; background: transparent; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; position: relative; flex-shrink: 0; transition: background .12s, color .12s, border-color .12s; }
   .rs-rail-btn:hover { background: var(--hover); color: var(--text); }
@@ -724,7 +714,7 @@
   body.comp-compact .composer .queue-strip, body.comp-compact .composer .img-strip { flex-basis: 100%; }
   body.comp-compact .composer textarea { flex: 1 1 180px; width: auto; min-width: 140px; min-height: 28px; padding: 4px 0; line-height: 1.4; }
   body.comp-compact .comp-bar { flex: 0 1 auto; max-width: 100%; margin-left: auto; min-height: 30px; }
-  body.comp-compact #btn-model-pill { max-width: min(210px, calc(40vw / var(--zoom, 1))); }
+  body.comp-compact #btn-model-pill { max-width: min(210px, 40vw); }
   #skills-bar { display: contents; }
   #btn-model-pill { max-width: min(300px, 100%); gap: 0.75ch; overflow: hidden; }
   .mp-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: color-mix(in srgb, var(--text) 86%, var(--muted)); font-weight: 400; }
@@ -742,7 +732,7 @@
   .roots-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .comp-drawer .pop { left: auto; right: 0; }
   .pop-wrap { position: relative; display: inline-flex; }
-  .pop { position: absolute; bottom: calc(100% + 6px); left: 0; min-width: 168px; max-height: min(320px, calc(55vh / var(--zoom, 1))); overflow-y: auto; background: var(--panel); border: 1px solid var(--modal-border, var(--border)); border-radius: 10px; padding: 4px; display: none; flex-direction: column; gap: 1px; box-shadow: 0 12px 28px rgba(0,0,0,.32); z-index: 30; }
+  .pop { position: absolute; bottom: calc(100% + 6px); left: 0; min-width: 168px; max-height: min(320px, 55vh); overflow-y: auto; background: var(--panel); border: 1px solid var(--modal-border, var(--border)); border-radius: 10px; padding: 4px; display: none; flex-direction: column; gap: 1px; box-shadow: 0 12px 28px rgba(0,0,0,.32); z-index: 30; }
   .pop.open { display: flex; }
   .pop button { background: transparent; border: none; border-radius: 6px; padding: 6px 9px; text-align: left; font: inherit; font-size: 12px; color: var(--muted); cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 12px; white-space: nowrap; }
   .pop button:hover, .pop button.on { background: var(--hover); color: var(--text); }
@@ -759,7 +749,7 @@
   .skill-chip { height: 26px; font-size: 12px; padding: 0 9px; border-radius: 6px; border: 1px solid color-mix(in srgb, var(--cyan) 40%, var(--border)); color: var(--cyan); background: color-mix(in srgb, var(--cyan) 12%, transparent); cursor: pointer; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; user-select: none; transition: .12s; }
   .skill-chip.off { border-color: var(--border); color: var(--muted); background: var(--panel); opacity: .75; }
   .skill-chip.off:hover { opacity: 1; color: var(--text); background: var(--hover); }
-  .ac-pop { position: absolute; bottom: calc(100% + 8px); left: 0; right: 0; max-height: min(220px, calc(40vh / var(--zoom, 1))); overflow-y: auto; background: var(--panel); border: 1px solid var(--modal-border, var(--border)); border-radius: 10px; padding: 5px; display: none; flex-direction: column; gap: 2px; box-shadow: 0 14px 32px rgba(0,0,0,.5); z-index: 30; }
+  .ac-pop { position: absolute; bottom: calc(100% + 8px); left: 0; right: 0; max-height: min(220px, 40vh); overflow-y: auto; background: var(--panel); border: 1px solid var(--modal-border, var(--border)); border-radius: 10px; padding: 5px; display: none; flex-direction: column; gap: 2px; box-shadow: 0 14px 32px rgba(0,0,0,.5); z-index: 30; }
   .ac-pop.open { display: flex; }
   .ac-item { background: transparent; border: 1px solid transparent; border-radius: 6px; padding: 6px 10px; text-align: left; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); }
   .ac-item.hl, .ac-item:hover { background: var(--hover); color: var(--text); }
@@ -770,7 +760,7 @@
   /* Modals */
   .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.68); display: none; align-items: center; justify-content: center; z-index: 50; }
   .modal-backdrop.open { display: flex; }
-  .modal { width: 760px; max-width: calc(94vw / var(--zoom, 1)); height: 540px; max-height: calc(88vh / var(--zoom, 1)); background: var(--panel); border: 1px solid var(--modal-border, var(--border)); border-radius: 12px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,.6); contain: layout style; }
+  .modal { width: 760px; max-width: 94vw; height: 540px; max-height: 88vh; background: var(--panel); border: 1px solid var(--modal-border, var(--border)); border-radius: 12px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,.6); contain: layout style; }
   .modal-head { padding: 12px 16px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; font-weight: 600; }
   #modal-bot .modal-head, #modal-file .modal-head, #modal-actions .modal-head { border-bottom: none; }
   #modal-settings .modal { flex-direction: row; }
@@ -823,7 +813,7 @@
   .dir-row { background: transparent; border: none; border-radius: 5px; padding: 4px 7px; text-align: left; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 8px; font-family: var(--mono); font-size: 11.5px; color: var(--text); }
   .dir-row:hover { background: var(--hover); }
   .muted { color: var(--muted); font-size: 12px; }
-  .empty-state { margin: auto; padding-bottom: calc(8vh / var(--zoom, 1)); text-align: center; color: var(--muted); max-width: 780px; line-height: 1.55; }
+  .empty-state { margin: auto; padding-bottom: 8vh; text-align: center; color: var(--muted); max-width: 780px; line-height: 1.55; }
   .empty-title { display: inline-flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 14px; font-family: var(--greeting-font, inherit); font-size: 2.35rem; font-weight: var(--greeting-weight, 400); letter-spacing: -0.025em; line-height: 1.2; color: var(--text); text-wrap: balance; }
   .empty-icon { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
   .hg3d { --a0: var(--accent); width: 170px; height: 170px; margin: 0 auto 10px; perspective: 800px; user-select: none; }
@@ -840,7 +830,7 @@
   :is(.modal, .setting-row, .theme-card, .pop, .ac-pop, .code-wrap, .d-file, .task-box, .peer-card, .call-node, .bot-opt, .err-card, .gate-card, .dsp-toggle-row, .dsp-add, .dsp-feed, .upd-tip) { border-radius: var(--box-r); }
   :is(.proj-hover, .ctx-tip, .tool-card, .tool-group summary, .call-targets, .call-prompt, .file-view-pre, .dir-box, .dsp-rs-row, .roots-item) { border-radius: var(--box-r-md); }
   .tool-group-body .tool-card { border-radius: 0; }
-  :is(.nav-btn, .setting-row select, .comp-select, .field input, .field select, .skills-filter, .btn, .lbl-chip, .btn-icon, .rs-rail-btn, .micro-pill, .comp-ghost, .skill-chip, .upd-btn, .collab-chip, .act-row, .mem-input, .file-row, .rs-tab, .dir-row, .file-edit-ta, .dsp-add select, .dsp-edit input, .dsp-edit select, .dsp-edit textarea, .dsp-running-box, .dsp-summary, .img-thumb, .file-chip, .msg-img, .queue-chip, .pop button, .ac-item, .call-target-opt, .think-box summary, .code-act-btn, .turn-file-pill, .diff-pill, #tb-proj, #tb-dsp, .tb-hud-chip, .tb-peer-chip, .sec-lbl, .mf-fm-pill) { border-radius: var(--box-r-sm); }
+  :is(.nav-btn, .setting-row select, .comp-select, .field input, .field select, .skills-filter, .btn, .lbl-chip, .btn-icon, .rs-rail-btn, .micro-pill, .comp-ghost, .skill-chip, .upd-btn, .collab-chip, .act-row, .mem-input, .file-row, .rs-tab, .dir-row, .file-edit-ta, .dsp-add select, .dsp-edit input, .dsp-edit select, .dsp-edit textarea, .dsp-running-box, .dsp-summary, .img-thumb, .file-chip, .msg-img, .queue-chip, .pop button, .ac-item, .call-target-opt, .think-box summary, .code-act-btn, .turn-file-pill, .diff-pill, #tb-proj, #tb-dsp, .tb-hud-chip, .tb-peer-chip, .mf-fm-pill) { border-radius: var(--box-r-sm); }
   :is(.proj-badge:not(.bot), .proj-del, .proj-call, .proj-tag, .proj-tag button.arm, .lbl-chip button.arm, .tag-inp, .file-del, .d-pop, .peer-tag, .bot-del, .msg-rewind.arm, .tool-group-toggle, .gate-cmd, .ans-body code, .theme-del) { border-radius: var(--box-r-xs); }
 
   /* Ensure Soft Square & Square win over Compact, Tree, Slim Rail & HUD pill specificity */
@@ -861,21 +851,19 @@
       <div class="sb-top">
         <button class="btn btn-sm btn-icon" id="btn-toggle-proj" aria-label="Toggle sidebar"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="11" rx="2"/><line x1="6" y1="2.5" x2="6" y2="13.5"/></svg></button>
         <button type="button" class="brand" id="btn-brand-settings"><svg width="16" height="16" viewBox="2 2 12 12" fill="currentColor" style="display:block;color:currentColor" aria-hidden="true"><defs><mask id="rb-init-m"><rect x="2" y="2" width="12" height="12" fill="white"/><path d="M5 5H7V7H5ZM9 5H11V7H9Z" fill="black"/></mask></defs><path d="M5 3H7V5H5ZM7 3H9V5H7ZM9 3H11V5H9ZM3 5H5V7H3ZM5 5H7V7H5ZM7 5H9V7H7ZM9 5H11V7H9ZM11 5H13V7H11ZM3 7H5V9H3ZM5 7H7V9H5ZM7 7H9V9H7ZM9 7H11V9H9ZM11 7H13V9H11ZM5 9H7V11H5ZM7 9H9V11H7ZM9 9H11V11H9ZM5 11H7V13H5Z" mask="url(#rb-init-m)"/></svg></button>
-        <span class="tele" id="tb-proj">—</span>
-      </div>
-      <div class="sec-head">
-        <button type="button" class="sec-lbl" id="btn-projects-nav">Projects</button>
-        <div style="display:flex;align-items:center;gap:2px;">
-          <button type="button" class="btn btn-sm btn-icon" id="btn-profiles-nav" aria-label="Profiles"><svg width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.05" stroke-linecap="round"><circle cx="8" cy="5.2" r="2.4"/><path d="M3.2 13.2c.7-2.4 2.6-3.6 4.8-3.6s4.1 1.2 4.8 3.6"/></svg></button>
-          <button type="button" class="btn btn-sm btn-icon" id="btn-new-proj" aria-label="New Workspace"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.0" stroke-linecap="round"><line x1="8" y1="3.5" x2="8" y2="12.5"/><line x1="3.5" y1="8" x2="12.5" y2="8"/></svg></button>
-        </div>
+        <button type="button" class="tele" id="tb-proj" title="Projects" aria-label="Open Projects">—</button>
       </div>
       <div class="proj-list" id="proj-list"></div>
+      <div class="upd-wrap" id="upd-wrap">
+        <div class="upd-tip" id="upd-tip" role="tooltip"></div>
+        <button type="button" class="upd-btn" id="btn-update" aria-describedby="upd-tip"></button>
+      </div>
       <div class="sb-foot">
         <button class="btn btn-sm btn-icon" id="btn-settings" aria-label="Settings"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
-        <div class="upd-wrap" id="upd-wrap">
-          <div class="upd-tip" id="upd-tip" role="tooltip"></div>
-          <button type="button" class="upd-btn" id="btn-update" aria-describedby="upd-tip"></button>
+        <div class="sb-foot-acts">
+          <button type="button" class="btn btn-sm btn-icon" id="btn-projects-nav" aria-label="Projects" title="Projects"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4.6A1.6 1.6 0 0 1 3.6 3h2.5l1.3 1.5h5A1.6 1.6 0 0 1 14 6.1v5.3a1.6 1.6 0 0 1-1.6 1.6H3.6A1.6 1.6 0 0 1 2 11.4z"/></svg></button>
+          <button type="button" class="btn btn-sm btn-icon" id="btn-profiles-nav" aria-label="Profiles" title="Profiles"><svg width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.05" stroke-linecap="round"><circle cx="8" cy="5.2" r="2.4"/><path d="M3.2 13.2c.7-2.4 2.6-3.6 4.8-3.6s4.1 1.2 4.8 3.6"/></svg></button>
+          <button type="button" class="btn btn-sm btn-icon" id="btn-new-proj" aria-label="New Project" title="New Project"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.0" stroke-linecap="round"><line x1="8" y1="3.5" x2="8" y2="12.5"/><line x1="3.5" y1="8" x2="12.5" y2="8"/></svg></button>
         </div>
       </div>
     </aside>
@@ -900,18 +888,18 @@
           </span>
           <button type="button" class="tele diff-pill" id="tb-diffs" title="Toggle session diffs"></button>
           <button type="button" class="btn btn-sm btn-icon btn-compact-ui" id="btn-compact-tb" title="Cycle layout: Full → Slim Rail → Autohide" aria-label="Cycle compact layout"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6V3.5a1 1 0 0 1 1-1H6M10 2.5h2.5a1 1 0 0 1 1 1V6M13.5 10v2.5a1 1 0 0 1-1 1H10M6 13.5H3.5a1 1 0 0 1-1-1V10"/></svg></button>
-          <button class="btn btn-sm btn-icon" id="btn-open-task" aria-label="Show workspace panel"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="11" rx="2"/><line x1="10" y1="2.5" x2="10" y2="13.5"/></svg></button>
+          <button class="btn btn-sm btn-icon" id="btn-open-task" aria-label="Show project panel"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="11" rx="2"/><line x1="10" y1="2.5" x2="10" y2="13.5"/></svg></button>
         </div>
       </header>
       <div class="tip-banner" id="tip-banner" hidden>
-        <span><span class="tip-lbl">Tip:</span> Double-click empty space on the topbar, sidebars, composer, or greeting icon to switch layouts.</span>
+        <span><span class="tip-lbl">Tip:</span> Double-click empty space on the topbar, sidebars, composer, or greeting icon to switch layouts · Ctrl +/−/0 to zoom.</span>
         <button type="button" class="tip-x" id="btn-tip-close" aria-label="Dismiss tip">✕</button>
       </div>
       <div class="stream-rail" id="stream-rail" role="navigation" aria-label="Conversation markers"><div class="stream-rail-cap" id="stream-rail-cap"></div></div>
       <div class="stream" id="stream">
         <div class="empty-state" id="empty-state">
           <div style="font-size:16px;color:var(--text);font-weight:600;margin-bottom:6px;">Ready</div>
-          <div>Loading workspace...</div>
+          <div>Loading project...</div>
         </div>
       </div>
 
@@ -951,7 +939,7 @@
       <div class="rs-bar">
         <button type="button" class="tele diff-pill" id="rs-diffs-pill" title="Toggle Diffs / Files"></button>
         <button type="button" class="btn btn-sm btn-icon btn-compact-ui" id="btn-compact-ui" title="Cycle layout: Full → Slim Rail → Autohide" aria-label="Cycle compact layout"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6V3.5a1 1 0 0 1 1-1H6M10 2.5h2.5a1 1 0 0 1 1 1V6M13.5 10v2.5a1 1 0 0 1-1 1H10M6 13.5H3.5a1 1 0 0 1-1-1V10"/></svg></button>
-        <button class="btn btn-sm btn-icon" id="btn-toggle-task" aria-label="Toggle workspace panel"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="11" rx="2"/><line x1="10" y1="2.5" x2="10" y2="13.5"/></svg></button>
+        <button class="btn btn-sm btn-icon" id="btn-toggle-task" aria-label="Toggle project panel"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="11" rx="2"/><line x1="10" y1="2.5" x2="10" y2="13.5"/></svg></button>
       </div>
       <div class="rs-rail" id="rs-rail">
         <button type="button" class="rs-rail-btn" id="rs-rail-files" data-rs-top="files" aria-label="Files"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4.5a1.5 1.5 0 0 1 1.5-1.5H6l1.3 1.5h5.2A1.5 1.5 0 0 1 14 6v6a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 12z"/></svg></button>
@@ -994,7 +982,7 @@
           <div class="act-list" id="act-list"></div>
         </div>
         <div class="rs-pane" id="rs-pane-mem">
-          <textarea class="mem-input" id="mem-input" placeholder="Workspace .rs/memory.md rules..."></textarea>
+          <textarea class="mem-input" id="mem-input" placeholder="Project .rs/memory.md rules..."></textarea>
         </div>
         <div class="rs-pane" id="rs-pane-dsp">
           <div class="dsp-rs-list" id="dsp-rs-list"></div>
@@ -1034,7 +1022,7 @@
 
 <!-- Dispatch (dsp) Popup Modal -->
 <div class="modal-backdrop" id="modal-dispatch">
-  <div class="modal" style="width:760px;height:auto;max-height:calc(84vh / var(--zoom, 1));">
+  <div class="modal" style="width:760px;height:auto;max-height:84vh;">
     <div class="modal-head">
       <div style="display:flex;align-items:center;gap:8px;">
         <span>Dispatch</span>
@@ -1065,7 +1053,7 @@
 
 <!-- Actions Manager Modal -->
 <div class="modal-backdrop" id="modal-actions">
-  <div class="modal" style="width:460px;height:auto;max-height:calc(82vh / var(--zoom, 1));">
+  <div class="modal" style="width:460px;height:auto;max-height:82vh;">
     <div class="modal-head">
       <span>Manage Actions</span>
       <button class="btn btn-sm btn-icon" id="btn-close-actions" aria-label="Close">✕</button>
@@ -1095,7 +1083,7 @@
         <div id="act-def-list" style="display:flex;flex-direction:column;gap:4px;max-height:150px;overflow-y:auto;"></div>
       </div>
       <div style="border-top:1px solid var(--border);padding-top:10px;display:flex;flex-direction:column;gap:6px;">
-        <label class="muted">Workspace Panels</label>
+        <label class="muted">Project Panels</label>
         <div class="dsp-toggle-row">
           <div><strong style="font-size:12.5px;">Dispatch <span class="muted" style="font-family:var(--mono);font-size:11px;">(dsp)</span></strong><div class="muted" style="font-size:11px;">Enable Dispatch sidebar tab, topbar pill &amp; scheduled jobs</div></div>
           <button type="button" class="switch" id="dsp-enable-switch" role="switch" aria-checked="false" aria-label="Toggle Dispatch"></button>
@@ -1107,9 +1095,9 @@
 
 <!-- New Project Modal -->
 <div class="modal-backdrop" id="modal-new-proj">
-  <div class="modal" style="width:460px;height:auto;max-height:calc(86vh / var(--zoom, 1));">
+  <div class="modal" style="width:460px;height:auto;max-height:86vh;">
     <div class="modal-head">
-      <span>New Workspace</span>
+      <span>New Project</span>
       <button class="btn btn-sm btn-icon" id="btn-close-new-proj" aria-label="Close">✕</button>
     </div>
     <div class="modal-pane">
@@ -1136,11 +1124,14 @@
         <label class="muted">Profile</label>
         <select id="np-prof"></select>
       </div>
-      <div class="muted" style="font-size:11px;">File tools stay locked inside the workspace folder; dangerous shell commands prompt first.</div>
+      <div class="muted" style="font-size:11px;">File tools stay locked inside the project folder; dangerous shell commands prompt first.</div>
       <div class="tool-err" id="np-err"></div>
-      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
-        <button class="btn" id="btn-cancel-np">Cancel</button>
-        <button class="btn btn-primary" id="btn-create-np">Create</button>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px;">
+        <button type="button" class="btn" id="btn-clone-np">Clone Current</button>
+        <div style="display:flex;gap:8px;">
+          <button class="btn" id="btn-cancel-np">Cancel</button>
+          <button class="btn btn-primary" id="btn-create-np">Create</button>
+        </div>
       </div>
     </div>
   </div>
@@ -1148,13 +1139,13 @@
 
 <!-- Extra Folder Access Modal -->
 <div class="modal-backdrop" id="modal-roots">
-  <div class="modal" style="width:480px;height:auto;max-height:calc(86vh / var(--zoom, 1));">
+  <div class="modal" style="width:480px;height:auto;max-height:86vh;">
     <div class="modal-head">
       <span>Folder Access — <span id="mr-proj">—</span></span>
       <button class="btn btn-sm btn-icon" id="btn-close-mr" aria-label="Close">✕</button>
     </div>
     <div class="modal-pane">
-      <div class="muted" style="font-size:11.5px;">Primary workspace: <code id="mr-primary" style="font-family:var(--mono);">—</code></div>
+      <div class="muted" style="font-size:11.5px;">Primary project: <code id="mr-primary" style="font-family:var(--mono);">—</code></div>
       <div class="field">
         <label class="muted">Granted Extra Folders</label>
         <div id="mr-list" style="display:flex;flex-direction:column;gap:6px;max-height:150px;overflow-y:auto;"></div>
@@ -1190,7 +1181,7 @@
 
 <!-- Micro-Bot Picker Modal -->
 <div class="modal-backdrop" id="modal-bot">
-  <div class="modal" style="width:460px;height:auto;max-height:calc(84vh / var(--zoom, 1));">
+  <div class="modal" style="width:460px;height:auto;max-height:84vh;">
     <div class="modal-head">
       <span id="mb-title">RailBot</span>
       <button class="btn btn-sm btn-icon" id="btn-close-bot" aria-label="Close">✕</button>
@@ -1241,7 +1232,7 @@
 
 <!-- Peer Call Modal -->
 <div class="modal-backdrop" id="modal-call">
-  <div class="modal" style="width:480px;height:auto;max-height:calc(86vh / var(--zoom, 1));">
+  <div class="modal" style="width:480px;height:auto;max-height:86vh;">
     <div class="modal-head">
       <span>Call Peer Bot</span>
       <button class="btn btn-sm btn-icon" id="btn-close-call" aria-label="Close">✕</button>
@@ -1344,7 +1335,6 @@ const DEFAULT_APPEARANCE = {
   hudPills: "auto",
   chatWidth: "auto",
   greeting: "auto",
-  zoom: 100,
   corners: "auto",
   diffView: "sidebar",
   sidebarIcons: "auto"
@@ -1604,9 +1594,6 @@ function applyAppearance(next) {
   root.setProperty("--heading-tracking", (useThemeFont && t.heading_tracking) ? t.heading_tracking : (usesInter ? "-0.02em" : "-0.015em"));
   root.setProperty("--greeting-font", (useThemeFont && t.greeting_font) ? t.greeting_font : "inherit");
   root.setProperty("--greeting-weight", (useThemeFont && t.greeting_weight) ? String(t.greeting_weight) : "400");
-  const curZoom = Math.min(160, Math.max(70, Number(cfg.zoom) || 100));
-  document.documentElement.style.zoom = curZoom === 100 ? "" : `${curZoom}%`;
-  document.documentElement.style.setProperty("--zoom", curZoom === 100 ? "" : String(curZoom / 100));
   document.body.classList.toggle("theme-dark", !isLight);
   document.body.classList.toggle("font-inter", usesInter);
   const sbUser = normSb(cfg);
@@ -2072,7 +2059,8 @@ function botSvg(name, size = 12, fill = "currentColor", defs = "") {
   return showBotIcons() ? botSvgFromEntry(projectBotEntry(name), size, fill, defs) : "";
 }
 
-const projDisplay = (name) => STATE?.ui_prefs?.project_names?.[name] || (name ? name[0].toUpperCase() + name.slice(1) : name);
+const CLONE_SUP = { 2: "²", 3: "³", 4: "⁴", 5: "⁵", 6: "⁶", 7: "⁷", 8: "⁸", 9: "⁹" };
+const projDisplay = (name) => STATE?.ui_prefs?.project_names?.[name] || (name ? (name[0].toUpperCase() + name.slice(1)).replace(/-([2-9])$/, (_, d) => CLONE_SUP[d]) : name);
 
 function getPeerLinkInfo(ap, cols) {
   if (!ap || !isBotMode()) return null;
@@ -2222,7 +2210,7 @@ function renderTopbarProfile(ap) {
     tp.appendChild(delSwBtn);
   }
   tp.style.display = (hudParts.length || peerInfo || isSwarmWorker || isSwarmMaster) ? "inline-flex" : "none";
-  $("tb-proj").removeAttribute("title");
+  $("tb-proj").title = "Projects";
   $("tb-proj-mini").removeAttribute("title");
   tp.removeAttribute("title");
 }
@@ -2274,7 +2262,7 @@ function renderAll() {
   if (!STATE) return;
   const ap = STATE.active_project;
   const dispName = projDisplay(ap.name);
-  $("msg-input").placeholder = `${ap.is_agent ? "Ask" : "Message"} ${dispName}. / commands, Enter to send`;
+  $("msg-input").placeholder = `${ap.is_agent ? "Ask" : "Message"} ${dispName}`;
   renderTopbarProfile(ap);
   renderDispatchHud();
   const mp = $("btn-model-pill");
@@ -2436,7 +2424,7 @@ function renderAll() {
           swarmRow = `<div class="ph-row"><span>Swarm</span><span>Worker → ${esc(sw.master)}</span></div>`;
         }
       }
-      showHoverCard(el, `<div class="ph-top"><span>${esc(dname)}</span></div><div class="ph-row"><span>Profile</span><span>${esc(p.profile_name)}</span></div><div class="ph-row"><span>Workspace</span><span>${filesTxt}</span></div>${extRow}${swarmRow}${botRows}${gitRow}`, false, 160);
+      showHoverCard(el, `<div class="ph-top"><span>${esc(dname)}</span></div><div class="ph-row"><span>Profile</span><span>${esc(p.profile_name)}</span></div><div class="ph-row"><span>Project</span><span>${filesTxt}</span></div>${extRow}${swarmRow}${botRows}${gitRow}`, false, 160);
     };
     el.onmouseleave = () => hc.classList.remove("open");
     plist.appendChild(el);
@@ -2493,8 +2481,8 @@ function renderAll() {
     const SEC_MODES = [
       { id: "zero", short: "Ask", label: "Zero Trust", sub: "Confirm all", desc: "Confirm edits, commands, and /sub.", warn: false },
       { id: "edits", short: "Edits", label: "Auto-accept edits", sub: "Confirm cmds", desc: "Auto-apply file edits; confirm commands & /sub.", warn: false },
-      { id: "allow", short: "Auto", label: "Allow All", sub: "Workspace", desc: "Autonomous in this workspace (.env blocked).", warn: false },
-      { id: "global", short: "All", label: "Allow All", sub: "All projects", desc: "Autonomous across all workspaces (.env blocked).", warn: true }
+      { id: "allow", short: "Auto", label: "Allow All", sub: "Project", desc: "Autonomous in this project (.env blocked).", warn: false },
+      { id: "global", short: "All", label: "Allow All", sub: "All projects", desc: "Autonomous across all projects (.env blocked).", warn: true }
     ];
     const cur = SEC_MODES.find((m) => m.id === curMode) || SEC_MODES[0];
     const roots = STATE.ui_prefs?.project_roots?.[ap.name] || [];
@@ -2526,7 +2514,7 @@ function renderAll() {
           if (curMode === "global") {
             nextTrust = false;
           } else {
-            if (!confirm("Enable Allow All (Global) for all workspaces?\n\nFile edits and safe workspace commands will run autonomously across all projects.\n(.env remains blocked and SecurityBoundary system/rm gates remain enforced.)")) return;
+            if (!confirm("Enable Allow All (Global) for all projects?\n\nFile edits and safe project commands will run autonomously across all projects.\n(.env remains blocked and SecurityBoundary system/rm gates remain enforced.)")) return;
             nextTrust = true;
             for (const k of Object.keys(nextSec)) {
               if (nextSec[k] === "allow") delete nextSec[k];
@@ -2535,7 +2523,7 @@ function renderAll() {
           }
         } else if (m.id === "allow") {
           if (curMode !== "allow") {
-            if (curMode !== "global" && !confirm(`Enable Allow All (autonomous mode) for '${ap.name}'?\n\nFile edits and safe workspace commands will run without per-step confirmation.\n(.env remains blocked and SecurityBoundary system/rm gates remain enforced.)`)) return;
+            if (curMode !== "global" && !confirm(`Enable Allow All (autonomous mode) for '${ap.name}'?\n\nFile edits and safe project commands will run without per-step confirmation.\n(.env remains blocked and SecurityBoundary system/rm gates remain enforced.)`)) return;
             nextTrust = false;
             nextSec[ap.name] = "allow";
           }
@@ -2593,7 +2581,7 @@ function renderAll() {
   const flist = $("file-list");
   flist.innerHTML = "";
   if (!files.length) {
-    flist.innerHTML = `<div class="muted" style="padding:4px 8px;">Empty workspace</div>`;
+    flist.innerHTML = `<div class="muted" style="padding:4px 8px;">Empty project</div>`;
   } else {
     for (const f of files) {
       const row = document.createElement("div");
@@ -2987,17 +2975,17 @@ function createEmpty() {
   d.className = "empty-state";
   const ap = STATE?.active_project;
   if (!ap) {
-    d.innerHTML = `<div class="empty-title">Ready</div><div class="empty-sub">Loading workspace...</div>`;
+    d.innerHTML = `<div class="empty-title">Ready</div><div class="empty-sub">Loading project...</div>`;
     return d;
   }
-  const verb = ap.is_agent ? "build" : "explore";
+  const title = ap.is_agent ? "Ready to build?" : "Ready to explore?";
   const tagTxt = STATE?.ui_prefs?.project_descriptions?.[ap.name] || ap.tagline;
   const sub = tagTxt ? `<div class="empty-sub">${esc(tagTxt)}</div>` : "";
   const cfg = getAppearance();
   const grMode = effectiveGreeting(cfg), is3d = grMode !== "off";
   const iconRaw = is3d ? "" : `<span class="empty-icon">${brandMarkSvg(cfg, ap, 36)}</span>`;
 
-  d.innerHTML = `<div class="empty-title">${iconRaw}<span>What should we ${verb} in ${esc(projDisplay(ap.name))}?</span></div>${sub}`;
+  d.innerHTML = `<div class="empty-title">${iconRaw}<span>${title}</span></div>${sub}`;
   if (is3d) mountEmpty3d(d, ap, grMode);
 
   d.querySelector(is3d ? ".hg3d" : ".empty-icon")?.addEventListener("dblclick", () => {
@@ -3217,11 +3205,11 @@ function collectSessionDiffs() {
 function showHoverCard(el, html, fromRight = false, padY = 110) {
   const hc = $("proj-hover");
   if (!hc || !el) return;
-  const r = el.getBoundingClientRect(), z = el.currentCSSZoom || (parseFloat(document.documentElement.style.zoom) || 100) / 100;
+  const r = el.getBoundingClientRect();
   hc.innerHTML = html;
-  hc.style.left = fromRight ? "auto" : `${r.right / z + 8}px`;
-  hc.style.right = fromRight ? `${window.innerWidth / z - r.left / z + 8}px` : "auto";
-  hc.style.top = `${Math.min(r.top / z, window.innerHeight / z - padY)}px`;
+  hc.style.left = fromRight ? "auto" : `${r.right + 8}px`;
+  hc.style.right = fromRight ? `${window.innerWidth - r.left + 8}px` : "auto";
+  hc.style.top = `${Math.min(r.top, window.innerHeight - padY)}px`;
   hc.classList.add("open");
 }
 function syncRightRail() {
@@ -4016,7 +4004,7 @@ function renderModalTab() {
     if (activeProvCount > 1) {
       const dis = document.createElement("div");
       dis.className = "setting-row";
-      dis.innerHTML = `<div><strong>${activeProvCount} cloud providers active</strong><div class="muted">Set local workspaces to Local (:8080) in Projects, or disable all for global :8080 fallback</div></div><button class="btn btn-sm btn-danger">Disable All</button>`;
+      dis.innerHTML = `<div><strong>${activeProvCount} cloud providers active</strong><div class="muted">Set local projects to Local (:8080) in Projects, or disable all for global :8080 fallback</div></div><button class="btn btn-sm btn-danger">Disable All</button>`;
       dis.querySelector("button").onclick = async () => { await api("/api/settings/provider", { toggle_slot: "NONE" }); await loadState(); };
       pane.appendChild(dis);
     }
@@ -4071,7 +4059,7 @@ function renderModalTab() {
 
     const head = document.createElement("div");
     head.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;";
-    head.innerHTML = `<div><div style="font-weight:600">Projects (${shownCount}/${STATE.projects.length} shown)</div><div class="muted">Filter sidebar by group or toggle workspace visibility.</div></div>
+    head.innerHTML = `<div><div style="font-weight:600">Projects (${shownCount}/${STATE.projects.length} shown)</div><div class="muted">Filter sidebar by group or toggle project visibility.</div></div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;">
         <button type="button" class="btn btn-primary btn-sm" id="btn-proj-new">+ New Project</button>
         <button class="btn btn-sm" id="btn-proj-show-all">Show All</button>
@@ -4386,7 +4374,7 @@ function renderModalTab() {
         inp.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); commit(); } else if (e.key === "Escape") { done = true; renderModalTab(); } };
         inp.onblur = commit;
       };
-      if (p.name !== "chat") tagsBox.appendChild(addBtn);
+      tagsBox.appendChild(addBtn);
 
       if (p.has_git) {
         const gChip = document.createElement("span");
@@ -4586,7 +4574,7 @@ function renderModalTab() {
     const ap = STATE.active_project;
     const locked = ap.name === "chat";
     const botOn = isBotMode();
-    pane.innerHTML = `<div style="font-weight:600">Workspace Profile</div><div class="muted">${locked ? "The base <code>chat</code> workspace is locked to the <code>chat</code> profile." : "Select which profile in <code>profiles/*.md</code> drives the active project."}</div>`;
+    pane.innerHTML = `<div style="font-weight:600">Project Profile</div><div class="muted">${locked ? "The base <code>chat</code> project is locked to the <code>chat</code> profile." : "Select which profile in <code>profiles/*.md</code> drives the active project."}</div>`;
     const botRow = document.createElement("div");
     botRow.className = "setting-row";
     botRow.innerHTML = `<div><strong>Peer Bots (/call)</strong><div class="muted">Enable multi-agent consultation, /call commands, and collaborator links</div></div>
@@ -4864,7 +4852,6 @@ function renderModalTab() {
       && normHp(ap.hudPills) === DEFAULT_APPEARANCE.hudPills
       && normCw(ap.chatWidth) === DEFAULT_APPEARANCE.chatWidth
       && normGr(ap.greeting) === DEFAULT_APPEARANCE.greeting
-      && (ap.zoom || 100) === DEFAULT_APPEARANCE.zoom
       && normCr(ap.corners) === DEFAULT_APPEARANCE.corners
       && (ap.diffView || DEFAULT_APPEARANCE.diffView) === DEFAULT_APPEARANCE.diffView
       && normSi(ap.sidebarIcons) === DEFAULT_APPEARANCE.sidebarIcons;
@@ -4873,14 +4860,14 @@ function renderModalTab() {
     ctrlHead.innerHTML = `<div><div style="font-weight:600">Interface &amp; Layout</div><div class="muted">Fonts, logo, RailBot style, and sidebar density</div></div><button class="btn btn-sm" id="btn-reset-appearance" ${isApDef ? "disabled" : ""}>↺ Reset defaults</button>`;
     pane.appendChild(ctrlHead);
     $("btn-reset-appearance").onclick = async () => {
-      const { uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, brandBot, brandBots, botAnim, sidebarMode, showThink, compactSteps, stepSweep, showAttach, showMic, voiceAutoSend, scrollbar, streamFade, hideTopbar, leftRail, rightRail, streamResponse, compactComposer, hudPills, chatWidth, greeting, zoom, corners, diffView, sidebarIcons } = DEFAULT_APPEARANCE;
+      const { uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, brandBot, brandBots, botAnim, sidebarMode, showThink, compactSteps, stepSweep, showAttach, showMic, voiceAutoSend, scrollbar, streamFade, hideTopbar, leftRail, rightRail, streamResponse, compactComposer, hudPills, chatWidth, greeting, corners, diffView, sidebarIcons } = DEFAULT_APPEARANCE;
       const curT = resolveTheme(getAppearance());
       const uiPatch = { bot_mode: false };
       if (curT?.right_rail === "open" || curT?.right_rail === "full") uiPatch.show_right_panel = true;
       else if (curT?.right_rail === "autohide" || curT?.right_rail === "always") uiPatch.show_right_panel = false;
       window.__rbRightTheme = "";
       if ($("sidebar-left")?.classList.contains("hidden")) $("btn-toggle-proj")?.click();
-      applyAppearance({ uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, brandBot, brandBots, botAnim, sidebarMode, showThink, compactSteps, stepSweep, showAttach, showMic, voiceAutoSend, scrollbar, streamFade, hideTopbar, leftRail, rightRail, streamResponse, compactComposer, hudPills, chatWidth, greeting, zoom, corners, diffView, sidebarIcons });
+      applyAppearance({ uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, brandBot, brandBots, botAnim, sidebarMode, showThink, compactSteps, stepSweep, showAttach, showMic, voiceAutoSend, scrollbar, streamFade, hideTopbar, leftRail, rightRail, streamResponse, compactComposer, hudPills, chatWidth, greeting, corners, diffView, sidebarIcons });
       try { await api("/api/settings/ui", uiPatch); } catch {}
       await loadState();
     };
@@ -4914,19 +4901,6 @@ function renderModalTab() {
     $("ap-ui-size").onchange = (e) => applyAppearance({ uiSize: +e.target.value });
     $("ap-code-size").onchange = (e) => applyAppearance({ codeSize: +e.target.value });
 
-    const curZoom = ap.zoom || 100;
-    const zoomRow = document.createElement("div");
-    zoomRow.className = "setting-row";
-    zoomRow.innerHTML = `<div><strong>Display Zoom</strong><div class="muted">Whole-app scale (70%–160%)</div></div>
-      <div style="display:flex;gap:6px;align-items:center;">
-        <button type="button" class="btn btn-sm btn-icon" id="btn-zoom-out" style="width:28px;height:28px;font-size:14px;font-weight:400;" aria-label="Zoom out">−</button>
-        <button type="button" class="btn btn-sm" id="btn-zoom-reset" style="min-width:54px;font-family:var(--mono);justify-content:center;" title="Click to reset">${curZoom}%</button>
-        <button type="button" class="btn btn-sm btn-icon" id="btn-zoom-in" style="width:28px;height:28px;font-size:14px;font-weight:400;" aria-label="Zoom in">+</button>
-      </div>`;
-    pane.appendChild(zoomRow);
-    $("btn-zoom-out").onclick = () => { applyAppearance({ zoom: Math.max(70, curZoom - 10) }); renderModalTab(); };
-    $("btn-zoom-in").onclick = () => { applyAppearance({ zoom: Math.min(160, curZoom + 10) }); renderModalTab(); };
-    $("btn-zoom-reset").onclick = () => { applyAppearance({ zoom: 100 }); renderModalTab(); };
 
     const curCw = normCw(ap.chatWidth), curCc = normCc(ap.compactComposer), curHp = normHp(ap.hudPills), curGr = normGr(ap.greeting), curCr = normCr(ap.corners);
     const layRow = document.createElement("div");
@@ -4945,6 +4919,7 @@ function renderModalTab() {
           <option value="compact" ${curCw==="compact"?"selected":""}>Width: 768px</option>
           <option value="736px" ${curCw==="736px"?"selected":""}>Width: 736px</option>
           <option value="680px" ${curCw==="680px"?"selected":""}>Width: 680px</option>
+          <option value="648px" ${curCw==="648px"?"selected":""}>Width: 648px</option>
         </select>
         <select id="ap-composer" class="comp-select">
           <option value="auto" ${curCc==="auto"?"selected":""}>Composer: Auto</option>
@@ -5403,11 +5378,11 @@ document.querySelector(".composer")?.addEventListener("dblclick", (e) => {
   const el = $("tip-banner"), x = $("btn-tip-close");
   if (!el || !x) return;
   let seen = false;
-  try { seen = localStorage.getItem("railbot_layout_tip_dismissed") === "1"; } catch {}
+  try { seen = localStorage.getItem("railbot_layout_tip_dismissed_v2") === "1"; } catch {}
   if (!seen) el.hidden = false;
   x.onclick = () => {
     el.hidden = true;
-    try { localStorage.setItem("railbot_layout_tip_dismissed", "1"); } catch {}
+    try { localStorage.setItem("railbot_layout_tip_dismissed_v2", "1"); } catch {}
   };
 })();
 [
@@ -5575,7 +5550,7 @@ if ($("rs-tab-acts")) $("rs-tab-acts").onclick = () => switchRsTab("acts");
 if ($("rs-tab-mem")) $("rs-tab-mem").onclick = () => switchRsTab("mem");
 if ($("rs-tab-dsp")) $("rs-tab-dsp").onclick = () => switchRsTab("dsp");
 const rsRailTips = {
-  "rs-rail-files": (ap) => { const f = ap?.files || []; return `<div class="ph-top"><span>Files</span></div><div class="ph-row"><span>Workspace</span><span>${f.length} ${f.length === 1 ? "file" : "files"}</span></div>` + (f[0] ? `<div class="ph-row"><span>Top</span><span style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(f[0])}</span></div>` : ""); },
+  "rs-rail-files": (ap) => { const f = ap?.files || []; return `<div class="ph-top"><span>Files</span></div><div class="ph-row"><span>Project</span><span>${f.length} ${f.length === 1 ? "file" : "files"}</span></div>` + (f[0] ? `<div class="ph-row"><span>Top</span><span style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(f[0])}</span></div>` : ""); },
   "rs-rail-diffs": () => `<div class="ph-top"><span>Diffs</span></div><div class="ph-row"><span>Session</span><span>${esc($("rs-tab-diffs")?.textContent || "0 diffs")}</span></div><div class="ph-row"><span>Lines</span><span>${esc($("rs-diffs-pill")?.textContent?.trim() || "clean")}</span></div>`,
   "rs-rail-acts": (ap) => `<div class="ph-top"><span>Actions</span></div><div class="ph-row"><span>Saved</span><span>${(STATE?.ui_prefs?.project_actions?.[ap?.name || ""] || []).length}</span></div>`,
   "rs-rail-mem": (ap) => { const n = (ap?.memory || "").trim().length; return `<div class="ph-top"><span>Memory</span></div><div class="ph-row"><span>Status</span><span>${n ? `${n} chars` : "empty"}</span></div>`; },
@@ -5673,7 +5648,7 @@ function renderManageActions() {
   const addBtn = $("btn-save-action");
   if (addBtn) {
     addBtn.disabled = actionsBusy || actions.length >= 16;
-    addBtn.title = actions.length >= 16 ? "Maximum 16 actions per workspace" : "";
+    addBtn.title = actions.length >= 16 ? "Maximum 16 actions per project" : "";
   }
   if (!actions.length) {
     list.innerHTML = `<div class="muted" style="padding:6px 2px;">No actions added yet.</div>`;
@@ -6262,7 +6237,7 @@ $("btn-save-action").onclick = async () => {
   if (!cmd) { setActErr("Enter a command or prompt."); $("act-input-cmd").focus(); return; }
   const nextMap = structuredClone(STATE?.ui_prefs?.project_actions || {});
   const cur = Array.isArray(nextMap[ap.name]) ? [...nextMap[ap.name]] : [];
-  if (cur.length >= 16) { setActErr("Maximum 16 actions per workspace."); return; }
+  if (cur.length >= 16) { setActErr("Maximum 16 actions per project."); return; }
   if (cur.some((x) => x.cmd === cmd)) { setActErr("That action already exists."); return; }
   cur.push({ cmd, desc });
   nextMap[ap.name] = cur;
@@ -6629,6 +6604,7 @@ $("btn-brand-settings").onclick = () => {
   if (STATE?.active_project) openBotPicker();
 };
 $("btn-projects-nav").onclick = () => openSettings("projects");
+$("tb-proj").onclick = () => openSettings("projects");
 $("btn-profiles-nav").onclick = () => openSettings("profiles");
 $("btn-model-pill").onclick = () => openSettings("providers");
 $("btn-close-settings").onclick = () => $("modal-settings").classList.remove("open");
@@ -6937,6 +6913,32 @@ $("btn-np-use").onclick = () => {
 };
 $("np-name").oninput = () => { npNameDirty = Boolean($("np-name").value.trim()); };
 $("np-path").oninput = () => { syncSlugFromPath($("np-path").value); };
+function nextCloneSlug(name) {
+  const existing = new Set((STATE?.projects || []).map((p) => String(p.name || "").toLowerCase()));
+  const raw = slugFromFolder(name) || "project";
+  const base = raw.replace(/-[2-9]$/, "") || raw;
+  for (let i = 2; i <= 9; i++) {
+    const cand = `${base.slice(0, 46)}-${i}`;
+    if (!existing.has(cand)) return cand;
+  }
+  return "";
+}
+$("btn-clone-np").onclick = () => {
+  const ap = STATE?.active_project;
+  if (!ap?.name) return;
+  $("np-err").textContent = "";
+  const apPath = String(ap.path || "");
+  const isSandbox = /\/\.config\/(?:railbot|roambot|rs-agent\/plugins\/railbot)\/(?:projects|workspaces)\/[^/]+\/?$/.test(apPath);
+  $("np-path").value = isSandbox ? "" : apPath;
+  $("np-name").value = nextCloneSlug(ap.name);
+  npNameDirty = true;
+  if (ap.profile_name && [...$("np-prof").options].some((o) => o.value === ap.profile_name)) {
+    $("np-prof").value = ap.profile_name;
+  }
+  $("np-browser").classList.remove("open");
+  $("np-name").focus();
+  $("np-name").select();
+};
 $("btn-new-proj").onclick = () => {
   $("np-err").textContent = "";
   $("np-path").value = "";
@@ -6945,6 +6947,9 @@ $("btn-new-proj").onclick = () => {
   $("np-browser").classList.remove("open");
   const sel = $("np-prof");
   sel.innerHTML = (STATE?.profiles || ["chat"]).map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join("");
+  const apName = STATE?.active_project?.name || "";
+  $("btn-clone-np").disabled = !apName;
+  $("btn-clone-np").title = apName ? `Pre-fill from ${apName} (path + profile)` : "";
   $("modal-new-proj").classList.add("open");
   $("np-name").focus();
 };
@@ -6985,7 +6990,7 @@ function renderRootsModal() {
   const listEl = $("mr-list");
   listEl.innerHTML = "";
   if (!roots.length) {
-    listEl.innerHTML = `<div class="muted" style="font-size:12px;">None (sandboxed to primary workspace).</div>`;
+    listEl.innerHTML = `<div class="muted" style="font-size:12px;">None (sandboxed to primary project).</div>`;
     return;
   }
   for (const r of roots) {
@@ -7162,7 +7167,7 @@ function renderCallModal() {
       ? "Sends conversation transcript + your prompt"
       : "Sends caller's last turn + your prompt");
   $("btn-run-call").disabled = !tgt || isProjectStreaming(ap.name);
-  if (!tgt) $("call-err").textContent = "Create another project workspace first to consult a peer bot.";
+  if (!tgt) $("call-err").textContent = "Create another project first to consult a peer bot.";
 }
 
 function openCallModal(prefTarget, prefPrompt) {

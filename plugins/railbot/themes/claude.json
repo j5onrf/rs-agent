@@ -23,7 +23,7 @@
   "active_bg": "#404040",
   "active_border": "transparent",
   "chat_bubble": false,
-  "chat_width": "compact",
+  "chat_width": "648px",
   "font_family": "\"Anthropic Sans\", \"Styrene B\", \"Plus Jakarta Sans\"",
   "letter_spacing": "-0.008em",
   "heading_tracking": "-0.02em",

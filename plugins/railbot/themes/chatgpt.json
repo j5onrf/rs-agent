@@ -30,6 +30,6 @@
   "right_rail": "autohide",
   "micro_bots": "bot",
   "brand_bot": "openai",
-  "composer_mode": "compact",
+  "composer_mode": "full",
   "chat_width": "compact"
 }
