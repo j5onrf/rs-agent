@@ -36,11 +36,10 @@ fn looks_like_code_literal_line(delim: char, leading_ws: usize, rest: &str) -> b
         || (leading_ws > 0 && (starts_with_val || t.ends_with(',')) && no_inner_kv)
 }
 
-/// Strips copied line gutters (e.g. "12: ", " 42 | ") while preserving timestamps (12:30:00) and code literals.
-pub fn strip_line_gutters(text: &str) -> String {
-    // Fast-path: if there are no colons or pipes, zero line parsing is needed
+fn strip_line_gutters_if_changed(text: &str) -> Option<String> {
+    // Fast-path: no colons or pipes avoids line parsing and allocation
     if !text.contains([':', '|']) {
-        return text.to_string();
+        return None;
     }
 
     let segments: Vec<&str> = text.split_inclusive('\n').collect();
@@ -56,22 +55,20 @@ pub fn strip_line_gutters(text: &str) -> String {
             continue;
         }
         non_empty_count += 1;
-        let Some((num, delim, leading_ws, rest)) = parse_gutter_line(line) else {
-            return text.to_string();
-        };
+        let (num, delim, leading_ws, rest) = parse_gutter_line(line)?;
         if looks_like_code_literal_line(delim, leading_ws, rest) {
-            return text.to_string();
+            return None;
         }
         if let Some(d) = expected_delim {
             if d != delim {
-                return text.to_string();
+                return None;
             }
         } else {
             expected_delim = Some(delim);
         }
         if let Some(prev) = prev_num {
             if num <= prev {
-                return text.to_string();
+                return None;
             }
         }
         prev_num = Some(num);
@@ -79,7 +76,7 @@ pub fn strip_line_gutters(text: &str) -> String {
     }
 
     if parsed_count == 0 || parsed_count != non_empty_count {
-        return text.to_string();
+        return None;
     }
 
     let mut out = String::with_capacity(text.len());
@@ -100,7 +97,12 @@ pub fn strip_line_gutters(text: &str) -> String {
             out.push_str(seg);
         }
     }
-    out
+    Some(out)
+}
+
+/// Strips copied line gutters (e.g. "12: ", " 42 | ") while preserving timestamps (12:30:00) and code literals.
+pub fn strip_line_gutters(text: &str) -> String {
+    strip_line_gutters_if_changed(text).unwrap_or_else(|| text.to_string())
 }
 
 #[inline]
@@ -112,55 +114,38 @@ fn trim_trailing_comma(s: &mut String) {
     }
 }
 
-pub fn normalize_params(map: &mut serde_json::Map<String, serde_json::Value>) {
-    const ALIASES: &[(&str, &str)] = &[
-        ("filepath", "path"),
-        ("file_path", "path"),
-        ("filename", "path"),
-        ("file", "path"),
-        ("target_file", "path"),
-        ("source_file", "path"),
-        ("dir", "path"),
-        ("directory", "path"),
-        ("folder", "path"),
-        ("text", "content"),
-        ("code", "content"),
-        ("body", "content"),
-        ("source", "content"),
-        ("cmd", "command"),
-        ("shell", "command"),
-        ("exec", "command"),
-        ("script", "command"),
-        ("run", "command"),
-        ("query", "pattern"),
-        ("regex", "pattern"),
-        ("search", "pattern"),
-        ("find", "pattern"),
-        ("old", "old_str"),
-        ("old_text", "old_str"),
-        ("oldText", "old_str"),
-        ("old_string", "old_str"),
-        ("search_str", "old_str"),
-        ("replace", "new_str"),
-        ("new", "new_str"),
-        ("new_text", "new_str"),
-        ("newText", "new_str"),
-        ("new_string", "new_str"),
-        ("replacement", "new_str"),
-        ("replace_str", "new_str"),
-        ("force", "overwrite"),
-        ("start_line", "line_start"),
-        ("from_line", "line_start"),
-        ("end_line", "line_end"),
-        ("to_line", "line_end"),
-        ("task", "goal"),
-        ("objective", "goal"),
-        ("prompt", "goal"),
-        ("instruction", "goal"),
-    ];
+#[inline]
+fn alias_to_canonical(key: &str) -> Option<&'static str> {
+    match key {
+        "filepath" | "file_path" | "filePath" | "filename" | "file" | "target_file" | "source_file" | "search_path"
+        | "dir" | "directory" | "folder" => Some("path"),
+        "text" | "code" | "body" | "source" | "contents" => Some("content"),
+        "cmd" | "shell" | "exec" | "script" | "run" => Some("command"),
+        "query" | "regex" | "regex_pattern" | "search" | "find" => Some("pattern"),
+        "old" | "old_text" | "oldText" | "old_string" | "oldString" | "oldStr" | "search_str" => Some("old_str"),
+        "replace" | "new" | "new_text" | "newText" | "new_string" | "newString" | "newStr" | "replacement"
+        | "replace_str" => Some("new_str"),
+        "force" => Some("overwrite"),
+        "start_line" | "startLine" | "from_line" => Some("line_start"),
+        "end_line" | "endLine" | "to_line" => Some("line_end"),
+        "task" | "objective" | "prompt" | "instruction" => Some("goal"),
+        _ => None,
+    }
+}
 
-    for &(alias, canonical) in ALIASES {
-        if let Some(val) = map.remove(alias) {
+fn normalize_params_inner(map: &mut serde_json::Map<String, serde_json::Value>) -> bool {
+    let mut dirty = false;
+
+    // Single O(keys) scan — zero allocations on canonical Qwen4 tool calls
+    let mut pending: Vec<(String, &'static str)> = Vec::new();
+    for key in map.keys() {
+        if let Some(canonical) = alias_to_canonical(key) {
+            pending.push((key.clone(), canonical));
+        }
+    }
+    for (alias, canonical) in pending {
+        if let Some(val) = map.remove(&alias) {
+            dirty = true;
             if val.is_null() {
                 continue;
             }
@@ -175,10 +160,10 @@ pub fn normalize_params(map: &mut serde_json::Map<String, serde_json::Value>) {
         }
     }
 
-    // Coerce string booleans for overwrite ("true", "1", "yes")
+    // Coerce string/numeric booleans for overwrite ("true", "1", "yes")
     if let Some(v) = map.get("overwrite") {
         let normalized_bool = match v {
-            serde_json::Value::Bool(b) => Some(*b),
+            serde_json::Value::Bool(_) => None,
             serde_json::Value::String(s) => match s.trim().to_ascii_lowercase().as_str() {
                 "true" | "1" | "yes" => Some(true),
                 "false" | "0" | "no" => Some(false),
@@ -189,6 +174,7 @@ pub fn normalize_params(map: &mut serde_json::Map<String, serde_json::Value>) {
         };
         if let Some(b) = normalized_bool {
             map.insert("overwrite".to_string(), serde_json::Value::Bool(b));
+            dirty = true;
         }
     }
 
@@ -197,6 +183,7 @@ pub fn normalize_params(map: &mut serde_json::Map<String, serde_json::Value>) {
         if let Some(serde_json::Value::String(s)) = map.get(key) {
             if let Ok(n) = s.trim().parse::<i64>() {
                 map.insert(key.to_string(), serde_json::Value::Number(n.into()));
+                dirty = true;
             }
         }
     }
@@ -225,15 +212,28 @@ pub fn normalize_params(map: &mut serde_json::Map<String, serde_json::Value>) {
         }
         if s != p.as_str() {
             *p = s.to_string();
+            dirty = true;
         }
     }
 
     if let Some(serde_json::Value::String(s)) = map.get_mut("old_str") {
-        *s = strip_line_gutters(s);
+        if let Some(stripped) = strip_line_gutters_if_changed(s) {
+            *s = stripped;
+            dirty = true;
+        }
     }
     if let Some(serde_json::Value::String(s)) = map.get_mut("new_str") {
-        *s = strip_line_gutters(s);
+        if let Some(stripped) = strip_line_gutters_if_changed(s) {
+            *s = stripped;
+            dirty = true;
+        }
     }
+
+    dirty
+}
+
+pub fn normalize_params(map: &mut serde_json::Map<String, serde_json::Value>) {
+    let _ = normalize_params_inner(map);
 }
 
 fn strip_outer_wrapper(mut s: &str) -> &str {
@@ -545,62 +545,66 @@ fn repair_json_pass(s: &str, allow_single: bool, heal_inner_quotes: bool) -> Opt
     serde_json::from_str::<serde_json::Value>(&balanced).ok()
 }
 
-fn unwrap_json_string(v: serde_json::Value, depth: u8) -> serde_json::Value {
+fn unwrap_json_string_tracked(v: serde_json::Value, depth: u8) -> (serde_json::Value, bool) {
     if depth < 2 {
         if let serde_json::Value::String(ref inner) = v {
             let t = inner.trim();
             if t.starts_with('{') || t.starts_with('[') || t.starts_with("```") {
-                let decoded = heal_json_args_inner(t, depth + 1);
+                let (decoded, _) = heal_json_args_tracked(t, depth + 1);
                 if decoded.is_object() || decoded.is_array() {
-                    return decoded;
+                    return (decoded, true);
                 }
             }
         }
     }
-    v
+    (v, false)
 }
 
-fn heal_json_args_inner(raw_args: &str, depth: u8) -> serde_json::Value {
+fn heal_json_args_tracked(raw_args: &str, depth: u8) -> (serde_json::Value, bool) {
     let trimmed = raw_args.trim();
     if trimmed.is_empty() {
-        return serde_json::json!({});
+        return (serde_json::json!({}), true);
     }
 
     if let Ok(v) = serde_json::from_str::<serde_json::Value>(trimmed) {
-        return unwrap_json_string(v, depth);
+        return unwrap_json_string_tracked(v, depth);
     }
 
     let s = strip_outer_wrapper(trimmed);
     if let Ok(v) = serde_json::from_str::<serde_json::Value>(s) {
-        return unwrap_json_string(v, depth);
+        let (unwrapped, _) = unwrap_json_string_tracked(v, depth);
+        return (unwrapped, true);
     }
 
     if let Some(v) = repair_json_pass(s, false, false) {
-        return unwrap_json_string(v, depth);
+        let (unwrapped, _) = unwrap_json_string_tracked(v, depth);
+        return (unwrapped, true);
     }
     if let Some(v) = repair_json_pass(s, false, true) {
-        return unwrap_json_string(v, depth);
+        let (unwrapped, _) = unwrap_json_string_tracked(v, depth);
+        return (unwrapped, true);
     }
     if s.contains('\'') {
         if let Some(v) = repair_json_pass(s, true, true) {
-            return unwrap_json_string(v, depth);
+            let (unwrapped, _) = unwrap_json_string_tracked(v, depth);
+            return (unwrapped, true);
         }
     }
 
-    serde_json::json!({})
+    (serde_json::json!({}), true)
 }
 
 pub fn heal_json_args(raw_args: &str) -> serde_json::Value {
-    heal_json_args_inner(raw_args, 0)
+    heal_json_args_tracked(raw_args, 0).0
 }
 
 pub fn repair_tool_args(fn_name: &str, raw_args: &str) -> String {
-    let mut val = heal_json_args(raw_args);
+    let (mut val, healed) = heal_json_args_tracked(raw_args, 0);
     // Preserve MCP tool schemas verbatim; only normalize built-in tools
-    if !fn_name.starts_with("mcp_") {
-        if let Some(map) = val.as_object_mut() {
-            normalize_params(map);
-        }
+    let normalized =
+        if !fn_name.starts_with("mcp_") { val.as_object_mut().is_some_and(normalize_params_inner) } else { false };
+    if !healed && !normalized {
+        return raw_args.to_string();
     }
     serde_json::to_string(&val).unwrap_or_else(|_| raw_args.to_string())
 }
@@ -619,6 +623,7 @@ mod tests {
     fn test_strip_line_gutters_fast_path_when_clean() {
         let input = "fn hello() -> i32 {\n    42\n}\n";
         assert_eq!(strip_line_gutters(input), input);
+        assert!(strip_line_gutters_if_changed(input).is_none());
     }
 
     #[test]
@@ -697,6 +702,28 @@ mod tests {
         let pi_val: serde_json::Value = serde_json::from_str(&pi_repaired).unwrap();
         assert_eq!(pi_val["old_str"], "x");
         assert_eq!(pi_val["new_str"], "y");
+
+        // OpenCode camelCase aliases (filePath, oldString, newString) + startLine/endLine/contents
+        let oc_repaired =
+            repair_tool_args("edit_file", r#"{"filePath":"src/main.rs","oldString":"foo","newString":"bar"}"#);
+        let oc_val: serde_json::Value = serde_json::from_str(&oc_repaired).unwrap();
+        assert_eq!(oc_val["path"], "src/main.rs");
+        assert_eq!(oc_val["old_str"], "foo");
+        assert_eq!(oc_val["new_str"], "bar");
+
+        let wr_repaired = repair_tool_args(
+            "write_file",
+            r#"{"filePath":"out.txt","contents":"hello","startLine":"1","endLine":"5"}"#,
+        );
+        let wr_val: serde_json::Value = serde_json::from_str(&wr_repaired).unwrap();
+        assert_eq!(wr_val["path"], "out.txt");
+        assert_eq!(wr_val["content"], "hello");
+        assert_eq!(wr_val["line_start"], 1);
+        assert_eq!(wr_val["line_end"], 5);
+
+        // Clean canonical Qwen4 call returns raw_args verbatim (skips re-serialization)
+        let clean = r#"{ "path": "a.rs", "old_str": "x", "new_str": "y" }"#;
+        assert_eq!(repair_tool_args("edit_file", clean), clean);
     }
 
     #[test]

@@ -26,12 +26,14 @@
 #   ├── plugins/mcp/web/src/main.rs      - CLI Entrypoint & Runtime Loop
 #   ├── plugins/railbot/Cargo.toml       - name = "railbot"
 #   ├── plugins/railbot/Readme.md        - Native Rust local HTTP+SSE web surface for `rs-agent` — zero changes to `rs-agen
-#   ├── plugins/railbot/botpack.json     - "crest": "",
+#   ├── plugins/railbot/botpack.json     - "name": "Starter Pack",
 #   ├── plugins/railbot/launch.sh        - #!/usr/bin/env bash
 #   ├── plugins/railbot/railbot.desktop  - [Desktop Entry]
 #   ├── plugins/railbot/src/main.rs      - CLI Entrypoint & Runtime Loop
 #   ├── plugins/railbot/src/ui.html      - --bg: #0c0c0e;
 #   ├── plugins/railbot/themes/aistudio.json - "name": "Aistudio",
+#   ├── plugins/railbot/themes/antigravity.json - "name": "Antigravity",
+#   ├── plugins/railbot/themes/antigravitylight.json - "name": "Antigravity Light",
 #   ├── plugins/railbot/themes/chatgpt.json - "name": "ChatGPT",
 #   ├── plugins/railbot/themes/claude.json - "name": "Claude",
 #   ├── plugins/railbot/themes/claudelight.json - "name": "Claude Light",
@@ -40,16 +42,16 @@
 #   ├── plugins/railbot/themes/eldritch.json - "name": "Eldritch",
 #   ├── plugins/railbot/themes/ember.json - "name": "Ember",
 #   ├── plugins/railbot/themes/gemini.json - "name": "Gemini",
-#   ├── plugins/railbot/themes/kanzo.json - "name": "Kanzo",
-#   ├── plugins/railbot/themes/kanzolight.json - "name": "Kanzo Light",
 #   ├── plugins/railbot/themes/noctalia.json - "name": "Noctalia",
 #   ├── plugins/railbot/themes/perplexity.json - "name": "Perplexity",
+#   ├── plugins/railbot/themes/piroam.json - "name": "PiRoam",
 #   ├── plugins/railbot/themes/t3dark.json - "name": "T3dark",
 #   ├── plugins/t3code/Cargo.toml        - name = "t3code-bridge"
 #   ├── plugins/t3code/Readme.md         - A native Rust Agent Client Protocol (ACP) stdio bridge connecting the `rs-agent`
 #   ├── plugins/t3code/launch.sh         - #!/usr/bin/env bash
 #   ├── plugins/t3code/src/main.rs       - CLI Entrypoint & Runtime Loop
 #   ├── plugins/t3code/t3code-bridge
+#   ├── profiles/agent.md                - Agent-Venus-35BA3B (Local)
 #   ├── profiles/artcraft/photocraft-c.md - PhotoCraft Visual Engine & Automation Specialist (Cloud Model)
 #   ├── profiles/artcraft/photocraft-l.md - PhotoCraft Automation Engineer (Native MCP)
 #   ├── profiles/chat.md                 - Adaptive Conversation (Swift-Qwen4)
@@ -66,7 +68,6 @@
 #   ├── profiles/purebash.md             - Pure Bash LFM Minimalist Shell Agent
 #   ├── profiles/qwen38.md               - Qwen3.8-35B-Distill (Local)
 #   ├── profiles/qwen4.md                - Swift-Qwen4 35B-A3B Autonomous Systems Engineer
-#   ├── profiles/qwen4kan.md             - Qwen4 35B-A3B Kanban Worker (mcp:kanzo)
 #   ├── profiles/sage.md                 - InternScience Sage-A1.5 35B Autonomous Systems Architect & Verification Agent
 #   ├── profiles/surogate37.md           - Surogate 3.7 35B-A3B Autonomous Systems Agent
 #   ├── profiles/tokenlab.md             - AMD Token Lab DeepSeek-V4.1-Flash Systems & Coding Engineer
@@ -140,16 +141,16 @@
   L098: impl Default for RailConfig {
     L099: fn default() -> Self;
   }
-  L8072: async fn main() -> Result<()>;
-  L8094: mod tests;
-  L9586: mod voice_tests;
-  L9777: mod reasoning_resolve_tests;
-  L9790: mod chat_cfg_tests;
-  L9833: mod atomic_perm_tests;
-  L9899: mod profile_route_tests;
-  L9940: mod noctalia_theme_tests;
-  L9967: mod theme_passthrough_tests;
-  L10618: mod dispatch_tests;
+  L7855: async fn main() -> Result<()>;
+  L7877: mod tests;
+  L9353: mod voice_tests;
+  L9544: mod reasoning_resolve_tests;
+  L9557: mod chat_cfg_tests;
+  L9600: mod atomic_perm_tests;
+  L9666: mod profile_route_tests;
+  L9707: mod noctalia_theme_tests;
+  L9734: mod theme_passthrough_tests;
+  L10385: mod dispatch_tests;
 ```
 
 ### `plugins/t3code/src/main.rs`
@@ -219,11 +220,11 @@
 
 ### `src/adapter.rs`
 ```rust
-  L039: pub fn strip_line_gutters(text: &str) -> String; // Strips copied line gutters (e.g. "12: ", " 42 | ") while preserving timestamps (12:30:00) and code literals.
-  L115: pub fn normalize_params(map: &mut serde_json :: Map<String, serde_json :: Value>);
-  L593: pub fn heal_json_args(raw_args: &str) -> serde_json :: Value;
-  L597: pub fn repair_tool_args(fn_name: &str, raw_args: &str) -> String;
-  L608: mod tests;
+  L103: pub fn strip_line_gutters(text: &str) -> String; // Strips copied line gutters (e.g. "12: ", " 42 | ") while preserving timestamps (12:30:00) and code literals.
+  L235: pub fn normalize_params(map: &mut serde_json :: Map<String, serde_json :: Value>);
+  L597: pub fn heal_json_args(raw_args: &str) -> serde_json :: Value;
+  L601: pub fn repair_tool_args(fn_name: &str, raw_args: &str) -> String;
+  L612: mod tests;
 ```
 
 ### `src/bridge.rs`
@@ -327,29 +328,29 @@
     L028: pub fn to_local_tokens(&self) -> usize;
     L042: pub fn to_cloud_tier(&self, is_google: bool, model: &str) -> String;
   }
-  L081: pub struct Profile { pub reasoning_budget: Option<ReasoningSetting>, pub tier: ToolTier, pub adapters: bool, ... (9 fields) }
-  L096: impl Drop for RawModeGuard {
-    L097: fn drop(&mut self);
+  L083: pub struct Profile { pub reasoning_budget: Option<ReasoningSetting>, pub tier: ToolTier, pub adapters: bool, ... (9 fields) }
+  L098: impl Drop for RawModeGuard {
+    L099: fn drop(&mut self);
   }
-  L132: impl Profile {
-    L133: pub fn parse(raw_content: &str) -> Self;
-    L231: pub fn hud_summary(&self, is_agent: bool) -> String;
-    L271: pub fn profile_dirs() -> Vec<PathBuf>;
-    L280: pub fn load(profile_name: &str) -> Option<Self>;
-    L354: pub fn list_available() -> Vec<String>;
-    L412: pub fn find_workspace_candidates(ws_name: &str, available: &[String]) -> Vec<String>;
-    L439: pub fn find_model_candidates(model_name: &str, available: &[String]) -> Vec<String>;
-    L481: pub fn resolve_for_workspace(ws_name: &str, model_name: &str, base_url: Option<&str>) -> String;
-    L524: pub fn select_interactive(target_workspace: &Path, current_profile: &str) -> Option<String>;
-    L757: pub fn ensure_model_workspace(provider: &crate :: config :: ProviderConfig) -> Option<String>;
+  L134: impl Profile {
+    L135: pub fn parse(raw_content: &str) -> Self;
+    L233: pub fn hud_summary(&self, is_agent: bool) -> String;
+    L273: pub fn profile_dirs() -> Vec<PathBuf>;
+    L282: pub fn load(profile_name: &str) -> Option<Self>;
+    L356: pub fn list_available() -> Vec<String>;
+    L414: pub fn find_workspace_candidates(ws_name: &str, available: &[String]) -> Vec<String>;
+    L441: pub fn find_model_candidates(model_name: &str, available: &[String]) -> Vec<String>;
+    L483: pub fn resolve_for_workspace(ws_name: &str, model_name: &str, base_url: Option<&str>) -> String;
+    L526: pub fn select_interactive(target_workspace: &Path, current_profile: &str) -> Option<String>;
+    L759: pub fn ensure_model_workspace(provider: &crate :: config :: ProviderConfig) -> Option<String>;
   }
-  L837: pub fn model_slug(raw: &str) -> String;
-  L910: pub fn pick_short_alias(slug: &str, used_aliases: &HashSet<String>, check_path: bool) -> Option<String>;
-  L924: pub fn build_auto_profile_content(model: &str, is_local: bool) -> String;
-  L1026: pub fn ensure_workspace_in_root(root: &Path, raw_model: &str, is_local: bool, check_path: bool) -> Option<String>;
-  L1129: pub fn build_system_prompt(profile: &Profile, workspace: &Path, is_agent: bool, active_skills: &[String]) -> String;
-  L1162: mod tests;
-  L1316: mod list_parse_tests;
+  L839: pub fn model_slug(raw: &str) -> String;
+  L912: pub fn pick_short_alias(slug: &str, used_aliases: &HashSet<String>, check_path: bool) -> Option<String>;
+  L926: pub fn build_auto_profile_content(model: &str, is_local: bool) -> String;
+  L1028: pub fn ensure_workspace_in_root(root: &Path, raw_model: &str, is_local: bool, check_path: bool) -> Option<String>;
+  L1131: pub fn build_system_prompt(profile: &Profile, workspace: &Path, is_agent: bool, active_skills: &[String]) -> String;
+  L1164: mod tests;
+  L1320: mod list_parse_tests;
 ```
 
 ### `src/security.rs`

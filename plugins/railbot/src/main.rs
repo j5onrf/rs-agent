@@ -1213,11 +1213,7 @@ fn derive_auto_labels_in(root: &Path, cfg: &RailConfig, project: &str, prof_name
             .project_providers
             .get(project)
             .map(String::as_str)
-            .or_else(|| {
-                fm.iter()
-                    .find(|(k, _)| *k == "provider")
-                    .map(|(_, v)| v.trim().trim_matches(['"', '\'']))
-            })
+            .or_else(|| fm.iter().find(|(k, _)| *k == "provider").map(|(_, v)| v.trim().trim_matches(['"', '\''])))
             .map(|p| {
                 let u = p.trim().to_ascii_uppercase();
                 !u.is_empty() && u != "LOCAL"
@@ -1397,16 +1393,6 @@ struct TurnStats {
     tps: f64,
 }
 
-fn format_mcp_hud(part: &str) -> String {
-    let raw = part.strip_prefix("mcp:").unwrap_or(part);
-    let servers = raw.split('(').next().unwrap_or(raw).trim();
-    if servers.contains(',') || servers.is_empty() {
-        "mcp".to_string()
-    } else {
-        servers.chars().take(3).collect()
-    }
-}
-
 fn rail_hud_summary(prof: &Profile, is_agent: bool) -> String {
     if !is_agent {
         return String::new();
@@ -1416,7 +1402,7 @@ fn rail_hud_summary(prof: &Profile, is_agent: bool) -> String {
         parts.push("del".to_string());
     }
     if !prof.mcp_servers.is_empty() {
-        parts.push(format_mcp_hud(&format!("mcp:{}", prof.mcp_servers.join(","))));
+        parts.push("mcp".to_string());
     }
     parts.join(" · ")
 }
@@ -8671,21 +8657,14 @@ mod tests {
         assert!(!clean.contains_key("../bad"));
     }
     #[test]
-    fn test_format_mcp_hud_short_tags() {
-        assert_eq!(format_mcp_hud("mcp:kanzo"), "kan");
-        assert_eq!(format_mcp_hud("mcp:kanzo(3)"), "kan");
-        assert_eq!(format_mcp_hud("mcp:web,kanzo"), "mcp");
-    }
-
-    #[test]
     fn test_rail_hud_summary_keeps_del_and_mcp_only() {
         let agent = Profile::parse("---\ncore4: true\nadapters: true\nmemory: true\nreasoning_budget: 350\n---\nhi");
         assert_eq!(rail_hud_summary(&agent, true), "");
         let del_mcp = Profile::parse("---\ndelegate: true\nmcp: browser, web\nmemory: true\n---\nhi");
         assert_eq!(rail_hud_summary(&del_mcp, true), "del · mcp");
-        let single_mcp = Profile::parse("---\nmcp: kanzo\nadapters: true\n---\nhi");
-        assert_eq!(rail_hud_summary(&single_mcp, true), "kan");
-        let chat = Profile::parse("---\ndelegate: true\nmcp: kanzo\nreasoning_budget: 250\n---\nhi");
+        let single_mcp = Profile::parse("---\nmcp: web\nadapters: true\n---\nhi");
+        assert_eq!(rail_hud_summary(&single_mcp, true), "mcp");
+        let chat = Profile::parse("---\ndelegate: true\nmcp: web\nreasoning_budget: 250\n---\nhi");
         assert_eq!(rail_hud_summary(&chat, false), "");
     }
     #[test]

@@ -214,9 +214,8 @@
   .proj-item:hover { background: var(--hover); }
   .proj-item.active { background: var(--active-bg, var(--user-bg)); border-color: var(--active-border, var(--user-border)); }
   body.no-sb-icons .sidebar-left:not(.hidden) .proj-badge { display: none; }
-  body:is(.sb-compact, .sb-tree):not(.no-sb-icons) .sidebar-left:not(.hidden) .proj-badge.rail-only:has(svg) { display: inline-flex; }
+  body:not(.no-sb-icons) .sidebar-left:not(.hidden) .proj-badge.rail-only:has(svg) { display: inline-flex; }
   body:is(.sb-compact, .sb-tree) .sidebar-left .proj-badge { color: var(--muted); }
-  body:is(.sb-compact, .sb-tree) .sidebar-left .proj-item:hover .proj-badge { color: var(--text); }
   body:is(.sb-compact, .sb-tree) .sidebar-left .proj-item.active .proj-badge { color: var(--active-icon, var(--accent)); }
   body.logo-mono:is(.sb-compact, .sb-tree) .sidebar-left .proj-item.active .proj-badge { color: var(--text); }
   body:is(.sb-compact, .sb-tree) .sidebar-left .proj-badge svg .rb-shell[style*="pointer-events:none"] { display: none; }
@@ -238,10 +237,9 @@
   .proj-left { display: flex; align-items: center; gap: 9px; min-width: 0; flex: 1; min-height: 18px; }
   .proj-badge { width: 18px; height: 18px; border-radius: 4px; background: var(--card); border: 1px solid var(--border); color: var(--icon-color, var(--muted)); font-size: 9.5px; font-weight: 400; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; text-transform: uppercase; }
   .proj-badge.bot { border-radius: 999px; border-color: transparent; background: transparent; }
-  .proj-badge.bot:not(.lg), .proj-item:not(.active):not(:hover) .proj-badge.bot.lg { color: var(--muted); }
+  .proj-badge.bot:not(.lg), .proj-item:not(.active) .proj-badge.bot.lg { color: var(--muted); }
   .proj-badge.bot.lg { background: transparent; border: none; border-radius: 0; }
   .proj-badge.lg { width: 32px; height: 32px; font-size: 12px; }
-  .proj-item:not(.active):hover .proj-badge.bot { color: var(--text); }
   .proj-item.active .proj-badge { background: var(--accent-bg); border-color: var(--accent); color: var(--accent); }
   .proj-item.active .proj-badge.bot { border-color: transparent; background: transparent; color: var(--active-icon, var(--accent)); }
   .proj-item.active .proj-badge.bot.lg { background: transparent; border-color: transparent; }
@@ -412,13 +410,17 @@
   :is(body.left-rail-auto, body.left-rail-always) .sidebar-left.hidden .proj-item.sw-worker::before { content: ""; position: absolute; left: 50%; top: -6px; width: 2px; height: 6px; transform: translateX(-50%); background: color-mix(in srgb, var(--muted) 45%, transparent); pointer-events: none; }
   :is(body.left-rail-auto, body.left-rail-always) .sidebar-left.hidden .proj-left { flex: 0 0 auto; justify-content: center; gap: 0; }
   :is(body.left-rail-auto, body.left-rail-always) .sidebar-left.hidden .proj-badge { display: inline-flex; width: 20px; height: 20px; font-size: 10px; background: transparent; border-color: transparent; }
+  :is(body.left-rail-auto, body.left-rail-always) .sidebar-left.hidden .proj-item:not(.active):hover .proj-badge { color: var(--text); }
   :is(body.left-rail-auto, body.left-rail-always) .sidebar-left.hidden .proj-item.active .proj-badge { background: transparent; border-color: transparent; color: var(--accent); }
   :is(body.left-rail-auto, body.left-rail-always) .sidebar-left.hidden .proj-badge svg { width: 18px; height: 18px; }
   body:is(.sb-compact, .sb-tree):is(.left-rail-auto, .left-rail-always) .sidebar-left.hidden .proj-item.active { background: var(--active-bg, var(--user-bg)); border-color: var(--active-border, var(--user-border)); }
-  body:is(.sb-compact, .sb-tree):is(.left-rail-auto, .left-rail-always) .sidebar-left.hidden .proj-badge svg :is(.rb-shell, .rb-crest) { fill: none !important; stroke: currentColor !important; stroke-width: 1px !important; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
-  body:is(.sb-compact, .sb-tree):is(.left-rail-auto, .left-rail-always) .sidebar-left.hidden .proj-badge svg .rb-eye-glow { fill: none !important; stroke: currentColor !important; stroke-width: 1px !important; vector-effect: non-scaling-stroke; }
+  body:is(.left-rail-auto, .left-rail-always) .sidebar-left.hidden .proj-badge svg :is(.rb-shell, .rb-crest) { fill: none !important; stroke: currentColor !important; stroke-width: 1px !important; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+  body:is(.left-rail-auto, .left-rail-always) .sidebar-left.hidden .proj-badge svg .rb-eye-glow { fill: none !important; stroke: currentColor !important; stroke-width: 1px !important; vector-effect: non-scaling-stroke; }
+  body:is(.left-rail-auto, .left-rail-always) .sidebar-left.hidden .proj-badge svg .rb-shell[style*="pointer-events:none"] { display: none; }
   :is(body.left-rail-auto, body.left-rail-always) .sidebar-left.hidden .proj-item:has(.proj-status.running, .proj-status.waiting)::after { content: ""; position: absolute; right: 4px; top: 4px; width: 6px; height: 6px; border-radius: 50%; background: var(--cyan); }
   :is(body.left-rail-auto, body.left-rail-always) .sidebar-left.hidden .proj-item:has(.proj-status.waiting)::after { background: var(--warn-text, var(--accent)); }
+  .proj-sep { display: none; width: 20px; height: 1px; background: var(--border); margin: 2px auto 6px; }
+  :is(body.left-rail-auto, body.left-rail-always) .sidebar-left.hidden .proj-sep { display: block; }
   .proj-empty { padding: 10px 8px; display: flex; flex-direction: column; gap: 6px; }
   .proj-empty-ico { display: none; }
   :is(body.left-rail-auto, body.left-rail-always) .sidebar-left.hidden .proj-empty { padding: 4px 0; align-items: center; width: 100%; }
@@ -942,12 +944,12 @@
         <button class="btn btn-sm btn-icon" id="btn-toggle-task" aria-label="Toggle project panel"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="11" rx="2"/><line x1="10" y1="2.5" x2="10" y2="13.5"/></svg></button>
       </div>
       <div class="rs-rail" id="rs-rail">
-        <button type="button" class="rs-rail-btn" id="rs-rail-files" data-rs-top="files" aria-label="Files"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4.5a1.5 1.5 0 0 1 1.5-1.5H6l1.3 1.5h5.2A1.5 1.5 0 0 1 14 6v6a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 12z"/></svg></button>
-        <button type="button" class="rs-rail-btn" id="rs-rail-diffs" data-rs-top="diffs" aria-label="Diffs"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round"><circle cx="4.5" cy="4" r="1.5"/><circle cx="4.5" cy="12" r="1.5"/><circle cx="11.5" cy="11" r="1.5"/><path d="M4.5 5.5v5"/><path d="M6 4h3a2.5 2.5 0 0 1 2.5 2.5V9.5"/></svg></button>
+        <button type="button" class="rs-rail-btn" id="rs-rail-files" data-rs-top="files" aria-label="Files" title="Files"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4.5a1.5 1.5 0 0 1 1.5-1.5H6l1.3 1.5h5.2A1.5 1.5 0 0 1 14 6v6a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 12z"/></svg></button>
+        <button type="button" class="rs-rail-btn" id="rs-rail-diffs" data-rs-top="diffs" aria-label="Diffs" title="Diffs"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round"><circle cx="4.5" cy="4" r="1.5"/><circle cx="4.5" cy="12" r="1.5"/><circle cx="11.5" cy="11" r="1.5"/><path d="M4.5 5.5v5"/><path d="M6 4h3a2.5 2.5 0 0 1 2.5 2.5V9.5"/></svg></button>
         <div class="rs-rail-sep"></div>
-        <button type="button" class="rs-rail-btn" id="rs-rail-acts" data-rs-bot="acts" aria-label="Actions"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2L4.5 9H8l-1 5 4.5-7H8z"/></svg></button>
-        <button type="button" class="rs-rail-btn" id="rs-rail-mem" data-rs-bot="mem" aria-label="Memory"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="2.5" width="10" height="11" rx="1.8"/><line x1="5.5" y1="6" x2="10.5" y2="6"/><line x1="5.5" y1="8.8" x2="9" y2="8.8"/></svg></button>
-        <button type="button" class="rs-rail-btn" id="rs-rail-dsp" data-rs-bot="dsp" aria-label="Dispatch" style="display:none;"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v3.2l2.2 1.3"/></svg></button>
+        <button type="button" class="rs-rail-btn" id="rs-rail-acts" data-rs-bot="acts" aria-label="Actions" title="Actions"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2L4.5 9H8l-1 5 4.5-7H8z"/></svg></button>
+        <button type="button" class="rs-rail-btn" id="rs-rail-mem" data-rs-bot="mem" aria-label="Memory" title="Memory"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="2.5" width="10" height="11" rx="1.8"/><line x1="5.5" y1="6" x2="10.5" y2="6"/><line x1="5.5" y1="8.8" x2="9" y2="8.8"/></svg></button>
+        <button type="button" class="rs-rail-btn" id="rs-rail-dsp" data-rs-bot="dsp" aria-label="Dispatch" title="Dispatch" style="display:none;"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v3.2l2.2 1.3"/></svg></button>
         <button type="button" class="rs-rail-btn" id="rs-rail-reset" aria-label="Reset session" title="Reset session" style="margin-top:auto;"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9L2.5 5.7"/><path d="M2.5 2.5v3.2h3.2"/></svg></button>
       </div>
       <div class="rs-top">
@@ -1181,7 +1183,7 @@
 
 <!-- Micro-Bot Picker Modal -->
 <div class="modal-backdrop" id="modal-bot">
-  <div class="modal" style="width:460px;height:auto;max-height:84vh;">
+  <div class="modal" style="width:510px;height:auto;max-height:84vh;">
     <div class="modal-head">
       <span id="mb-title">RailBot</span>
       <button class="btn btn-sm btn-icon" id="btn-close-bot" aria-label="Close">✕</button>
@@ -1196,10 +1198,11 @@
           </div>
         </div>
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="rs-tab" id="mb-sb-detail" title="Toggle Detailed sidebar (32px icons + descriptions)">Detail</button>
           <div class="rs-tabs">
             <button type="button" class="rs-tab" id="mb-bots-vector">Vector</button>
             <button type="button" class="rs-tab" id="mb-bots-plush">Plush</button>
-            <button type="button" class="rs-tab" id="mb-bots-outline">Outline</button>
+            <button type="button" class="rs-tab" id="mb-bots-outline">Line</button>
             <button type="button" class="rs-tab" id="mb-bots-bot">Bot</button>
           </div>
           <button type="button" class="btn btn-sm" id="mb-logo-toggle">Accent</button>
@@ -2286,9 +2289,15 @@ function renderAll() {
   }
   renderTelemetryStats(ap.last_stats, STATE.provider.max_tokens || 8192);
 
-  // Projects list (filtered by visibility)
+  // Projects list (filtered by visibility; swarms grouped at bottom)
   const hiddenSet = new Set(STATE.ui_prefs?.hidden_projects || []);
-  const shownProjects = STATE.projects.filter((p) => !hiddenSet.has(p.name));
+  const swarmsMap = STATE.ui_prefs?.project_swarms || {};
+  const rawShown = STATE.projects.filter((p) => !hiddenSet.has(p.name));
+  const shownProjects = [
+    ...rawShown.filter((p) => !swarmsMap[p.name]),
+    ...rawShown.filter((p) => Boolean(swarmsMap[p.name])),
+  ];
+  const firstSwarmIdx = shownProjects.findIndex((p) => Boolean(swarmsMap[p.name]));
   const navIdx = shownProjects.findIndex((p) => p.name === ap.name);
   [["tb-prev", -1], ["tb-next", 1]].forEach(([id, d]) => {
     const t = navIdx < 0 ? (d > 0 ? shownProjects[0] : undefined) : shownProjects[navIdx + d];
@@ -2309,12 +2318,17 @@ function renderAll() {
     plist.innerHTML = `<div class="proj-empty"><span class="proj-empty-msg muted">No visible projects.</span><button type="button" class="btn btn-sm proj-empty-btn" id="btn-empty-proj-mgr" title="No visible projects — Manage Projects"><span class="proj-empty-lbl">Manage Projects</span><svg class="proj-empty-ico" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5"/><line x1="2" y1="6.5" x2="14" y2="6.5"/><line x1="6.5" y1="6.5" x2="6.5" y2="13"/></svg></button></div>`;
     $("btn-empty-proj-mgr").onclick = () => openSettings("projects");
   }
-  const swarmsMap = STATE.ui_prefs?.project_swarms || {};
   const swMasterOf = (item) => {
     const link = item && swarmsMap[item.name];
     return (link && link.branch) ? link.master : "";
   };
   shownProjects.forEach((p, idx) => {
+    if (idx === firstSwarmIdx && idx > 0) {
+      const sep = document.createElement("div");
+      sep.className = "proj-sep";
+      sep.setAttribute("role", "separator");
+      plist.appendChild(sep);
+    }
     const sw = swarmsMap[p.name] || null;
     const isSwMaster = Boolean(sw && !sw.branch);
     const prev = shownProjects[idx - 1];
@@ -2339,10 +2353,11 @@ function renderAll() {
     const hasCustomBot = Boolean(STATE?.ui_prefs?.project_bots?.[p.name]);
     const baseBotSvg = iconsOn ? botSvg(p.name, pDesc ? 32 : 18) : "";
     const useSwarmIcon = Boolean(sw && !hasCustomBot && iconsOn && (!isSwMaster || sw.new_swarm || !baseBotSvg));
-    const railBotSvg = !iconsOn && packBots().length ? botSvgFromEntry(projectBotEntry(p.name), 18) : "";
+    const railSize = pDesc ? 32 : 18;
+    const railBotSvg = !iconsOn && packBots().length ? botSvgFromEntry(projectBotEntry(p.name), railSize) : "";
     const useRailSwarm = Boolean(sw && !hasCustomBot && !iconsOn && packBots().length && (!isSwMaster || sw.new_swarm || !railBotSvg));
-    const railInner = useRailSwarm ? swarmIconSvg(isSwMaster, 18) : (railBotSvg || esc(dname.slice(0, 1)));
-    const railCls = (useRailSwarm || railBotSvg) ? "proj-badge bot rail-only" : "proj-badge rail-only";
+    const railInner = useRailSwarm ? swarmIconSvg(isSwMaster, railSize) : (railBotSvg || esc(dname.slice(0, 1)));
+    const railCls = (useRailSwarm || railBotSvg) ? `proj-badge bot${pDesc ? " lg" : ""} rail-only` : "proj-badge rail-only";
     const badgeHtml = useSwarmIcon
       ? `<span class="proj-badge bot${pDesc ? " lg" : ""}">${swarmIconSvg(isSwMaster, pDesc ? 32 : 18)}</span>`
       : (iconsOn
@@ -2424,7 +2439,7 @@ function renderAll() {
           swarmRow = `<div class="ph-row"><span>Swarm</span><span>Worker → ${esc(sw.master)}</span></div>`;
         }
       }
-      showHoverCard(el, `<div class="ph-top"><span>${esc(dname)}</span></div><div class="ph-row"><span>Profile</span><span>${esc(p.profile_name)}</span></div><div class="ph-row"><span>Project</span><span>${filesTxt}</span></div>${extRow}${swarmRow}${botRows}${gitRow}`, false, 160);
+      showHoverCard(el, `<div class="ph-top"><span>${esc(dname)}</span></div><div class="ph-row"><span>Profile</span><span>${esc(p.profile_name)}</span></div><div class="ph-row"><span>Project</span><span>${filesTxt}</span></div>${extRow}${swarmRow}${botRows}${gitRow}`, 160);
     };
     el.onmouseleave = () => hc.classList.remove("open");
     plist.appendChild(el);
@@ -3202,13 +3217,12 @@ function collectSessionDiffs() {
   return Array.from(byFile.values()).reverse();
 }
 
-function showHoverCard(el, html, fromRight = false, padY = 110) {
+function showHoverCard(el, html, padY = 110) {
   const hc = $("proj-hover");
   if (!hc || !el) return;
   const r = el.getBoundingClientRect();
   hc.innerHTML = html;
-  hc.style.left = fromRight ? "auto" : `${r.right + 8}px`;
-  hc.style.right = fromRight ? `${window.innerWidth - r.left + 8}px` : "auto";
+  hc.style.left = `${r.right + 8}px`;
   hc.style.top = `${Math.min(r.top, window.innerHeight - padY)}px`;
   hc.classList.add("open");
 }
@@ -4959,7 +4973,7 @@ function renderModalTab() {
           <button class="rs-tab ${rawMb==="auto"?"active":""}" id="btn-bots-auto">Auto</button>
           <button class="rs-tab ${rawMb==="vector"?"active":""}" id="btn-bots-vector">Vector</button>
           <button class="rs-tab ${rawMb==="plush"?"active":""}" id="btn-bots-plush">Plush</button>
-          <button class="rs-tab ${rawMb==="outline"?"active":""}" id="btn-bots-outline">Outline</button>
+          <button class="rs-tab ${rawMb==="outline"?"active":""}" id="btn-bots-outline">Line</button>
           <button class="rs-tab ${rawMb==="bot"?"active":""}" id="btn-bots-bot">Bot</button>
         </div>
         <button class="btn btn-sm" id="btn-logo-toggle">${curLogo === "d" ? "Accent" : "Mono"}</button>
@@ -5549,13 +5563,6 @@ function switchRsTab(tab) {
 if ($("rs-tab-acts")) $("rs-tab-acts").onclick = () => switchRsTab("acts");
 if ($("rs-tab-mem")) $("rs-tab-mem").onclick = () => switchRsTab("mem");
 if ($("rs-tab-dsp")) $("rs-tab-dsp").onclick = () => switchRsTab("dsp");
-const rsRailTips = {
-  "rs-rail-files": (ap) => { const f = ap?.files || []; return `<div class="ph-top"><span>Files</span></div><div class="ph-row"><span>Project</span><span>${f.length} ${f.length === 1 ? "file" : "files"}</span></div>` + (f[0] ? `<div class="ph-row"><span>Top</span><span style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(f[0])}</span></div>` : ""); },
-  "rs-rail-diffs": () => `<div class="ph-top"><span>Diffs</span></div><div class="ph-row"><span>Session</span><span>${esc($("rs-tab-diffs")?.textContent || "0 diffs")}</span></div><div class="ph-row"><span>Lines</span><span>${esc($("rs-diffs-pill")?.textContent?.trim() || "clean")}</span></div>`,
-  "rs-rail-acts": (ap) => `<div class="ph-top"><span>Actions</span></div><div class="ph-row"><span>Saved</span><span>${(STATE?.ui_prefs?.project_actions?.[ap?.name || ""] || []).length}</span></div>`,
-  "rs-rail-mem": (ap) => { const n = (ap?.memory || "").trim().length; return `<div class="ph-top"><span>Memory</span></div><div class="ph-row"><span>Status</span><span>${n ? `${n} chars` : "empty"}</span></div>`; },
-  "rs-rail-dsp": () => { const j = STATE?.dispatch?.jobs || [], r = (STATE?.dispatch_running || []).length; return `<div class="ph-top"><span>Dispatch</span></div><div class="ph-row"><span>Jobs</span><span>${j.length}${r ? ` (${r} running)` : ""}</span></div>`; },
-};
 document.querySelectorAll("#rs-rail .rs-rail-btn[data-rs-top], #rs-rail .rs-rail-btn[data-rs-bot]").forEach((btn) => {
   btn.onclick = () => {
     $("proj-hover")?.classList.remove("open");
@@ -5563,8 +5570,6 @@ document.querySelectorAll("#rs-rail .rs-rail-btn[data-rs-top], #rs-rail .rs-rail
     if (btn.dataset.rsTop) { switchRsTopTab(btn.dataset.rsTop); if (btn.dataset.rsTop === "diffs") renderDiffsPane(); }
     else if (btn.dataset.rsBot) switchRsTab(btn.dataset.rsBot);
   };
-  btn.onmouseenter = () => { if ($("sidebar-right")?.classList.contains("hidden") && rsRailTips[btn.id]) showHoverCard(btn, rsRailTips[btn.id](STATE?.active_project), true); };
-  btn.onmouseleave = () => $("proj-hover")?.classList.remove("open");
 });
 
 let actionsBusy = false;
@@ -6385,7 +6390,7 @@ $("btn-export-md").onclick = async () => {
 };
 const setBtn = $("btn-settings");
 setBtn.onclick = () => { $("proj-hover")?.classList.remove("open"); openSettings(); };
-setBtn.onmouseenter = () => { if ($("sidebar-left")?.classList.contains("hidden")) showHoverCard(setBtn, `<div class="ph-top"><span>Settings</span></div><div class="ph-row"><span>Left Bar</span><span>${esc(normLr(getAppearance().leftRail))}</span></div>`, false, 70); };
+setBtn.onmouseenter = () => { if ($("sidebar-left")?.classList.contains("hidden")) showHoverCard(setBtn, `<div class="ph-top"><span>Settings</span></div><div class="ph-row"><span>Left Bar</span><span>${esc(normLr(getAppearance().leftRail))}</span></div>`, 70); };
 setBtn.onmouseleave = () => $("proj-hover")?.classList.remove("open");
 function renderBotPicker() {
   const ap = STATE?.active_project;
@@ -6398,6 +6403,11 @@ function renderBotPicker() {
   const cur = projectBotEntry(ap.name);
   const isMono = curAp.logoStyle === "a";
   const fill = isMono ? "currentColor" : "var(--accent)";
+  const isDetailed = effectiveSidebar(curAp) === "detailed";
+  if ($("mb-sb-detail")) {
+    $("mb-sb-detail").classList.toggle("active", isDetailed);
+    $("mb-sb-detail").onclick = () => { applyAppearance({ sidebarMode: isDetailed ? "compact" : "detailed" }); renderAll(); renderBotPicker(); };
+  }
   ["vector", "plush", "outline", "bot"].forEach((m) => {
     const tb = $(`mb-bots-${m}`);
     if (!tb) return;
