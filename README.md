@@ -1,7 +1,7 @@
 <h1><img alt="" src="assets/logo.svg" width="36" height="36" /> Rs-Agent</h1>
 
 <p>
-  <a href="https://github.com/j5onrf/rs-agent"><img src="https://shieldcn.dev/badge/version-v0.9.90.svg?variant=secondary" alt="Version"></a>
+  <a href="https://github.com/j5onrf/rs-agent"><img src="https://shieldcn.dev/badge/version-v0.9.91.svg?variant=secondary" alt="Version"></a>
   <a href="https://github.com/j5onrf/rs-agent"><img src="https://shieldcn.dev/badge/Rust.svg?variant=branded&brand=rust" alt="Language"></a>
   <a href="https://github.com/j5onrf/rs-agent/blob/main/LICENSE"><img src="https://shieldcn.dev/badge/license-MIT.svg?variant=secondary" alt="License"></a>
   <a href="https://github.com/j5onrf/rs-agent"><img src="https://shieldcn.dev/badge/status-beta.svg?variant=secondary" alt="Status"></a>
@@ -121,22 +121,19 @@ mcp_tools: doc_new, doc_save  # Optional allowlist to keep local prefill low
 | Tier | Tested Models | Workload |
 | :--- | :--- | :--- |
 | **Sub-27B** *(SLM)* | `Ling-3.0-tiny*` | Tool calling, fast refactoring, single-turn edits |
-| **27B+** *(LLM)* | `Swift-Qwen4-35B-A3B*` · `Inkling-2-Mini` · `Qwen4.0-27B` · `Qwen3.8-Flash` · `DeepSeek-V4.1` | Deep reasoning, complex logic, multi-turn loops |
+| **27B+** *(LLM)* | `Uni-Merge-Qwen4-35B-A3B*` · `Swift-Qwen4-35B-A3B*` · `Qwen4-35B-A3B` | Deep reasoning, complex logic, multi-turn loops |
 
 *\* Primary edge baselines • Auto-discovers local `llama-server` on `http://127.0.0.1:8080`*
 
 <details>
-<summary><b>Agent Evaluation (<code>eva</code> 9-Stage Benchmark — Qwen4 100%, Flint 98.5%)</b></summary>
+<summary><b>Agent Evaluation (<code>eva</code> 9-Stage Benchmark — 100.0% A+)</b></summary>
 
 9-stage local benchmark (`AG-02`–`AG-10`): file CRUD, test verify, multi-file edit, exit discipline, whitespace match, stderr debug, ambiguous anchors, read-only abstention, and regex escaping.
 
 | Rank | Model | Pass Rate | Par Efficiency | Agent Index |
 | :---: | :--- | :---: | :---: | :---: |
-| **1** | **Qwen4-35B-A3B** *(MTP)* | **100.0%** | **163.7%** | **100.0 (A+)** |
+| **1** | **Uni-Merge-Qwen4-35B-A3B** *(MTP)* | **100.0%** | **157.1%** | **100.0 (A+)** |
 | **2** | **Swift-Qwen4-35B-A3B** *(MTP)* | **100.0%** | **151.7%** | **100.0 (A+)** |
-| **—** | **Inkling-2-Mini** | *queued* | — | — |
-
-Archived 5-Stage Baseline (Saturated at `100.0 A+`): `Inkling-2-Mini` (`185.7%`), `Surogate3.7-35B-A3B` (`185.7%`), `Flint-40B-A2.5B` (`185.7%`), `LFM3-1.7B` (`173.3%`), `Groot-19B-A3B` (`162.5%`), `Ling-3.0-tiny` (`162.5%`), `Sage-A1.5-35B` (`111.1%`).
 
 </details>
 

@@ -3205,10 +3205,16 @@ function collectSessionDiffs() {
   const live = LIVE_STREAMS.get(ap.name)?.blocks || [];
   for (const item of [...(ap.history || []), ...live]) {
     if (item?.role === "tool_card" && item.diff?.lines?.length && item.brief) {
+      const rawDels = typeof item.diff.rems === "number" ? item.diff.rems : item.diff.dels;
       let adds = 0, dels = 0;
-      for (const ln of item.diff.lines) {
-        if (ln.kind === "add") adds++;
-        else if (ln.kind === "del") dels++;
+      if (typeof item.diff.adds === "number" && typeof rawDels === "number") {
+        adds = item.diff.adds;
+        dels = rawDels;
+      } else {
+        for (const ln of item.diff.lines) {
+          if (ln.kind === "add") adds++;
+          else if (ln.kind === "del") dels++;
+        }
       }
       byFile.delete(item.brief);
       byFile.set(item.brief, { path: item.brief, lines: item.diff.lines, adds, dels });
@@ -3418,9 +3424,15 @@ function buildToolCard(t) {
   const hasDiff = !!(t.diff && t.diff.lines && t.diff.lines.length);
   let adds = 0, dels = 0;
   if (hasDiff) {
-    for (const ln of t.diff.lines) {
-      if (ln.kind === "add") adds++;
-      else if (ln.kind === "del") dels++;
+    const rawDels = typeof t.diff.rems === "number" ? t.diff.rems : t.diff.dels;
+    if (typeof t.diff.adds === "number" && typeof rawDels === "number") {
+      adds = t.diff.adds;
+      dels = rawDels;
+    } else {
+      for (const ln of t.diff.lines) {
+        if (ln.kind === "add") adds++;
+        else if (ln.kind === "del") dels++;
+      }
     }
   }
   const showSummary = summary && (isErr || !hasDiff || !/^(Updated|Created|Wrote|Edited)\s+.+\(\+\d+\s+-\d+\)$/i.test(summary));
