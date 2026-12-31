@@ -27,6 +27,120 @@ use rs_agent::ui::format_endpoint;
 
 const UI_HTML: &str = include_str!("ui.html");
 
+const MAX_PREVIEW_BYTES: usize = 1024 * 1024;
+const MAX_PREVIEW_ENTRIES: usize = 8;
+
+type PreviewEntry = (String, &'static str, Vec<u8>);
+type PreviewStore = std::sync::Mutex<std::collections::VecDeque<PreviewEntry>>;
+
+static PREVIEW_SEQ: AtomicU64 = AtomicU64::new(1);
+static PREVIEW_STORE: std::sync::OnceLock<PreviewStore> = std::sync::OnceLock::new();
+
+fn preview_store() -> &'static PreviewStore {
+    PREVIEW_STORE.get_or_init(|| std::sync::Mutex::new(std::collections::VecDeque::new()))
+}
+
+fn store_preview(lang: &str, code: &str) -> Result<String, &'static str> {
+    let ct = match lang.trim().to_ascii_lowercase().as_str() {
+        "html" | "htm" => "text/html; charset=utf-8",
+        "svg" => "image/svg+xml",
+        _ => return Err("Unsupported preview type"),
+    };
+    if code.trim().is_empty() {
+        return Err("Empty preview content");
+    }
+    if code.len() > MAX_PREVIEW_BYTES {
+        return Err("Preview exceeds 1 MiB limit");
+    }
+    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
+    let pid = std::process::id();
+    let seq = PREVIEW_SEQ.fetch_add(1, Ordering::Relaxed);
+    let id = format!("{:016x}{pid:08x}{seq:08x}", nanos as u64);
+    let mut store = preview_store().lock().unwrap_or_else(|e| e.into_inner());
+    while store.len() >= MAX_PREVIEW_ENTRIES {
+        store.pop_front();
+    }
+    store.push_back((id.clone(), ct, code.as_bytes().to_vec()));
+    Ok(id)
+}
+
+fn get_preview(id: &str) -> Option<(&'static str, Vec<u8>)> {
+    if id.is_empty() || id.len() > 40 || !id.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return None;
+    }
+    let store = preview_store().lock().unwrap_or_else(|e| e.into_inner());
+    store.iter().find(|(k, _, _)| k == id).map(|(_, ct, bytes)| (*ct, bytes.clone()))
+}
+
+fn find_in_path(bin: &str) -> Option<PathBuf> {
+    let path_var = std::env::var_os("PATH")?;
+    std::env::split_paths(&path_var).map(|dir| dir.join(bin)).find(|cand| cand.is_file())
+}
+
+// shortcut: Linux/PATH Chromium binaries only; remote clients fall back to window.open.
+fn launch_preview_app(url: &str) -> bool {
+    let candidates: [(&str, bool); 14] = [
+        ("omarchy-launch-webapp", true),
+        ("brave-origin", false),
+        ("brave-origin-beta", false),
+        ("brave", false),
+        ("brave-browser", false),
+        ("chromium", false),
+        ("chromium-browser", false),
+        ("google-chrome", false),
+        ("google-chrome-stable", false),
+        ("vivaldi", false),
+        ("vivaldi-stable", false),
+        ("microsoft-edge", false),
+        ("opera", false),
+        ("helium", false),
+    ];
+    for (bin, raw_url_arg) in candidates {
+        let Some(exe) = find_in_path(bin) else {
+            continue;
+        };
+        let mut cmd = std::process::Command::new(exe);
+        if raw_url_arg {
+            cmd.arg(url);
+        } else {
+            cmd.arg(format!("--app={url}"));
+        }
+        cmd.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
+        if let Ok(mut child) = cmd.spawn() {
+            std::thread::spawn(move || {
+                if let Err(e) = child.wait() {
+                    eprintln!("preview browser wait failed: {e}");
+                }
+            });
+            return true;
+        }
+    }
+    false
+}
+
+#[cfg(test)]
+mod preview_tests {
+    use super::*;
+
+    #[test]
+    fn preview_store_validates_and_evicts() {
+        assert!(store_preview("python", "print(1)").is_err());
+        assert!(store_preview("html", "   ").is_err());
+        assert!(get_preview("../etc/passwd").is_none());
+        let mut ids = Vec::new();
+        for i in 0..=MAX_PREVIEW_ENTRIES {
+            let id = store_preview("html", &format!("<h1>{i}</h1>")).expect("store ok");
+            ids.push(id);
+        }
+        assert!(get_preview(&ids[0]).is_none());
+        let (ct, body) = get_preview(&ids[MAX_PREVIEW_ENTRIES]).expect("latest present");
+        assert_eq!(ct, "text/html; charset=utf-8");
+        assert_eq!(body, format!("<h1>{MAX_PREVIEW_ENTRIES}</h1>").as_bytes());
+        let svg_id = store_preview("svg", "<svg></svg>").expect("svg ok");
+        assert_eq!(get_preview(&svg_id).expect("svg present").0, "image/svg+xml");
+    }
+}
+
 fn is_false(b: &bool) -> bool {
     !*b
 }
@@ -4763,6 +4877,20 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
         .await;
     }
 
+    if method == "GET" && path.starts_with("/preview/") {
+        let id = path.strip_prefix("/preview/").unwrap_or("");
+        let Some((ct, bytes)) = get_preview(id) else {
+            return write_http_err(&mut stream, 404, "Preview expired or not found").await;
+        };
+        let hdr = format!(
+            "HTTP/1.1 200 OK\r\nContent-Type: {ct}\r\nX-Content-Type-Options: nosniff\r\nContent-Security-Policy: sandbox allow-scripts\r\nCache-Control: no-store\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+            bytes.len()
+        );
+        stream.write_all(hdr.as_bytes()).await?;
+        stream.write_all(&bytes).await?;
+        return Ok(());
+    }
+
     if method == "GET" && path.starts_with("/raw/") {
         let rel_raw = path.strip_prefix("/raw/").unwrap_or("");
         let rel = url_decode(rel_raw);
@@ -5157,6 +5285,25 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
             save_rail_session(sess);
         }
         return write_http_json(&mut stream, 200, &json!({ "ok": true, "name": name })).await;
+    }
+
+    if method == "POST" && path == "/api/preview" {
+        let lang = payload.get("lang").and_then(|v| v.as_str()).unwrap_or("html").trim();
+        let code = payload.get("code").and_then(|v| v.as_str()).unwrap_or("");
+        let id = match store_preview(lang, code) {
+            Ok(id) => id,
+            Err(msg) => return write_http_err(&mut stream, 400, msg).await,
+        };
+        let rel_url = format!("/preview/{id}");
+        let launched = if stream.peer_addr().is_ok_and(|a| a.ip().is_loopback()) {
+            stream
+                .local_addr()
+                .ok()
+                .is_some_and(|a| launch_preview_app(&format!("http://127.0.0.1:{}{rel_url}", a.port())))
+        } else {
+            false
+        };
+        return write_http_json(&mut stream, 200, &json!({ "ok": true, "url": rel_url, "launched": launched })).await;
     }
 
     if method == "POST" && path == "/api/file/save" {
