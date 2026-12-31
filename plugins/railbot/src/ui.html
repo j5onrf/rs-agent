@@ -104,7 +104,7 @@
   .dsp-sig.review { color: var(--warn-text); }
   .dsp-sig.queued { color: var(--accent); }
   .dsp-sig.done { color: var(--dim); }
-  .dsp-title { min-width: 0; font-weight: 600; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dsp-title { min-width: 0; font-weight: 500; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .dsp-sub { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .dsp-acts { display: flex; align-items: center; gap: 5px; flex-shrink: 0; font-family: var(--mono); font-size: 11px; }
   .dsp-edit { padding: 10px 12px 12px; background: var(--panel); border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
@@ -135,7 +135,7 @@
   #tb-ch, #tb-spd, #tb-ctx { position: relative; cursor: default; }
   .ctx-bar { display: block; width: 100%; height: 4px; background: color-mix(in srgb, var(--text) 14%, transparent); border-radius: 99px; overflow: hidden; contain: layout paint style; }
   .ctx-fill { display: block; height: 100%; background: var(--accent); border-radius: 99px; width: 0%; transition: width .22s ease, background .2s; }
-  .ctx-tip { position: absolute; right: 0; top: calc(100% + 8px); min-width: 170px; background: var(--panel); border: 1px solid var(--modal-border, var(--border)); border-radius: 8px; padding: 8px 10px; font-size: 11px; line-height: 1.4; color: var(--text); white-space: nowrap; box-shadow: 0 10px 24px rgba(0,0,0,.35); display: flex; flex-direction: column; gap: 5px; opacity: 0; pointer-events: none; transform: translateY(-2px); transition: opacity .12s ease, transform .12s ease; z-index: 40; }
+  .ctx-tip { position: absolute; right: 0; top: calc(100% + 8px); min-width: 170px; background: var(--panel); border: 1px solid var(--modal-border, var(--border)); border-radius: 8px; padding: 8px 10px; font-size: 11px; line-height: 1.4; color: var(--text); white-space: nowrap; box-shadow: none; display: flex; flex-direction: column; gap: 5px; opacity: 0; pointer-events: none; transform: translateY(-2px); transition: opacity .12s ease, transform .12s ease; z-index: 40; }
   .ctx-tip .muted { font-size: 10.5px; }
   .ctx-tip:empty { display: none; }
   #tb-ch:hover .ctx-tip, #tb-spd:hover .ctx-tip, #tb-ctx:hover .ctx-tip { opacity: 1; transform: translateY(0); }
@@ -205,9 +205,9 @@
   .upd-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
   .upd-btn.busy .upd-dot { animation: upd-pulse 1s ease-in-out infinite; }
   @keyframes upd-pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.75); } }
-  .upd-tip { display: none; position: absolute; left: 8px; right: 8px; bottom: calc(100% + 6px); padding: 9px 10px; border-radius: 10px; background: var(--card); border: 1px solid var(--border); box-shadow: 0 10px 26px rgba(0, 0, 0, .42); font-size: 11px; line-height: 1.4; color: var(--text); z-index: 60; pointer-events: none; }
+  .upd-tip { display: none; position: absolute; left: 8px; right: 8px; bottom: calc(100% + 6px); padding: 9px 10px; border-radius: 10px; background: var(--card); border: 1px solid var(--border); box-shadow: none; font-size: 11px; line-height: 1.4; color: var(--text); z-index: 60; pointer-events: none; }
   .upd-wrap:hover .upd-tip.ready, .upd-wrap:focus-within .upd-tip.ready { display: block; }
-  .upd-tip-title { font-weight: 600; margin-bottom: 3px; color: var(--text); }
+  .upd-tip-title { font-weight: 500; margin-bottom: 3px; color: var(--text); }
   .upd-tip-sub { color: var(--muted); white-space: pre-wrap; word-break: break-word; max-height: 110px; overflow: hidden; }
   .upd-tip-warn { margin-top: 5px; color: var(--err-text); font-weight: 400; }
   .proj-item { padding: 5px 8px; border-radius: var(--active-radius, 6px); cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 3px; border: 1px solid transparent; }
@@ -269,7 +269,7 @@
   body.sb-tree .sidebar-left:not(.hidden) .proj-item.sw-worker::before { left: 14px; top: -1px; bottom: -1px; width: 1px; background: color-mix(in srgb, var(--muted) 30%, transparent); }
   body.sb-tree .sidebar-left:not(.hidden) .proj-item.sw-worker.sw-last::before { bottom: 50%; height: auto; }
   .proj-del:hover { color: var(--err-text); background: var(--del-bg); }
-  .proj-hover { position: fixed; z-index: 60; pointer-events: none; background: var(--panel); border: 1px solid var(--modal-border, var(--border)); border-radius: 9px; padding: 9px 11px; min-width: 210px; max-width: 260px; box-shadow: 0 12px 30px rgba(0,0,0,.5); display: none; flex-direction: column; gap: 5px; font-size: 12px; }
+  .proj-hover { position: fixed; z-index: 60; pointer-events: none; background: var(--panel); border: 1px solid var(--modal-border, var(--border)); border-radius: 9px; padding: 9px 11px; min-width: 210px; max-width: 260px; box-shadow: none; display: none; flex-direction: column; gap: 5px; font-size: 12px; }
   .proj-hover.open { display: flex; }
   .proj-tags { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-top: 4px; }
   .mf-fm-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 0 10px; }
@@ -287,7 +287,7 @@
   .lbl-chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 6px; font-size: 12px; border: 1px solid var(--border); background: var(--card); color: var(--text); }
   .lbl-name { cursor: pointer; }
   .lbl-name:hover { color: var(--accent); }
-  .ph-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 600; color: var(--text); }
+  .ph-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 500; color: var(--text); }
   .ph-row { color: var(--muted); display: flex; justify-content: space-between; gap: 10px; }
 
   /* Right Sidebar 2-Pane Split: Files + [Actions | Memory] */
@@ -333,7 +333,7 @@
   .act-list { flex: 1; overflow-y: auto; padding: 6px 8px; display: flex; flex-direction: column; gap: 5px; }
   .task-box { border: 1px solid var(--border); background: color-mix(in srgb, var(--accent) 7%, var(--card)); border-radius: 10px; padding: 7px 9px; display: flex; flex-direction: column; gap: 4px; }
   .task-box-head { display: flex; justify-content: space-between; align-items: center; }
-  .task-box-title { font-size: 11px; font-weight: 600; color: var(--accent); }
+  .task-box-title { font-size: 11px; font-weight: 500; color: var(--accent); }
   .task-box-body { font-size: 11px; color: var(--muted); line-height: 1.4; white-space: pre-wrap; max-height: 90px; overflow-y: auto; font-family: var(--mono); }
   .act-row { padding: 6px 8px; border-radius: 6px; display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer; border: 1px solid transparent; background: transparent; transition: background .12s; min-width: 0; }
   .act-row:hover { background: var(--hover); }
@@ -504,7 +504,7 @@
   .stream-rail-tick:hover, .stream-rail-tick:focus-visible { transform: translate(-50%, -50%) scale(1.18); background: var(--text); z-index: 3; }
   .stream-rail-tick.active { background: var(--text); width: 6px; height: 12px; z-index: 3; }
   .stream-rail-tick.sub.active { width: 5px; height: 9px; }
-  .stream-rail-tip { position: absolute; right: calc(100% + 8px); top: 0; transform: translateY(-50%); max-width: 240px; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--panel); color: var(--text); font-size: 11px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; opacity: 0; transition: opacity 100ms; box-shadow: 0 4px 12px rgba(0,0,0,0.22); }
+  .stream-rail-tip { position: absolute; right: calc(100% + 8px); top: 0; transform: translateY(-50%); max-width: 240px; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--panel); color: var(--text); font-size: 11px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; opacity: 0; transition: opacity 100ms; box-shadow: none; }
   .stream-rail-tip.open { opacity: 1; }
   .turn-wrap { max-width: var(--chat-max-w, 768px); width: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
   .msg-user { position: relative; align-self: flex-end; background: var(--user-bg); border: 1px solid var(--user-border); color: var(--user-text); padding: var(--user-pad, 8px 12px); border-radius: var(--user-radius, 8px); max-width: 85%; width: fit-content; white-space: pre-wrap; overflow-wrap: anywhere; line-height: var(--user-lh, 1.5); contain: layout style; }
@@ -531,10 +531,12 @@
   .turn-file-pill { background: transparent; border: 1px solid var(--border); color: var(--muted); border-radius: 5px; padding: 2px 9px; font-family: var(--mono); font-size: 11px; cursor: pointer; transition: background .12s, border-color .12s, color .12s; }
   .turn-file-pill:hover { color: var(--text); background: var(--topbar-hover, var(--hover)); border-color: color-mix(in srgb, var(--text) 18%, var(--border)); }
   .think-box { color: var(--dim); font-size: 12px; }
-  .think-box summary { cursor: pointer; user-select: none; list-style: none; display: inline-flex; align-items: center; gap: 7px; padding: 3px 8px; margin-left: -8px; border-radius: 6px; border: 1px solid transparent; background: transparent; color: var(--muted); font-size: 12px; outline: none; transition: background .12s, border-color .12s, color .12s; }
+  .think-box summary { position: relative; cursor: pointer; user-select: none; list-style: none; display: inline-flex; align-items: center; gap: 7px; padding: 3px 8px; margin-left: -8px; border-radius: 6px; border: 1px solid transparent; background: transparent; color: var(--muted); font-size: 12px; outline: none; transition: background .12s, border-color .12s, color .12s; }
   .think-box summary::-webkit-details-marker { display: none; }
   .think-step { color: var(--text); font-weight: 400; }
-  .think-meta { color: var(--muted); }
+  .think-meta { position: absolute; left: calc(100% + 6px); top: 50%; transform: translateY(-50%); padding: 2px 7px; border-radius: 6px; border: 1px solid var(--border); background: var(--panel); color: var(--muted); font-size: 11px; line-height: 1.3; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .12s ease; z-index: 20; }
+  .think-meta:empty { display: none; }
+  .think-box summary:focus-visible .think-meta, .think-box[open] > summary .think-meta { opacity: 1; }
   .turn-fb-line { color: var(--muted); font-size: 11.5px; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
   .think-chev { transition: transform .15s; flex-shrink: 0; opacity: 0.6; }
   .think-box summary:hover { background: var(--card); border-color: var(--border); }
@@ -546,7 +548,7 @@
   .bullet { display: none; }
   .tool-title .bullet { margin-top: 0; }
   .ans-body { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-  .ans-body h2, .ans-body h3, .ans-body h4 { margin: 14px 0 6px; font-weight: 600; line-height: 1.3; letter-spacing: var(--heading-tracking, -0.015em); color: var(--text); text-wrap: balance; }
+  .ans-body h2, .ans-body h3, .ans-body h4 { margin: 14px 0 6px; font-weight: 500; line-height: 1.3; letter-spacing: var(--heading-tracking, -0.015em); color: var(--text); text-wrap: balance; }
   .ans-body > :first-child { margin-top: 0; }
   .ans-body h2 { font-size: 15px; } .ans-body h3 { font-size: 14px; } .ans-body h4 { font-size: 13px; }
   .ans-body p { margin: 0 0 10px; }
@@ -658,7 +660,7 @@
   .tool-group[open] .think-chev { transform: rotate(90deg); }
   .tool-group-main { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; }
   .tool-group-count { font-weight: 400; color: var(--text); flex-shrink: 0; }
-  .tool-group-sep { color: var(--dim); flex-shrink: 0; }
+  .tool-group-sep { display: none; }
   .tool-group-time { color: var(--muted); font-size: 12px; flex-shrink: 0; }
   .tool-group-brief { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dim); font-size: 11.5px; margin-left: 4px; }
   .tool-group-toggle { flex-shrink: 0; font-size: 11px; color: var(--muted); padding: 1px 7px; border-radius: 5px; border: 1px solid color-mix(in srgb, var(--border) 80%, transparent); }
@@ -670,7 +672,7 @@
   #steps-dock:empty { display: none; }
   #steps-dock .tool-group-toggle { display: none; }
   .ap-adv { border: 1px solid var(--border); border-radius: var(--box-r-md, 10px); background: var(--panel); }
-  .ap-adv > summary { cursor: pointer; user-select: none; list-style: none; display: flex; align-items: center; gap: 8px; padding: 10px 14px; font-weight: 600; font-size: 13px; color: var(--text); }
+  .ap-adv > summary { cursor: pointer; user-select: none; list-style: none; display: flex; align-items: center; gap: 8px; padding: 10px 14px; font-weight: 500; font-size: 13px; color: var(--text); }
   .ap-adv > summary::-webkit-details-marker { display: none; }
   .ap-adv > summary .adv-sub { font-weight: 400; font-size: 11.5px; color: var(--muted); margin-right: auto; }
   .ap-adv > summary::after { content: "▸"; color: var(--dim); font-size: 12px; transition: transform .15s; }
@@ -679,7 +681,7 @@
   #steps-dock > .tool-group.turn-steps { position: relative; display: block; margin: 0; }
   #steps-dock > .tool-group.turn-steps > summary { min-height: 30px; padding: 5px 12px calc(6px + var(--comp-radius, 12px)); margin-bottom: calc(-1 * var(--comp-radius, 12px)); background: color-mix(in srgb, var(--card) 50%, var(--bg)); border: 1px solid color-mix(in srgb, var(--comp-border, color-mix(in srgb, var(--border) 82%, transparent)) 58%, transparent); border-bottom: none; border-radius: var(--comp-radius, 12px) var(--comp-radius, 12px) 0 0; transition: border-color .15s, background .12s, color .12s; }
   #steps-dock > .tool-group.turn-steps > summary:hover { background: color-mix(in srgb, var(--card) 70%, var(--bg)); }
-  #steps-dock > .tool-group.turn-steps > .tool-group-body { position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); max-height: min(44vh, 320px); overflow-y: auto; margin: 0; padding: 4px; background: var(--panel); border: 1px solid var(--comp-border, color-mix(in srgb, var(--border) 82%, transparent)); border-radius: var(--comp-radius, 12px); box-shadow: 0 12px 32px rgba(0, 0, 0, .48); z-index: 12; }
+  #steps-dock > .tool-group.turn-steps > .tool-group-body { position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); max-height: min(44vh, 320px); overflow-y: auto; margin: 0; padding: 4px; background: var(--panel); border: 1px solid var(--comp-border, color-mix(in srgb, var(--border) 82%, transparent)); border-radius: var(--comp-radius, 12px); box-shadow: none; z-index: 12; }
   .tool-group-body .tool-card { border: none; border-radius: 0; background: transparent; }
   .tool-group-body .tool-card + .tool-card { border-top: 1px solid color-mix(in srgb, var(--border) 42%, transparent); }
   .tool-group-body .tool-head { min-height: 28px; padding: 4px 8px; }
@@ -693,14 +695,14 @@
   .tool-group.has-err > summary { border-color: color-mix(in srgb, var(--err-text) 45%, var(--border)); }
   .tool-group.has-err > summary .tool-group-brief { color: var(--err-text); }
   @media (max-width: 860px) {
-    .sidebar-left:not(.hidden), .sidebar-right:not(.hidden) { position: absolute; top: 0; bottom: 0; z-index: 35; box-shadow: 0 12px 32px rgba(0, 0, 0, .55); }
+    .sidebar-left:not(.hidden), .sidebar-right:not(.hidden) { position: absolute; top: 0; bottom: 0; z-index: 35; box-shadow: none; }
     .sidebar-left:not(.hidden) { left: 0; }
     .sidebar-right:not(.hidden) { right: 0; }
   }
 
   /* Security Gate Card */
   .gate-card { border: 1px solid var(--warn-border); background: var(--warn-bg); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
-  .gate-title { color: var(--warn-text); font-weight: 600; font-size: 12px; }
+  .gate-title { color: var(--warn-text); font-weight: 500; font-size: 12px; }
   .gate-cmd { font-family: var(--mono); font-size: 12px; background: var(--bg); padding: 6px 8px; border-radius: 5px; border: 1px solid var(--border); overflow-x: auto; }
   .gate-actions { display: flex; gap: 8px; }
 
@@ -749,7 +751,7 @@
   .roots-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .comp-drawer .pop { left: auto; right: 0; }
   .pop-wrap { position: relative; display: inline-flex; }
-  .pop { position: absolute; bottom: calc(100% + 6px); left: 0; min-width: 168px; max-height: min(320px, 55vh); overflow-y: auto; background: var(--panel); border: 1px solid var(--modal-border, var(--border)); border-radius: 10px; padding: 4px; display: none; flex-direction: column; gap: 1px; box-shadow: 0 12px 28px rgba(0,0,0,.32); z-index: 30; }
+  .pop { position: absolute; bottom: calc(100% + 6px); left: 0; min-width: 168px; max-height: min(320px, 55vh); overflow-y: auto; background: var(--panel); border: 1px solid var(--modal-border, var(--border)); border-radius: 10px; padding: 4px; display: none; flex-direction: column; gap: 1px; box-shadow: none; z-index: 30; }
   .pop.open { display: flex; }
   .pop button { background: transparent; border: none; border-radius: 6px; padding: 6px 9px; text-align: left; font: inherit; font-size: 12px; color: var(--muted); cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 12px; white-space: nowrap; }
   .pop button:hover, .pop button.on { background: var(--hover); color: var(--text); }
@@ -766,7 +768,7 @@
   .skill-chip { height: 26px; font-size: 12px; padding: 0 9px; border-radius: 6px; border: 1px solid color-mix(in srgb, var(--cyan) 40%, var(--border)); color: var(--cyan); background: color-mix(in srgb, var(--cyan) 12%, transparent); cursor: pointer; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; user-select: none; transition: .12s; }
   .skill-chip.off { border-color: var(--border); color: var(--muted); background: var(--panel); opacity: .75; }
   .skill-chip.off:hover { opacity: 1; color: var(--text); background: var(--hover); }
-  .ac-pop { position: absolute; bottom: calc(100% + 8px); left: 0; right: 0; max-height: min(220px, 40vh); overflow-y: auto; background: var(--panel); border: 1px solid var(--modal-border, var(--border)); border-radius: 10px; padding: 5px; display: none; flex-direction: column; gap: 2px; box-shadow: 0 14px 32px rgba(0,0,0,.5); z-index: 30; }
+  .ac-pop { position: absolute; bottom: calc(100% + 8px); left: 0; right: 0; max-height: min(220px, 40vh); overflow-y: auto; background: var(--panel); border: 1px solid var(--modal-border, var(--border)); border-radius: 10px; padding: 5px; display: none; flex-direction: column; gap: 2px; box-shadow: none; z-index: 30; }
   .ac-pop.open { display: flex; }
   .ac-item { background: transparent; border: 1px solid transparent; border-radius: 6px; padding: 6px 10px; text-align: left; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); }
   .ac-item.hl, .ac-item:hover { background: var(--hover); color: var(--text); }
@@ -777,11 +779,11 @@
   /* Modals */
   .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.68); display: none; align-items: center; justify-content: center; z-index: 50; }
   .modal-backdrop.open { display: flex; }
-  .modal { width: 760px; max-width: 94vw; height: 540px; max-height: 88vh; background: var(--panel); border: 1px solid var(--modal-border, var(--border)); border-radius: 12px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,.6); contain: layout style; }
-  .modal-head { padding: 12px 16px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; font-weight: 600; }
+  .modal { width: 760px; max-width: 94vw; height: 540px; max-height: 88vh; background: var(--panel); border: 1px solid var(--modal-border, var(--border)); border-radius: 12px; display: flex; flex-direction: column; overflow: hidden; box-shadow: none; contain: layout style; }
+  .modal-head { padding: 12px 16px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; font-weight: 500; }
   #modal-bot .modal-head, #modal-file .modal-head, #modal-actions .modal-head { border-bottom: none; }
   #modal-settings .modal { flex-direction: row; }
-  .set-head { padding: 4px 10px 8px; display: flex; align-items: center; gap: 8px; font-weight: 600; }
+  .set-head { padding: 4px 10px 8px; display: flex; align-items: center; gap: 8px; font-weight: 500; }
   .set-top { position: relative; padding: 10px 14px 10px; display: flex; justify-content: flex-end; flex-shrink: 0; }
   .set-main { flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; }
   body.stream-fade .set-top::after { content: ""; position: absolute; top: 100%; left: 0; right: 10px; height: 16px; background: linear-gradient(to bottom, var(--panel) 0%, color-mix(in srgb, var(--panel) 65%, transparent) 45%, transparent 100%); pointer-events: none; z-index: 5; }
@@ -795,7 +797,7 @@
   .modal-pane { flex: 1; padding: 18px 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
   .setting-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; background: transparent; border: 1px solid var(--border); border-radius: 12px; gap: 12px; transition: background .12s, border-color .12s; }
   .setting-row:hover { background: var(--card); border-color: color-mix(in srgb, var(--text) 14%, var(--border)); }
-  .setting-row strong { font-weight: 600; }
+  .setting-row strong { font-weight: 500; }
   .setting-row select, .comp-select { background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; font: inherit; font-size: 12px; color: var(--text); outline: none; cursor: pointer; transition: border-color .12s, background .12s; }
   .setting-row select:hover, .comp-select:hover { background: var(--hover); border-color: color-mix(in srgb, var(--text) 18%, var(--border)); }
   .setting-row select:focus, .comp-select:focus { border-color: var(--accent); }
@@ -859,6 +861,7 @@
   body:is(.corners-soft, .corners-square).hud-pills.hud-pills-round :is(#tb-proj, #tb-dsp, .diff-pill, .rs-rail-btn, .turn-file-pill, .tool-group-toggle, .micro-pill, .comp-ghost, .skill-chip, .btn),
   body:is(.corners-soft, .corners-square).hud-pills.hud-pills-round :where(.topbar) :is(.tele, .tb-hud-chip, .tb-peer-chip),
   body:is(.corners-soft, .corners-square).hud-pills.hud-pills-round:is(.left-rail-auto, .left-rail-always) .sidebar-left.hidden .proj-item { border-radius: var(--box-r-sm); }
+  .tool-group-count:empty{display:none}
 </style>
 </head>
 <body>
@@ -867,7 +870,7 @@
     <aside class="sidebar-left" id="sidebar-left">
       <div class="sb-top">
         <button class="btn btn-sm btn-icon" id="btn-toggle-proj" aria-label="Toggle sidebar"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="11" rx="2"/><line x1="6" y1="2.5" x2="6" y2="13.5"/></svg></button>
-        <button type="button" class="brand" id="btn-brand-settings"><svg width="16" height="16" viewBox="2 2 12 12" fill="currentColor" style="display:block;color:currentColor" aria-hidden="true"><defs><mask id="rb-init-m"><rect x="2" y="2" width="12" height="12" fill="white"/><path d="M5 5H7V7H5ZM9 5H11V7H9Z" fill="black"/></mask></defs><path d="M5 3H7V5H5ZM7 3H9V5H7ZM9 3H11V5H9ZM3 5H5V7H3ZM5 5H7V7H5ZM7 5H9V7H7ZM9 5H11V7H9ZM11 5H13V7H11ZM3 7H5V9H3ZM5 7H7V9H5ZM7 7H9V9H7ZM9 7H11V9H9ZM11 7H13V9H11ZM5 9H7V11H5ZM7 9H9V11H7ZM9 9H11V11H9ZM5 11H7V13H5Z" mask="url(#rb-init-m)"/></svg></button>
+        <button type="button" class="brand" id="btn-brand-settings"><svg width="16" height="16" viewBox="2 2 12 12" fill="currentColor" style="display:block;color:currentColor" aria-hidden="true"><defs><mask id="rb-init-m"><rect x="2" y="2" width="12" height="12" fill="white"/><path d="M5 5H7V7H5ZM9 5H11V7H9Z" fill="black"/></mask></defs><path d="M5 3H7V5H5ZM7 3H9V5H7ZM9 3H11V5H9ZM3 5H5V7H3ZM5 5H7V7H5ZM7 5H9V7H7ZM9 5H11V7H9ZM11 5H13V7H11ZM3 7H5V9H3ZM5 7H7V9H5ZM7 7H9V9H7ZM9 7H11V9H9ZM11 7H13V9H11ZM5 9H7V11H5ZM7 9H9V11H7ZM9 9H11V11H9ZM5 11H7V13H5ZM11 11H13V13H11Z" mask="url(#rb-init-m)"/></svg></button>
         <button type="button" class="tele" id="tb-proj" title="Projects" aria-label="Open Projects">—</button>
       </div>
       <div class="proj-list" id="proj-list"></div>
@@ -915,7 +918,7 @@
       <div class="stream-rail" id="stream-rail" role="navigation" aria-label="Conversation markers"><div class="stream-rail-cap" id="stream-rail-cap"></div></div>
       <div class="stream" id="stream">
         <div class="empty-state" id="empty-state">
-          <div style="font-size:16px;color:var(--text);font-weight:600;margin-bottom:6px;">Ready</div>
+          <div style="font-size:16px;color:var(--text);font-weight:500;margin-bottom:6px;">Ready</div>
           <div>Loading project...</div>
         </div>
       </div>
@@ -1209,7 +1212,7 @@
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
           <div style="display:flex;align-items:center;gap:10px;">
             <span id="mb-cur" style="width:34px;height:34px;border-radius:8px;background:var(--card);border:1px solid var(--border);display:inline-flex;align-items:center;justify-content:center;"></span>
-            <div style="font-weight:600;font-size:13px;" id="mb-proj">—</div>
+            <div style="font-weight:500;font-size:13px;" id="mb-proj">—</div>
           </div>
           <div style="display:flex;align-items:center;gap:6px;">
             <button type="button" class="rs-tab" id="mb-sb-detail" title="Toggle Detailed sidebar (32px icons + descriptions)">Detail</button>
@@ -1232,7 +1235,7 @@
       <div class="bot-grid" id="mb-grid"></div>
       <div style="display:flex;flex-direction:column;gap:6px;padding-top:6px;">
         <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;">
-          <span style="font-weight:600;font-size:12px;">Bot Pack</span>
+          <span style="font-weight:500;font-size:12px;">Bot Pack</span>
           <span class="muted" id="mb-pack-name">None installed</span>
         </div>
         <div style="display:flex;gap:6px;">
@@ -1245,7 +1248,7 @@
       </div>
       <div id="mb-collab-sec" style="display:none;flex-direction:column;gap:6px;padding-top:6px;">
         <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;">
-          <span style="font-weight:600;font-size:12px;">Can auto-call</span>
+          <span style="font-weight:500;font-size:12px;">Can auto-call</span>
           <span class="muted">Sibling bots for call_bot &amp; Actions</span>
         </div>
         <div id="mb-collabs" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
@@ -1270,7 +1273,7 @@
       <div class="call-targets" id="call-targets"></div>
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
         <div>
-          <div style="font-weight:600;font-size:12px;">Context</div>
+          <div style="font-weight:500;font-size:12px;">Context</div>
           <div class="muted" id="call-mode-hint">Sends caller's last turn + your prompt</div>
         </div>
         <div class="rs-tabs" style="flex-shrink:0;">
@@ -1441,7 +1444,7 @@ function renderBrandLogo(cfg) {
 }
 
 let maskUid = 0;
-const DEFAULT_BRAND_BOT = {"crest":"","eyes":"M5 5H7V7H5ZM9 5H11V7H9Z","id":"px-chat","name":"Pixel Chat","shell":"M5 3H7V5H5ZM7 3H9V5H7ZM9 3H11V5H9ZM3 5H5V7H3ZM5 5H7V7H5ZM7 5H9V7H7ZM9 5H11V7H9ZM11 5H13V7H11ZM3 7H5V9H3ZM5 7H7V9H5ZM7 7H9V9H7ZM9 7H11V9H9ZM11 7H13V9H11ZM5 9H7V11H5ZM7 9H9V11H7ZM9 9H11V11H9ZM5 11H7V13H5Z","viewBox":"2 2 12 12"};
+const DEFAULT_BRAND_BOT = {"crest":"","eyes":"M5 5H7V7H5ZM9 5H11V7H9Z","id":"px-chat","name":"Pixel Chat","shell":"M5 3H7V5H5ZM7 3H9V5H7ZM9 3H11V5H9ZM3 5H5V7H3ZM5 5H7V7H5ZM7 5H9V7H7ZM9 5H11V7H9ZM11 5H13V7H11ZM3 7H5V9H3ZM5 7H7V9H5ZM7 7H9V9H7ZM9 7H11V9H9ZM11 7H13V9H11ZM5 9H7V11H5ZM7 9H9V11H7ZM9 9H11V11H9ZM5 11H7V13H5ZM11 11H13V13H11Z","viewBox":"2 2 12 12"};
 function effectiveBrandBot(c = getAppearance(), t = resolveTheme(c)) {
   const map = c.brandBots && typeof c.brandBots === "object" ? c.brandBots : null;
   if (map && t?.id && Object.prototype.hasOwnProperty.call(map, t.id)) return map[t.id] || "";
@@ -2747,12 +2750,12 @@ function flushTurnSteps(wrap, turnStart, meta) {
   wrap.insertBefore(det, keepFinal || moved[0]);
   for (const el of moved) body.appendChild(el);
   if (finalThink) body.appendChild(finalThink);
-  const lbl = meta.steps > 1 ? `Steps 1–${meta.steps}` : "Step 1";
+  const lbl = meta.steps > 1 ? `Steps 1–${meta.steps}` : (meta.tools ? "Step 1" : "");
   const tm = meta.elapsed > 0 ? meta.elapsed.toFixed(1) : "";
   const bits = [];
   if (meta.tools) bits.push(`${meta.tools} tool${meta.tools === 1 ? "" : "s"}`);
   if (meta.errs) bits.push(`${meta.errs} failed`);
-  const sepHtml = (tm && tm !== "0.0") ? `<span class="tool-group-sep">·</span><span class="tool-group-time">${tm}s</span>` : "";
+  const sepHtml = (!lbl || (tm && tm !== "0.0")) ? `<span class="tool-group-time">${tm || "0.0"}s</span>` : "";
   const briefHtml = bits.length ? `<span class="tool-group-brief">${esc(bits.join(", "))}</span>` : "";
   det.innerHTML = `<summary><span class="tool-group-main">${THINK_CHEV}<span class="tool-group-count">${esc(lbl)}</span>${sepHtml}${briefHtml}</span><span class="tool-group-toggle"></span></summary>`;
   det.appendChild(body);
@@ -3211,10 +3214,10 @@ function updateToolGroupSummary(grp) {
   const tm = grp.querySelector(".tool-group-time");
   const tmStr = totalS > 0 ? totalS.toFixed(1) : "";
   if (tmStr && tmStr !== "0.0") {
-    sep.style.display = "";
+    if (sep) sep.style.display = "";
     tm.textContent = `${tmStr}s`;
   } else {
-    sep.style.display = "none";
+    if (sep) sep.style.display = "none";
     tm.textContent = "";
   }
   grp.querySelector(".tool-group-brief").textContent = names;
@@ -3235,7 +3238,7 @@ function appendToolCardSmart(wrap, item, card) {
     const grp = document.createElement("details");
     grp.className = "tool-group";
     grp._items = [prev._grpItem, item];
-    grp.innerHTML = `<summary><span class="tool-group-main">${THINK_CHEV}<span class="tool-group-count"></span><span class="tool-group-sep">·</span><span class="tool-group-time"></span><span class="tool-group-brief"></span></span><span class="tool-group-toggle"></span></summary><div class="tool-group-body"></div>`;
+    grp.innerHTML = `<summary><span class="tool-group-main">${THINK_CHEV}<span class="tool-group-count"></span><span class="tool-group-time"></span><span class="tool-group-brief"></span></span><span class="tool-group-toggle"></span></summary><div class="tool-group-body"></div>`;
     const body = grp.querySelector(".tool-group-body");
     prev.replaceWith(grp);
     delete prev._grpItem;
@@ -3806,7 +3809,7 @@ function ensureLiveStepsDock(live) {
   if (!live.dockDet) {
     const det = document.createElement("details");
     det.className = "tool-group turn-steps live-steps";
-    det.innerHTML = `<summary><span class="tool-group-main">${THINK_CHEV}<span class="bg-dot running" style="margin-right:2px;"></span><span class="tool-group-count"></span><span class="tool-group-sep">·</span><span class="tool-group-time"></span><span class="tool-group-brief"></span></span><span class="tool-group-toggle"></span></summary><div class="tool-group-body"></div>`;
+    det.innerHTML = `<summary><span class="tool-group-main">${THINK_CHEV}<span class="bg-dot running" style="margin-right:2px;"></span><span class="tool-group-count"></span><span class="tool-group-time"></span><span class="tool-group-brief"></span></span><span class="tool-group-toggle"></span></summary><div class="tool-group-body"></div>`;
     live.dockDet = det;
     live.dockBody = det.querySelector(".tool-group-body");
   }
@@ -3836,9 +3839,10 @@ function syncLiveStepsDockSummary(live) {
   const tm = det.querySelector(".tool-group-time");
   const sep = det.querySelector(".tool-group-sep");
   const br = det.querySelector(".tool-group-brief");
-  if (cnt) cnt.textContent = steps > 1 ? `Steps 1–${steps}` : "Step 1";
-  const hasTm = elapsed >= 0.05;
-  if (tm) { tm.textContent = hasTm ? `${elapsed.toFixed(1)}s` : ""; tm.style.display = hasTm ? "" : "none"; }
+  const lblTxt = steps > 1 ? `Steps 1–${steps}` : (tools ? "Step 1" : "");
+  if (cnt) { cnt.textContent = lblTxt; cnt.style.display = lblTxt ? "" : "none"; }
+  const hasTm = !lblTxt || elapsed >= 0.05;
+  if (tm) { tm.textContent = hasTm ? `${Math.max(0, elapsed || 0).toFixed(1)}s` : ""; tm.style.display = hasTm ? "" : "none"; }
   if (sep) sep.style.display = hasTm ? "" : "none";
   if (br) {
     const bits = [];
@@ -4148,7 +4152,7 @@ function renderModalTab() {
   const pane = $("modal-pane");
   pane.innerHTML = "";
   if (ACTIVE_TAB === "providers") {
-    pane.innerHTML = `<div style="font-weight:600">Providers & Runtime Governors</div><div class="muted">Click a configured .env slot to activate, or disable all to use Local :8080. API keys stay strictly server-side.</div>`;
+    pane.innerHTML = `<div style="font-weight:500">Providers & Runtime Governors</div><div class="muted">Click a configured .env slot to activate, or disable all to use Local :8080. API keys stay strictly server-side.</div>`;
     for (const s of STATE.providers) {
       const models = String(s.model || "").split(",").map((x) => x.trim()).filter(Boolean);
       const row = document.createElement("div");
@@ -4222,7 +4226,7 @@ function renderModalTab() {
 
     const head = document.createElement("div");
     head.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;";
-    head.innerHTML = `<div><div style="font-weight:600">Projects (${shownCount}/${STATE.projects.length} shown)</div><div class="muted">Filter sidebar by group or toggle project visibility.</div></div>
+    head.innerHTML = `<div><div style="font-weight:500">Projects (${shownCount}/${STATE.projects.length} shown)</div><div class="muted">Filter sidebar by group or toggle project visibility.</div></div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;">
         <button type="button" class="btn btn-primary btn-sm" id="btn-proj-new">+ New Project</button>
         <button class="btn btn-sm" id="btn-proj-show-all">Show All</button>
@@ -4737,7 +4741,7 @@ function renderModalTab() {
     const ap = STATE.active_project;
     const locked = ap.name === "chat";
     const botOn = isBotMode();
-    pane.innerHTML = `<div style="font-weight:600">Project Profile</div><div class="muted">${locked ? "The base <code>chat</code> project is locked to the <code>chat</code> profile." : "Select which profile in <code>profiles/*.md</code> drives the active project."}</div>`;
+    pane.innerHTML = `<div style="font-weight:500">Project Profile</div><div class="muted">${locked ? "The base <code>chat</code> project is locked to the <code>chat</code> profile." : "Select which profile in <code>profiles/*.md</code> drives the active project."}</div>`;
     const botRow = document.createElement("div");
     botRow.className = "setting-row";
     botRow.innerHTML = `<div><strong>Peer Bots (/call)</strong><div class="muted">Enable multi-agent consultation, /call commands, and collaborator links</div></div>
@@ -4847,7 +4851,7 @@ function renderModalTab() {
     pane.appendChild(fmBox);
   } else if (ACTIVE_TAB === "skills") {
     const active = STATE.active_project.active_skills || [];
-    pane.innerHTML = `<div><div style="font-weight:600">Skills (${active.length} active)</div><div class="muted">Attached skills are injected into the system prompt for the next turn.</div></div><input class="skills-filter" id="modal-skills-filter" placeholder="Filter skills..." value="${esc(skillFilter)}" /><div id="modal-skills-list" style="display:flex;flex-direction:column;gap:8px;"></div>`;
+    pane.innerHTML = `<div><div style="font-weight:500">Skills (${active.length} active)</div><div class="muted">Attached skills are injected into the system prompt for the next turn.</div></div><input class="skills-filter" id="modal-skills-filter" placeholder="Filter skills..." value="${esc(skillFilter)}" /><div id="modal-skills-list" style="display:flex;flex-direction:column;gap:8px;"></div>`;
     const drawSkillsList = () => {
       const list = $("modal-skills-list");
       const q = skillFilter.trim().toLowerCase();
@@ -4870,7 +4874,7 @@ function renderModalTab() {
     drawSkillsList();
     $("modal-skills-filter").oninput = (e) => { skillFilter = e.target.value; drawSkillsList(); };
   } else if (ACTIVE_TAB === "commands") {
-    pane.innerHTML = `<div style="font-weight:600">Slash Commands</div><div class="muted">Type <code>/</code> in the composer or run an action below.</div>`;
+    pane.innerHTML = `<div style="font-weight:500">Slash Commands</div><div class="muted">Type <code>/</code> in the composer or run an action below.</div>`;
     for (const c of SLASH_CMDS.filter((x) => isBotMode() || x.cmd !== "/call")) {
       const row = document.createElement("div");
       row.className = "setting-row";
@@ -4903,7 +4907,7 @@ function renderModalTab() {
       }
       return lines.join("\n");
     };
-    pane.innerHTML = `<div style="font-weight:600">MCP Servers (plugins/mcp/servers.json)</div><div class="muted">${canToggle ? `Toggle updates <code>mcp:</code> in <code>profiles/${esc(apProf)}.md</code>.` : "Select an agent profile to attach MCP servers."}</div>`;
+    pane.innerHTML = `<div style="font-weight:500">MCP Servers (plugins/mcp/servers.json)</div><div class="muted">${canToggle ? `Toggle updates <code>mcp:</code> in <code>profiles/${esc(apProf)}.md</code>.` : "Select an agent profile to attach MCP servers."}</div>`;
     for (const m of STATE.mcp_servers) {
       const on = canToggle && activeMcp.includes(m.name);
       const row = document.createElement("div");
@@ -4944,7 +4948,7 @@ function renderModalTab() {
       await loadState();
     };
   } else if (ACTIVE_TAB === "local") {
-    pane.innerHTML = `<div style="font-weight:600">Local Models</div>
+    pane.innerHTML = `<div style="font-weight:500">Local Models</div>
       <div class="muted">Set local server port (<code>.env</code>), pick models from any OpenAI-compatible router (<code>llama-server --models-dir</code>, Ollama, LM Studio), or link a custom script.</div>
       <div id="loc-settings-body" style="display:flex;flex-direction:column;gap:10px;"><div class="muted">Loading local status...</div></div>`;
     renderLocalTab();
@@ -4979,7 +4983,7 @@ function renderModalTab() {
     pane.innerHTML = "";
     const thHead = document.createElement("div");
     thHead.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:8px;";
-    thHead.innerHTML = `<div><div style="font-weight:600">Themes</div><div class="muted">Custom <code>themes/*.json</code></div></div><div style="display:flex;gap:6px;"><button class="btn btn-sm" id="btn-reload-themes">Reload</button></div>`;
+    thHead.innerHTML = `<div><div style="font-weight:500">Themes</div><div class="muted">Custom <code>themes/*.json</code></div></div><div style="display:flex;gap:6px;"><button class="btn btn-sm" id="btn-reload-themes">Reload</button></div>`;
     pane.appendChild(thHead);
     $("btn-reload-themes").onclick = async () => { await loadState(); applyAppearance(); renderModalTab(); };
 
@@ -5022,7 +5026,7 @@ function renderModalTab() {
       && (ap.railIconsShow === true) === DEFAULT_APPEARANCE.railIconsShow;
     const ctrlHead = document.createElement("div");
     ctrlHead.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:2px;";
-    ctrlHead.innerHTML = `<div><div style="font-weight:600">Interface &amp; Layout</div><div class="muted">Fonts, logo, RailBot style, and sidebar density</div></div><button class="btn btn-sm" id="btn-reset-appearance" ${isApDef ? "disabled" : ""}>↺ Reset defaults</button>`;
+    ctrlHead.innerHTML = `<div><div style="font-weight:500">Interface &amp; Layout</div><div class="muted">Fonts, logo, RailBot style, and sidebar density</div></div><button class="btn btn-sm" id="btn-reset-appearance" ${isApDef ? "disabled" : ""}>↺ Reset defaults</button>`;
     pane.appendChild(ctrlHead);
     $("btn-reset-appearance").onclick = async () => {
       const { uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, brandBot, brandBots, botAnim, sidebarMode, showThink, compactSteps, stepSweep, stepsDock, sbIconsBright, railIconsShow, showAttach, showMic, voiceAutoSend, scrollbar, streamFade, hideTopbar, leftRail, rightRail, streamResponse, compactComposer, hudPills, chatWidth, greeting, corners, diffView, sidebarIcons } = DEFAULT_APPEARANCE;
