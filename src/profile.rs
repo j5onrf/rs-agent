@@ -85,7 +85,6 @@ pub struct Profile {
     pub reasoning_budget: Option<ReasoningSetting>,
     pub tier: ToolTier,
     pub adapters: bool,
-    pub memory: bool,
     pub delegate: bool,
     pub system_prompt: String,
     pub mcp_servers: Vec<String>,
@@ -136,7 +135,6 @@ impl Profile {
         let mut reasoning_budget = None;
         let mut tier = ToolTier::Smol;
         let mut adapters = false;
-        let mut memory = false;
         let mut delegate = false;
         let mut mcp_servers = Vec::new();
         let mut mcp_tools = Vec::new();
@@ -183,9 +181,6 @@ impl Profile {
                         "adapters" => {
                             adapters = val.eq_ignore_ascii_case("true");
                         }
-                        "memory" => {
-                            memory = val.eq_ignore_ascii_case("true");
-                        }
                         "delegate" | "subagent" | "subagents" => {
                             delegate = val.eq_ignore_ascii_case("true");
                         }
@@ -221,7 +216,6 @@ impl Profile {
             reasoning_budget,
             tier,
             adapters,
-            memory,
             delegate,
             system_prompt: body.trim().to_string(),
             mcp_servers,
@@ -250,9 +244,6 @@ impl Profile {
         }
         if self.adapters {
             parts.push("adp".to_string());
-        }
-        if self.memory {
-            parts.push("mem".to_string());
         }
         if self.delegate {
             parts.push("del".to_string());
@@ -1142,7 +1133,7 @@ pub fn build_system_prompt(profile: &Profile, workspace: &Path, is_agent: bool, 
         prompt.push_str(&format!("\n\n---\nGLOBAL SYSTEM INSTRUCTIONS:\n{}", global_rules));
     }
 
-    if is_agent && profile.memory {
+    if is_agent {
         let mem_path = workspace.join(".rs/memory.md");
         if let Ok(c) = fs::read_to_string(mem_path) {
             let trimmed = c.trim();
@@ -1214,7 +1205,7 @@ mod tests {
         let gem = Profile::parse(
             "---\ncore4: true\nreasoning_budget: xhigh\nmemory: true\ndelegate: true\nmcp: photocraft\n---\nhi",
         );
-        assert_eq!(gem.hud_summary(true), "core4 · xhigh · mem · del · mcp:photocraft");
+        assert_eq!(gem.hud_summary(true), "core4 · xhigh · del · mcp:photocraft");
 
         let chat = Profile::parse("hi");
         assert_eq!(chat.hud_summary(false), "no tools · pure chat");

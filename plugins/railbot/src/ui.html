@@ -190,7 +190,7 @@
   .proj-list { flex: 1; overflow-y: auto; padding: 10px 6px 8px; }
   .sb-foot { padding: 6px 8px 8px; display: flex; align-items: center; justify-content: space-between; gap: 6px; position: relative; }
   .sb-foot .btn-icon { width: 30px; height: 30px; background: transparent; border-color: transparent; border-radius: 6px; color: var(--muted); opacity: 0; transition: opacity .15s, background .12s, color .12s; }
-  .sidebar-left:hover .sb-foot .btn-icon, .sb-foot .btn-icon:focus-visible { opacity: 1; }
+  body.rail-icons-show .sb-foot .btn-icon, .sidebar-left:hover .sb-foot .btn-icon, .sb-foot .btn-icon:focus-visible { opacity: 1; }
   .sb-foot .btn-icon:hover { opacity: 1; background: var(--topbar-hover, var(--hover)); color: var(--text); }
   .sb-foot-acts { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
   .upd-wrap { display: none; position: relative; align-items: center; padding: 0 8px 4px; flex-shrink: 0; }
@@ -325,7 +325,7 @@
   .d-file.open .diff-box { display: block; }
   .diff-pill { background: transparent; border: 1px solid transparent; border-radius: 6px; padding: 2px 9px; gap: 6px; cursor: pointer; display: none; transition: background .12s, border-color .12s; }
   .diff-pill:hover { background: var(--topbar-hover, color-mix(in srgb, var(--text) 13%, var(--bg))); border-color: transparent; }
-  .main.right-hidden #tb-diffs.has-diffs, #rs-diffs-pill.has-diffs { display: inline-flex; }
+  body:not(.right-rail-auto, .right-rail-always) .main.right-hidden #tb-diffs.has-diffs, #rs-diffs-pill.has-diffs { display: inline-flex; }
   body:not(.diff-sidebar) #rs-tab-diffs, body:not(.diff-sidebar) #tb-diffs, body:not(.diff-sidebar) #rs-diffs-pill { display: none !important; }
   body.diff-sidebar .tool-card[data-diff-file] .tool-head { cursor: pointer; }
   .rs-pane { flex: 1; display: none; flex-direction: column; min-height: 0; }
@@ -436,8 +436,8 @@
   #rs-rail-reset { opacity: 0; transition: opacity .15s, background .12s, color .12s, border-color .12s; }
   #rs-rail-reset:not(.arm) { background: transparent; border-color: transparent; }
   #rs-rail-reset:not(.arm):not(:disabled):hover { background: var(--topbar-hover, var(--hover)); color: var(--text); }
-  #sidebar-right:hover #rs-rail-reset:not(:disabled), #rs-rail-reset:focus-visible:not(:disabled), #rs-rail-reset.arm { opacity: 1; }
-  #sidebar-right:hover #rs-rail-reset:disabled, #rs-rail-reset:focus-visible:disabled { opacity: 0.35; }
+  body.rail-icons-show #rs-rail-reset:not(:disabled), #sidebar-right:hover #rs-rail-reset:not(:disabled), #rs-rail-reset:focus-visible:not(:disabled), #rs-rail-reset.arm { opacity: 1; }
+  body.rail-icons-show #rs-rail-reset:disabled, #sidebar-right:hover #rs-rail-reset:disabled, #rs-rail-reset:focus-visible:disabled { opacity: 0.35; }
   #rs-rail-reset:disabled { cursor: default; }
   body.hud-pills.hud-pills-sq:is(.left-rail-auto, .left-rail-always) .sidebar-left.hidden .proj-item,
   body.hud-pills.hud-pills-sq .rs-rail-btn { border-radius: 6px; }
@@ -1348,6 +1348,7 @@ const DEFAULT_APPEARANCE = {
   stepSweep: true,
   stepsDock: true,
   sbIconsBright: false,
+  railIconsShow: false,
   showAttach: false,
   showMic: false,
   voiceAutoSend: false,
@@ -1525,6 +1526,7 @@ function applyAppearance(next) {
   const si = normSi(cfg.sidebarIcons);
   document.body.classList.toggle("no-sb-icons", si === "off" || (si === "auto" && t?.sidebar_icons === false));
   document.body.classList.toggle("sb-icons-bright", cfg.sbIconsBright === true);
+  document.body.classList.toggle("rail-icons-show", cfg.railIconsShow === true);
   const hpUser = normHp(cfg.hudPills);
   const themeHp = t?.hud_pills;
   const hpMode = hpUser === "auto" ? (themeHp === "round" ? "round" : ((themeHp === false || themeHp === "off" || themeHp === "flat") ? "off" : "square")) : hpUser;
@@ -3377,7 +3379,6 @@ let currentModalDoc = null;
 let _savedFlashTimer = null;
 
 const PROFILE_FM_BOOLS = [
-  ["memory", "Inject .rs/memory.md into system prompt"],
   ["delegate", "Attach delegate_task sub-agent tool"],
   ["adapters", "Heal JSON, paths & gutters for local models"],
   ["core4", "Use slim 4-tool schema"],
@@ -4828,7 +4829,6 @@ function renderModalTab() {
       ["reasoning_budget", "Tokens (0-10000) or tier (low..xhigh)"],
       ["core4 / purebash", "true — 4-tool or single run_command schema"],
       ["adapters", "true — heal JSON, paths & gutters for local models"],
-      ["memory", "true — inject .rs/memory.md into system prompt"],
       ["delegate", "true — attach delegate_task sub-agent (del)"],
       ["mcp / mcp_tools", "Attach MCP server(s) and optional tool allowlist"],
       ["provider", "Pin a provider slot for this profile"],
@@ -5018,20 +5018,21 @@ function renderModalTab() {
       && normCr(ap.corners) === DEFAULT_APPEARANCE.corners
       && (ap.diffView || DEFAULT_APPEARANCE.diffView) === DEFAULT_APPEARANCE.diffView
       && normSi(ap.sidebarIcons) === DEFAULT_APPEARANCE.sidebarIcons
-      && (ap.sbIconsBright === true) === DEFAULT_APPEARANCE.sbIconsBright;
+      && (ap.sbIconsBright === true) === DEFAULT_APPEARANCE.sbIconsBright
+      && (ap.railIconsShow === true) === DEFAULT_APPEARANCE.railIconsShow;
     const ctrlHead = document.createElement("div");
     ctrlHead.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:2px;";
     ctrlHead.innerHTML = `<div><div style="font-weight:600">Interface &amp; Layout</div><div class="muted">Fonts, logo, RailBot style, and sidebar density</div></div><button class="btn btn-sm" id="btn-reset-appearance" ${isApDef ? "disabled" : ""}>↺ Reset defaults</button>`;
     pane.appendChild(ctrlHead);
     $("btn-reset-appearance").onclick = async () => {
-      const { uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, brandBot, brandBots, botAnim, sidebarMode, showThink, compactSteps, stepSweep, stepsDock, sbIconsBright, showAttach, showMic, voiceAutoSend, scrollbar, streamFade, hideTopbar, leftRail, rightRail, streamResponse, compactComposer, hudPills, chatWidth, greeting, corners, diffView, sidebarIcons } = DEFAULT_APPEARANCE;
+      const { uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, brandBot, brandBots, botAnim, sidebarMode, showThink, compactSteps, stepSweep, stepsDock, sbIconsBright, railIconsShow, showAttach, showMic, voiceAutoSend, scrollbar, streamFade, hideTopbar, leftRail, rightRail, streamResponse, compactComposer, hudPills, chatWidth, greeting, corners, diffView, sidebarIcons } = DEFAULT_APPEARANCE;
       const curT = resolveTheme(getAppearance());
       const uiPatch = { bot_mode: false };
       if (curT?.right_rail === "open" || curT?.right_rail === "full") uiPatch.show_right_panel = true;
       else if (curT?.right_rail === "autohide" || curT?.right_rail === "always") uiPatch.show_right_panel = false;
       window.__rbRightTheme = "";
       if ($("sidebar-left")?.classList.contains("hidden")) $("btn-toggle-proj")?.click();
-      applyAppearance({ uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, brandBot, brandBots, botAnim, sidebarMode, showThink, compactSteps, stepSweep, stepsDock, sbIconsBright, showAttach, showMic, voiceAutoSend, scrollbar, streamFade, hideTopbar, leftRail, rightRail, streamResponse, compactComposer, hudPills, chatWidth, greeting, corners, diffView, sidebarIcons });
+      applyAppearance({ uiFont, uiSize, codeFont, codeSize, logoStyle, microBots, brandBot, brandBots, botAnim, sidebarMode, showThink, compactSteps, stepSweep, stepsDock, sbIconsBright, railIconsShow, showAttach, showMic, voiceAutoSend, scrollbar, streamFade, hideTopbar, leftRail, rightRail, streamResponse, compactComposer, hudPills, chatWidth, greeting, corners, diffView, sidebarIcons });
       try { await api("/api/settings/ui", uiPatch); } catch {}
       await loadState();
     };
@@ -5136,7 +5137,7 @@ function renderModalTab() {
 
     const curDv = (ap.diffView || DEFAULT_APPEARANCE.diffView) === "inline" ? "inline" : "sidebar";
     const curSi = normSi(ap.sidebarIcons);
-    const curLr = normLr(ap.leftRail), curRr = normLr(ap.rightRail);
+    const curLr = normLr(ap.leftRail), curRr = normLr(ap.rightRail), curRiShow = ap.railIconsShow === true;
     const panelRow = document.createElement("div");
     panelRow.className = "setting-row";
     panelRow.innerHTML = `<div><strong>Panels</strong><div class="muted">Sidebar layout, collapsed icon bars, and diff view</div></div>
@@ -5163,6 +5164,7 @@ function renderModalTab() {
           <option value="autohide" ${curRr==="autohide"?"selected":""}>Collapsed Right: Auto-Hide</option>
           <option value="always" ${curRr==="always"?"selected":""}>Collapsed Right: Always</option>
         </select>
+        <button class="btn btn-sm" id="btn-rail-icons" title="Show footer and reset icons on hover or always">Footer Icons: ${curRiShow ? "Show" : "Hover"}</button>
         <button class="btn btn-sm" id="btn-diff">Diffs: ${curDv === "inline" ? "Inline" : "Sidebar"}</button>
       </div>`;
     pane.appendChild(panelRow);
@@ -5172,6 +5174,7 @@ function renderModalTab() {
     $("ap-left-rail").onchange = (e) => { applyAppearance({ leftRail: e.target.value }); renderModalTab(); };
     $("ap-right-rail").onchange = (e) => { applyAppearance({ rightRail: e.target.value }); renderModalTab(); };
     $("ap-sb-icons").onchange = (e) => { applyAppearance({ sidebarIcons: e.target.value }); renderAll(); renderModalTab(); };
+    $("btn-rail-icons").onclick = () => { applyAppearance({ railIconsShow: !curRiShow }); renderModalTab(); };
     $("btn-diff").onclick = () => { applyAppearance({ diffView: curDv === "inline" ? "sidebar" : "inline" }); renderAll(); renderModalTab(); };
 
     const chatRow = document.createElement("div");

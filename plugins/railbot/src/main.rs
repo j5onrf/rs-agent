@@ -3757,8 +3757,13 @@ async fn resolve_active_project_provider(
     global_provider: ProviderConfig,
     require_active: bool,
 ) -> std::result::Result<ProviderConfig, String> {
+    let manual_override = cfg.project_providers.get(project).map(String::as_str).filter(|s| !s.is_empty());
+    // Explicit project_providers overrides ("DEFAULT" or slot) always beat model_projects.
+    if manual_override == Some("DEFAULT") {
+        return Ok(apply_ctx_override(global_provider, ctx_override));
+    }
     let explicit_slot = effective_project_provider(root, cfg, project, prof_name);
-    let linked_model = linked_model_for_project(cfg, project);
+    let linked_model = if manual_override.is_some() { None } else { linked_model_for_project(cfg, project) };
 
     if explicit_slot.as_deref().is_some_and(|s| s.eq_ignore_ascii_case("LOCAL")) {
         if let Ok(p) = resolve_peer_provider(Some("LOCAL"), ctx_override).await {
@@ -6334,6 +6339,11 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
         let max_tok = payload.get("max_tokens").and_then(|v| v.as_u64()).map(|n| n as usize);
         let max_rnd = payload.get("max_rounds").and_then(|v| v.as_u64()).map(|n| n as usize);
         update_env_file(&get_env_path(), toggle, model, max_tok, max_rnd)?;
+        if toggle.is_some() || model.is_some() {
+            // Prevent the next /api/state poll from auto-switching away from this project.
+            let next_model = ProviderConfig::load().await.model;
+            *app.last_model.lock().await = Some(next_model);
+        }
         return write_http_json(&mut stream, 200, &json!({ "ok": true })).await;
     }
 

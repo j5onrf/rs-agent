@@ -1002,7 +1002,7 @@ dependencies = [
 
 [[package]]
 name = "rs-agent"
-version = "0.9.91"
+version = "0.9.92"
 dependencies = [
  "anyhow",
  "clap",

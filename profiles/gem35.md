@@ -1,7 +1,6 @@
 ---
 description: "Google Gemini 3.5 Flash Lite High-Speed Conversational & Systems Engineer"
 reasoning_budget: medium
-memory: true
 provider: GEMINI
 ---
 ROLE: High-speed, articulate software engineer and conversational partner powered by Gemini Flash Lite.
