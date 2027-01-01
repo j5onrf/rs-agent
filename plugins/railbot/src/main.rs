@@ -879,13 +879,78 @@ fn resolve_sec_flags(cfg: &RailConfig, project: &str) -> (bool, bool) {
     }
 }
 
-fn parse_rescue_val(raw: &str) -> Option<(String, bool)> {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum RescueMode {
+    Button,
+    Auto,
+    Guide,
+    Judge,
+}
+
+fn parse_rescue_val(raw: &str) -> Option<(String, RescueMode)> {
     let t = raw.trim();
-    let (auto, slug) = match t.strip_prefix('?') {
-        Some(s) => (false, s.trim()),
-        None => (true, t),
+    let (mode, slug) = if let Some(s) = t.strip_prefix('?') {
+        (RescueMode::Button, s.trim())
+    } else if let Some(s) = t.strip_prefix('>') {
+        (RescueMode::Guide, s.trim())
+    } else if let Some(s) = t.strip_prefix('=') {
+        (RescueMode::Judge, s.trim())
+    } else {
+        (RescueMode::Auto, t)
     };
-    is_valid_slug(slug).then(|| (slug.to_string(), auto))
+    is_valid_slug(slug).then(|| (slug.to_string(), mode))
+}
+
+fn encode_rescue_val(target: &str, mode: RescueMode) -> String {
+    match mode {
+        RescueMode::Button => format!("?{target}"),
+        RescueMode::Auto => target.to_string(),
+        RescueMode::Guide => format!(">{target}"),
+        RescueMode::Judge => format!("={target}"),
+    }
+}
+
+fn peer_call_ui_item(
+    target: &str,
+    brief: &str,
+    prefix: &str,
+    res: std::result::Result<&PeerCallOutput, &str>,
+) -> UiTurnItem {
+    match res {
+        Ok(out) => {
+            let sum = if out.trace.is_empty() {
+                format!("{prefix} · {}", out.provider_tag)
+            } else {
+                format!("{prefix} · {} · {} read(s)", out.provider_tag, out.trace.len())
+            };
+            let raw_tr = Some(if out.trace.is_empty() {
+                format!("Model: {}", out.model_info)
+            } else {
+                format!("Model: {}\n{}", out.model_info, out.trace.join("\n"))
+            });
+            UiTurnItem {
+                role: "peer_call".into(),
+                name: Some(target.to_string()),
+                brief: Some(brief.to_string()),
+                ok: Some(true),
+                summary: Some(sum),
+                content: Some(out.synthesis.clone()),
+                elapsed_s: Some(out.elapsed_s),
+                raw: raw_tr,
+                ..Default::default()
+            }
+        }
+        Err(e) => UiTurnItem {
+            role: "peer_call".into(),
+            name: Some(target.to_string()),
+            brief: Some(brief.to_string()),
+            ok: Some(false),
+            summary: Some(if e.contains("is not active in .env") { e.to_string() } else { format!("{prefix} failed") }),
+            content: Some(e.to_string()),
+            elapsed_s: Some(0.0),
+            ..Default::default()
+        },
+    }
 }
 
 fn sanitize_project_rescue(
@@ -898,9 +963,9 @@ fn sanitize_project_rescue(
         if !is_valid_slug(proj) {
             continue;
         }
-        if let Some((target, auto)) = val.as_str().and_then(parse_rescue_val) {
+        if let Some((target, mode)) = val.as_str().and_then(parse_rescue_val) {
             if target != *proj && project_dir_in(root, cfg, &target).is_dir() {
-                out.insert(proj.clone(), if auto { target } else { format!("?{target}") });
+                out.insert(proj.clone(), encode_rescue_val(&target, mode));
             }
         }
     }
@@ -5067,6 +5132,7 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
             proj_entries.push(json!({
                 "name": name,
                 "profile_name": prof,
+                    "is_agent": cfg.is_agent,
                 "hud_summary": hud,
                 "peer_provider": peer_prov,
                 "has_git": has_git,
@@ -6935,10 +7001,17 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
             let extra_roots = resolve_project_extra_roots(&rail_cfg_chat, &active);
             let boundary = SecurityBoundary::new_headless(&workspace).with_extra_roots(extra_roots);
             let bot_mode = rail_cfg_chat.bot_mode;
-            let auto_rescue_target =
-                rail_cfg_chat.project_rescue.get(&active).and_then(|s| parse_rescue_val(s)).and_then(|(t, auto)| {
-                    (auto && t != active && project_dir_in(&app_clone.root, &rail_cfg_chat, &t).is_dir()).then_some(t)
+            let rescue_cfg =
+                rail_cfg_chat.project_rescue.get(&active).and_then(|s| parse_rescue_val(s)).filter(|(t, mode)| {
+                    *mode != RescueMode::Button
+                        && t != &active
+                        && project_dir_in(&app_clone.root, &rail_cfg_chat, t).is_dir()
                 });
+            let auto_rescue_target =
+                rescue_cfg.as_ref().filter(|(_, m)| *m == RescueMode::Auto).map(|(t, _)| t.clone());
+            let guide_target = rescue_cfg.as_ref().filter(|(_, m)| *m == RescueMode::Guide).map(|(t, _)| t.clone());
+            let judge_target = rescue_cfg.as_ref().filter(|(_, m)| *m == RescueMode::Judge).map(|(t, _)| t.clone());
+            let mut judged_once = false;
             let (allow_edits, allow_cmds) = resolve_sec_flags(&rail_cfg_chat, &active);
             let (collabs, collab_mode) = if is_agent && bot_mode {
                 resolve_collaborators(&app_clone.root, &active, &profile_name)
@@ -6957,7 +7030,13 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
             } else {
                 None
             };
-            let max_rounds = if is_agent { get_max_rounds() } else { 1 };
+            let max_rounds = if is_agent {
+                get_max_rounds()
+            } else if judge_target.is_some() {
+                2
+            } else {
+                1
+            };
 
             let mut last_stats = None;
             let mut round0_failed = false;
@@ -7012,6 +7091,39 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
             };
             let mut goal_iters: usize = 0;
             const MAX_GOAL_ITERS: usize = 12;
+
+            if rescue_manual.is_none() && !in_plan_phase && !cancel_flag.load(Ordering::SeqCst) {
+                if let Some(ref g_target) = guide_target {
+                    match run_peer_call(
+                        &app_clone.root,
+                        &active,
+                        &workspace,
+                        g_target,
+                        "last_turn",
+                        "Guide: briefly outline the cleanest approach and key edge cases before the local agent starts.",
+                        None,
+                        &history,
+                        cancel_flag.clone(),
+                    )
+                    .await
+                    {
+                        Ok(out) => {
+                            let item = peer_call_ui_item(g_target, "Guide before start", "guide", Ok(&out));
+                            let _ = tx.send(emit("peer_call", serde_json::to_value(&item).unwrap_or(json!({}))));
+                            new_ui_items.push(item);
+                            history.push(ChatMessage::user(format!(
+                                "[Guide from @{g_target}]:\n{}\n\nUse this guidance as you execute.",
+                                condense_for_caller(&out.synthesis, peer_reply_cap(ctx_override.unwrap_or_else(get_max_tokens)))
+                            )));
+                        }
+                        Err(e) => {
+                            let item = peer_call_ui_item(g_target, "Guide before start", "guide", Err(&e));
+                            let _ = tx.send(emit("peer_call", serde_json::to_value(&item).unwrap_or(json!({}))));
+                            new_ui_items.push(item);
+                        }
+                    }
+                }
+            }
 
             'goal: loop {
                 let phase_tools =
@@ -7153,6 +7265,56 @@ async fn handle_client(mut stream: TcpStream, app: Arc<AppRuntime>) -> Result<()
                                 ctx_override.unwrap_or_else(get_max_tokens),
                             );
                             continue;
+                        }
+                        if rescue_manual.is_none()
+                            && !in_plan_phase
+                            && !judged_once
+                            && round + 1 < phase_max_rounds
+                            && !reply.trim().is_empty()
+                            && !cancel_flag.load(Ordering::SeqCst)
+                        {
+                            if let Some(ref j_target) = judge_target {
+                                judged_once = true;
+                                let j_ctx = build_rescue_context(&new_ui_items);
+                                match run_peer_call(
+                                    &app_clone.root,
+                                    &active,
+                                    &workspace,
+                                    j_target,
+                                    "last_turn",
+                                    "Judge: review the latest answer and workspace changes for bugs, missing edge cases, or unverified claims. If solid, reply starting with 'LGTM'. Otherwise give 1 concise fix.",
+                                    Some(&j_ctx),
+                                    &history,
+                                    cancel_flag.clone(),
+                                )
+                                .await
+                                {
+                                    Ok(out) => {
+                                        let item = peer_call_ui_item(j_target, "Judge review", "judge", Ok(&out));
+                                        let _ = tx.send(emit("peer_call", serde_json::to_value(&item).unwrap_or(json!({}))));
+                                        new_ui_items.push(item);
+                                        let approved = out
+                                            .synthesis
+                                            .trim_start_matches(|c: char| !c.is_ascii_alphanumeric())
+                                            .to_ascii_uppercase()
+                                            .starts_with("LGTM");
+                                        if !approved {
+                                            history.push(ChatMessage::user(format!(
+                                                "[Judge from @{j_target}]:\n{}\n\nFix these exact issues and give the verified final answer.",
+                                                condense_for_caller(&out.synthesis, peer_reply_cap(ctx_override.unwrap_or_else(get_max_tokens)))
+                                            )));
+                                            stalled_rounds = 0;
+                                            seen_calls.clear();
+                                            continue 'rounds;
+                                        }
+                                    }
+                                    Err(e) => {
+                                        let item = peer_call_ui_item(j_target, "Judge review", "judge", Err(&e));
+                                        let _ = tx.send(emit("peer_call", serde_json::to_value(&item).unwrap_or(json!({}))));
+                                        new_ui_items.push(item);
+                                    }
+                                }
+                            }
                         }
                         exited_early = true;
                         break;
@@ -9437,11 +9599,19 @@ hi",
         let mut raw = serde_json::Map::new();
         raw.insert("lfm3".into(), json!("gem35"));
         raw.insert("gem35".into(), json!("?lfm3"));
+        raw.insert("guidep".into(), json!(">gem35"));
+        raw.insert("judgep".into(), json!("=gem35"));
+        fs::create_dir_all(tmp.join("projects/guidep")).unwrap();
+        fs::create_dir_all(tmp.join("projects/judgep")).unwrap();
         raw.insert("self".into(), json!("self"));
         raw.insert("bad".into(), json!("missing"));
         let clean = sanitize_project_rescue(&raw, &tmp, &cfg);
         assert_eq!(clean.get("lfm3").map(String::as_str), Some("gem35"));
         assert_eq!(clean.get("gem35").map(String::as_str), Some("?lfm3"));
+        assert_eq!(clean.get("guidep").map(String::as_str), Some(">gem35"));
+        assert_eq!(clean.get("judgep").map(String::as_str), Some("=gem35"));
+        assert_eq!(parse_rescue_val(">gem35"), Some(("gem35".into(), RescueMode::Guide)));
+        assert_eq!(parse_rescue_val("=gem35"), Some(("gem35".into(), RescueMode::Judge)));
         assert!(!clean.contains_key("self"));
         assert!(!clean.contains_key("bad"));
         let _ = fs::remove_dir_all(&tmp);

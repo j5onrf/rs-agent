@@ -10,7 +10,7 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::process::{Child, Command};
 use tokio::sync::Mutex;
 
-#[derive(Deserialize, Serialize, Debug, Clone)]
+#[derive(Deserialize, Serialize, Debug, Clone, PartialEq, Eq)]
 pub struct McpServerConfig {
     pub command: String,
     #[serde(default)]
@@ -71,6 +71,7 @@ pub struct McpSession {
     reader: BufReader<tokio::process::ChildStdout>,
     stderr_buf: Arc<Mutex<String>>,
     req_id: u64,
+    last_transport_err: bool,
 }
 
 impl McpSession {
@@ -114,9 +115,13 @@ impl McpSession {
             });
         }
 
-        let mut session = Self { child, reader, stderr_buf, req_id: 0 };
+        let mut session = Self { child, reader, stderr_buf, req_id: 0, last_transport_err: false };
         session.initialize().await?;
         Ok(session)
+    }
+
+    fn is_alive(&mut self) -> bool {
+        matches!(self.child.try_wait(), Ok(None))
     }
 
     async fn err_with_stderr(&mut self, msg: impl std::fmt::Display) -> anyhow::Error {
@@ -150,17 +155,30 @@ impl McpSession {
             "params": params
         });
 
+        self.last_transport_err = false;
         if let Err(e) = self.send_raw(&req).await {
+            self.last_transport_err = true;
             return Err(self.err_with_stderr(e).await);
         }
 
         let mut line = String::new();
         loop {
             line.clear();
-            let bytes_read = tokio::time::timeout(std::time::Duration::from_secs(30), self.reader.read_line(&mut line))
-                .await
-                .context("MCP server RPC timed out after 30s")??;
+            let read_res =
+                tokio::time::timeout(std::time::Duration::from_secs(30), self.reader.read_line(&mut line)).await;
+            let bytes_read = match read_res {
+                Ok(Ok(n)) => n,
+                Ok(Err(e)) => {
+                    self.last_transport_err = true;
+                    return Err(e.into());
+                }
+                Err(_) => {
+                    self.last_transport_err = true;
+                    anyhow::bail!("MCP server RPC timed out after 30s");
+                }
+            };
             if bytes_read == 0 {
+                self.last_transport_err = true;
                 return Err(self
                     .err_with_stderr(format!("MCP server closed stream before replying to '{}'", method))
                     .await);
@@ -306,6 +324,73 @@ pub async fn call_tool(server_name: &str, tool_name: &str, arguments: &Value) ->
     call_tool_in_dir(server_name, tool_name, arguments, None).await
 }
 
+type PoolKey = (String, Option<PathBuf>);
+
+struct PoolEntry {
+    cfg: McpServerConfig,
+    session: McpSession,
+}
+
+type McpSessionPool = Arc<Mutex<HashMap<PoolKey, Arc<Mutex<Option<PoolEntry>>>>>>;
+static SESSION_POOL: OnceLock<McpSessionPool> = OnceLock::new();
+
+fn get_session_pool() -> &'static McpSessionPool {
+    SESSION_POOL.get_or_init(|| Arc::new(Mutex::new(HashMap::new())))
+}
+
+fn pool_key(server_name: &str, cwd: Option<&std::path::Path>) -> PoolKey {
+    let norm_cwd = cwd.map(|p| p.canonicalize().unwrap_or_else(|_| p.to_path_buf()));
+    (server_name.to_string(), norm_cwd)
+}
+
+async fn call_tool_with_cfg(
+    server_name: &str,
+    cfg: &McpServerConfig,
+    tool_name: &str,
+    arguments: &Value,
+    cwd: Option<&std::path::Path>,
+) -> Result<String, String> {
+    let key = pool_key(server_name, cwd);
+    let slot_arc = {
+        let mut pool = get_session_pool().lock().await;
+        Arc::clone(pool.entry(key).or_insert_with(|| Arc::new(Mutex::new(None))))
+    };
+
+    let mut slot = slot_arc.lock().await;
+    let reused = match slot.as_mut() {
+        Some(e) => e.cfg == *cfg && e.session.is_alive(),
+        None => false,
+    };
+    let entry = if reused {
+        match slot.as_mut() {
+            Some(e) => e,
+            None => return Err("MCP session slot unexpectedly empty".into()),
+        }
+    } else {
+        *slot = None;
+        let session = McpSession::spawn_in_dir(cfg, cwd).await.map_err(|e| e.to_string())?;
+        slot.insert(PoolEntry { cfg: cfg.clone(), session })
+    };
+
+    match entry.session.call_tool(tool_name, arguments).await {
+        Ok(out) => Ok(out),
+        Err(e) if entry.session.last_transport_err => {
+            *slot = None;
+            if !reused {
+                return Err(e.to_string());
+            }
+            let mut session = McpSession::spawn_in_dir(cfg, cwd).await.map_err(|se| se.to_string())?;
+            let retry_res = session.call_tool(tool_name, arguments).await;
+            let dead = session.last_transport_err;
+            if !dead {
+                *slot = Some(PoolEntry { cfg: cfg.clone(), session });
+            }
+            retry_res.map_err(|re| re.to_string())
+        }
+        Err(e) => Err(e.to_string()),
+    }
+}
+
 pub async fn call_tool_in_dir(
     server_name: &str,
     tool_name: &str,
@@ -314,9 +399,7 @@ pub async fn call_tool_in_dir(
 ) -> Result<String, String> {
     let servers = load_servers_config();
     let cfg = servers.get(server_name).ok_or_else(|| format!("Unknown MCP server '{}'", server_name))?;
-
-    let mut session = McpSession::spawn_in_dir(cfg, cwd).await.map_err(|e| e.to_string())?;
-    session.call_tool(tool_name, arguments).await.map_err(|e| e.to_string())
+    call_tool_with_cfg(server_name, cfg, tool_name, arguments, cwd).await
 }
 
 #[cfg(test)]
@@ -347,5 +430,79 @@ mod tests {
         let canon = tmp.canonicalize().unwrap();
         let _ = std::fs::remove_dir_all(&tmp);
         assert!(err.contains(&canon.display().to_string()), "unexpected error: {err}");
+    }
+
+    fn fake_stateful_cfg(marker: &std::path::Path) -> McpServerConfig {
+        let script = r#"
+marker="$1"
+n=0
+while IFS= read -r line; do
+  id=$(printf '%s' "$line" | sed -n 's/.*"id":\([0-9]*\).*/\1/p')
+  case "$line" in
+    *'"method":"initialize"'*)
+      printf '{"jsonrpc":"2.0","id":%s,"result":{"protocolVersion":"2024-11-05","capabilities":{"tools":{}},"serverInfo":{"name":"fake","version":"0"}}}\n' "$id"
+      ;;
+    *'"method":"notifications/initialized"'*)
+      ;;
+    *'"name":"fail"'*)
+      printf '{"jsonrpc":"2.0","id":%s,"result":{"isError":true,"content":[{"type":"text","text":"boom"}]}}\n' "$id"
+      ;;
+    *'"name":"crash_once"'*)
+      if [ ! -f "$marker" ]; then
+        : > "$marker"
+        exit 1
+      fi
+      printf '{"jsonrpc":"2.0","id":%s,"result":{"content":[{"type":"text","text":"recovered"}]}}\n' "$id"
+      ;;
+    *'"method":"tools/call"'*)
+      n=$((n + 1))
+      printf '{"jsonrpc":"2.0","id":%s,"result":{"content":[{"type":"text","text":"%s"}]}}\n' "$id" "$n"
+      ;;
+  esac
+done
+"#;
+        McpServerConfig {
+            command: "sh".into(),
+            args: vec!["-c".into(), script.into(), "fake-mcp".into(), marker.to_string_lossy().into_owned()],
+            env: HashMap::new(),
+        }
+    }
+
+    #[tokio::test]
+    async fn test_pool_reuses_session_and_keeps_on_app_error() {
+        let srv = format!("_test_reuse_{}", std::process::id());
+        let marker = std::env::temp_dir().join(format!("{srv}.marker"));
+        let _ = std::fs::remove_file(&marker);
+        let cfg = fake_stateful_cfg(&marker);
+
+        let r1 = call_tool_with_cfg(&srv, &cfg, "inc", &json!({}), None).await.unwrap();
+        let err = call_tool_with_cfg(&srv, &cfg, "fail", &json!({}), None).await.unwrap_err();
+        let r2 = call_tool_with_cfg(&srv, &cfg, "inc", &json!({}), None).await.unwrap();
+
+        get_session_pool().lock().await.remove(&pool_key(&srv, None));
+        let _ = std::fs::remove_file(&marker);
+
+        assert_eq!(r1, "1");
+        assert_eq!(err, "boom");
+        assert_eq!(r2, "2");
+    }
+
+    #[tokio::test]
+    async fn test_pool_respawns_once_on_mid_call_crash() {
+        let srv = format!("_test_respawn_{}", std::process::id());
+        let marker = std::env::temp_dir().join(format!("{srv}.marker"));
+        let _ = std::fs::remove_file(&marker);
+        let cfg = fake_stateful_cfg(&marker);
+
+        let r1 = call_tool_with_cfg(&srv, &cfg, "inc", &json!({}), None).await.unwrap();
+        let r2 = call_tool_with_cfg(&srv, &cfg, "crash_once", &json!({}), None).await.unwrap();
+        let r3 = call_tool_with_cfg(&srv, &cfg, "inc", &json!({}), None).await.unwrap();
+
+        get_session_pool().lock().await.remove(&pool_key(&srv, None));
+        let _ = std::fs::remove_file(&marker);
+
+        assert_eq!(r1, "1");
+        assert_eq!(r2, "recovered");
+        assert_eq!(r3, "1");
     }
 }

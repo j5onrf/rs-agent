@@ -71,6 +71,7 @@
 #   ├── profiles/sage.md                 - InternScience Sage-A1.5 35B Autonomous Systems Architect & Verification Agent
 #   ├── profiles/surogate37.md           - Surogate 3.7 35B-A3B Autonomous Systems Agent
 #   ├── profiles/tokenlab.md             - AMD Token Lab DeepSeek-V4.1-Flash Systems & Coding Engineer
+#   ├── profiles/uni-qwen4.md            - Uni-Merge Qwen4 35B-A3B (10-in-1)
 #   ├── projects/chat/.gitkeep
 #   ├── projects/flint/.gitkeep
 #   ├── projects/inkling2a/.gitkeep
@@ -138,19 +139,20 @@
 
 ### `plugins/railbot/src/main.rs`
 ```rust
-  L098: impl Default for RailConfig {
-    L099: fn default() -> Self;
+  L121: mod preview_tests;
+  L212: impl Default for RailConfig {
+    L213: fn default() -> Self;
   }
-  L7855: async fn main() -> Result<()>;
-  L7877: mod tests;
-  L9353: mod voice_tests;
-  L9544: mod reasoning_resolve_tests;
-  L9557: mod chat_cfg_tests;
-  L9600: mod atomic_perm_tests;
-  L9666: mod profile_route_tests;
-  L9707: mod noctalia_theme_tests;
-  L9734: mod theme_passthrough_tests;
-  L10385: mod dispatch_tests;
+  L8009: async fn main() -> Result<()>;
+  L8031: mod tests;
+  L9516: mod voice_tests;
+  L9707: mod reasoning_resolve_tests;
+  L9720: mod chat_cfg_tests;
+  L9763: mod atomic_perm_tests;
+  L9829: mod profile_route_tests;
+  L9870: mod noctalia_theme_tests;
+  L9897: mod theme_passthrough_tests;
+  L10548: mod dispatch_tests;
 ```
 
 ### `plugins/t3code/src/main.rs`
@@ -328,29 +330,29 @@
     L028: pub fn to_local_tokens(&self) -> usize;
     L042: pub fn to_cloud_tier(&self, is_google: bool, model: &str) -> String;
   }
-  L083: pub struct Profile { pub reasoning_budget: Option<ReasoningSetting>, pub tier: ToolTier, pub adapters: bool, ... (9 fields) }
-  L098: impl Drop for RawModeGuard {
-    L099: fn drop(&mut self);
+  L083: pub struct Profile { pub reasoning_budget: Option<ReasoningSetting>, pub tier: ToolTier, pub adapters: bool, ... (8 fields) }
+  L097: impl Drop for RawModeGuard {
+    L098: fn drop(&mut self);
   }
-  L134: impl Profile {
-    L135: pub fn parse(raw_content: &str) -> Self;
-    L233: pub fn hud_summary(&self, is_agent: bool) -> String;
-    L273: pub fn profile_dirs() -> Vec<PathBuf>;
-    L282: pub fn load(profile_name: &str) -> Option<Self>;
-    L356: pub fn list_available() -> Vec<String>;
-    L414: pub fn find_workspace_candidates(ws_name: &str, available: &[String]) -> Vec<String>;
-    L441: pub fn find_model_candidates(model_name: &str, available: &[String]) -> Vec<String>;
-    L483: pub fn resolve_for_workspace(ws_name: &str, model_name: &str, base_url: Option<&str>) -> String;
-    L526: pub fn select_interactive(target_workspace: &Path, current_profile: &str) -> Option<String>;
-    L759: pub fn ensure_model_workspace(provider: &crate :: config :: ProviderConfig) -> Option<String>;
+  L133: impl Profile {
+    L134: pub fn parse(raw_content: &str) -> Self;
+    L227: pub fn hud_summary(&self, is_agent: bool) -> String;
+    L264: pub fn profile_dirs() -> Vec<PathBuf>;
+    L273: pub fn load(profile_name: &str) -> Option<Self>;
+    L347: pub fn list_available() -> Vec<String>;
+    L405: pub fn find_workspace_candidates(ws_name: &str, available: &[String]) -> Vec<String>;
+    L432: pub fn find_model_candidates(model_name: &str, available: &[String]) -> Vec<String>;
+    L474: pub fn resolve_for_workspace(ws_name: &str, model_name: &str, base_url: Option<&str>) -> String;
+    L517: pub fn select_interactive(target_workspace: &Path, current_profile: &str) -> Option<String>;
+    L750: pub fn ensure_model_workspace(provider: &crate :: config :: ProviderConfig) -> Option<String>;
   }
-  L839: pub fn model_slug(raw: &str) -> String;
-  L912: pub fn pick_short_alias(slug: &str, used_aliases: &HashSet<String>, check_path: bool) -> Option<String>;
-  L926: pub fn build_auto_profile_content(model: &str, is_local: bool) -> String;
-  L1028: pub fn ensure_workspace_in_root(root: &Path, raw_model: &str, is_local: bool, check_path: bool) -> Option<String>;
-  L1131: pub fn build_system_prompt(profile: &Profile, workspace: &Path, is_agent: bool, active_skills: &[String]) -> String;
-  L1164: mod tests;
-  L1320: mod list_parse_tests;
+  L830: pub fn model_slug(raw: &str) -> String;
+  L903: pub fn pick_short_alias(slug: &str, used_aliases: &HashSet<String>, check_path: bool) -> Option<String>;
+  L917: pub fn build_auto_profile_content(model: &str, is_local: bool) -> String;
+  L1019: pub fn ensure_workspace_in_root(root: &Path, raw_model: &str, is_local: bool, check_path: bool) -> Option<String>;
+  L1122: pub fn build_system_prompt(profile: &Profile, workspace: &Path, is_agent: bool, active_skills: &[String]) -> String;
+  L1155: mod tests;
+  L1311: mod list_parse_tests;
 ```
 
 ### `src/security.rs`
