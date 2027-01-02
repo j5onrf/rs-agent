@@ -2087,7 +2087,38 @@ function projectBotEntry(name) {
   return defaultBotForProject(name);
 }
 var _botBoxCache, _botMeasureSvg;
+const PAPER_COLORS = {
+  hi: "color-mix(in srgb, var(--p-acc, var(--accent)) 72%, #fff6e4)",
+  mid: "var(--p-acc, var(--accent))",
+  lo: "color-mix(in srgb, var(--p-acc, var(--accent)) 68%, #161420)",
+  deep: "color-mix(in srgb, var(--p-acc, var(--accent)) 44%, #13111c)",
+  cream: "#f3ebdc",
+  "cream-lo": "#d9ceba",
+  eye: "#141722",
+  glow: "#fff8ea",
+  gold: "#f3b65d",
+  "gold-lo": "#d18b35",
+  ink: "#17151f",
+  none: "none",
+};
+function paperFill(tok) {
+  if (tok && PAPER_COLORS[tok]) return PAPER_COLORS[tok];
+  if (typeof tok === "string" && /^#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?$/.test(tok)) return tok;
+  return "var(--p-acc, var(--accent))";
+}
+function paperLayerInner(layer) {
+  return (layer?.shapes || []).map((s) => {
+    const fill = paperFill(s.fill);
+    const op = typeof s.opacity === "number" ? ` opacity="${s.opacity}"` : "";
+    const st = s.stroke
+      ? ` stroke="${paperFill(s.stroke)}" stroke-width="${typeof s.sw === "number" ? s.sw : 0.9}" stroke-linecap="round" stroke-linejoin="round"${typeof s.strokeOpacity === "number" ? ` stroke-opacity="${s.strokeOpacity}"` : ""}`
+      : "";
+    return `<path d="${s.d}" fill="${fill}"${op}${st}/>`;
+  }).join("");
+}
+
 function measureBotBox(bot) {
+  if (Array.isArray(bot?.layers) && bot.layers.length) return null;
   if (!_botBoxCache) _botBoxCache = new WeakMap();
   if (_botBoxCache.has(bot)) return _botBoxCache.get(bot);
   if (!document.body) return null;
@@ -2113,7 +2144,13 @@ function measureBotBox(bot) {
 }
 
 function botSvgFromEntry(bot, size = 12, fill = "currentColor", defs = "") {
-  if (!bot || !bot.shell) return "";
+  if (!bot) return "";
+  if (Array.isArray(bot.layers) && bot.layers.length) {
+    const vb = bot.viewBox || STATE?.botpack?.viewBox || "0 0 100 100";
+    const body = bot.layers.map((l) => paperLayerInner(l)).join("");
+    return `<svg class="rb-svg rb-paper" width="${size}" height="${size}" viewBox="${vb}" style="--p-acc:${fill}" aria-hidden="true">${defs}<g class="rb-bot-grp">${body}</g></svg>`;
+  }
+  if (!bot.shell) return "";
   const id = `rbm-${++maskUid}`;
   const rawVb = bot.viewBox || STATE?.botpack?.viewBox || "0 0 16 16";
   const eyes = bot.eyes || "", crest = bot.crest || "";
@@ -3073,13 +3110,26 @@ function buildUserEl(text, images, uiIdx) {
 function mountEmpty3d(target, ap, grMode = "3d") {
   const cfg = getAppearance(), N = 16, stack = document.createElement("div");
   stack.className = "hg3d-stack";
-  for (let i = 0; i < N; i++) {
-    const svg = brandMarkSvg(cfg, ap, 170);
-    if (!svg) return;
-    const l = document.createElement("div"), pct = Math.round(35 + 65 * i / (N - 1));
-    l.style.cssText = `transform:translateZ(${((i - (N - 1) / 2) * 0.5).toFixed(2)}px);--accent:color-mix(in srgb,var(--a0) ${pct}%,var(--bg));color:color-mix(in srgb,var(--text) ${pct}%,var(--bg))`;
-    l.innerHTML = svg;
-    stack.appendChild(l);
+  const paperBot = ap && showBotIcons(cfg) ? projectBotEntry(ap.name) : null;
+  if (paperBot && Array.isArray(paperBot.layers) && paperBot.layers.length) {
+    const vb = paperBot.viewBox || STATE?.botpack?.viewBox || "0 0 100 100";
+    const fill = cfg.logoStyle === "a" ? "currentColor" : "var(--accent)";
+    for (const layer of paperBot.layers) {
+      const l = document.createElement("div");
+      const z = (typeof layer.z === "number" ? layer.z : 0) * 1.15;
+      l.style.cssText = `transform:translateZ(${z.toFixed(2)}px)`;
+      l.innerHTML = `<svg class="rb-svg rb-paper" width="170" height="170" viewBox="${vb}" style="--p-acc:${fill}" aria-hidden="true"><g class="rb-bot-grp">${paperLayerInner(layer)}</g></svg>`;
+      stack.appendChild(l);
+    }
+  } else {
+    for (let i = 0; i < N; i++) {
+      const svg = brandMarkSvg(cfg, ap, 170);
+      if (!svg) return;
+      const l = document.createElement("div"), pct = Math.round(35 + 65 * i / (N - 1));
+      l.style.cssText = `transform:translateZ(${((i - (N - 1) / 2) * 0.5).toFixed(2)}px);--accent:color-mix(in srgb,var(--a0) ${pct}%,var(--bg));color:color-mix(in srgb,var(--text) ${pct}%,var(--bg))`;
+      l.innerHTML = svg;
+      stack.appendChild(l);
+    }
   }
   const root = document.createElement("div");
   root.className = "hg3d";

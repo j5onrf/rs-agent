@@ -603,6 +603,78 @@ fn resolve_botpack_urls(raw: &str) -> Result<Vec<String>, String> {
     Ok(vec![t.to_string()])
 }
 
+fn is_safe_bot_color(s: &str) -> bool {
+    matches!(
+        s,
+        "hi" | "mid" | "lo" | "deep" | "cream" | "cream-lo" | "eye" | "glow" | "gold" | "gold-lo" | "ink" | "none"
+    ) || (s.starts_with('#')
+        && (s.len() == 4 || s.len() == 7)
+        && s.as_bytes()[1..].iter().all(|b| b.is_ascii_hexdigit()))
+}
+
+fn parse_bot_layers(item: &Value, id: &str) -> Result<Option<Value>, String> {
+    let Some(raw_layers) = item.get("layers") else {
+        return Ok(None);
+    };
+    let arr = raw_layers.as_array().ok_or_else(|| format!("Invalid 'layers' array in '{id}'"))?;
+    if arr.is_empty() || arr.len() > 16 {
+        return Err(format!("Bot '{id}' layers must contain 1..=16 items"));
+    }
+    let mut out_layers = Vec::with_capacity(arr.len());
+    for l in arr {
+        let z = l.get("z").and_then(|x| x.as_f64()).unwrap_or(0.0);
+        if !z.is_finite() || !(-32.0..=32.0).contains(&z) {
+            return Err(format!("Invalid layer z in '{id}'"));
+        }
+        let shapes =
+            l.get("shapes").and_then(|x| x.as_array()).ok_or_else(|| format!("Missing layer 'shapes' in '{id}'"))?;
+        if shapes.is_empty() || shapes.len() > 24 {
+            return Err(format!("Layer shapes in '{id}' must contain 1..=24 items"));
+        }
+        let mut out_shapes = Vec::with_capacity(shapes.len());
+        for s in shapes {
+            let d = s.get("d").and_then(|x| x.as_str()).unwrap_or("").trim();
+            if !is_safe_svg_path(d) {
+                return Err(format!("Invalid SVG layer path in '{id}'"));
+            }
+            let fill = s.get("fill").and_then(|x| x.as_str()).unwrap_or("mid").trim();
+            if !is_safe_bot_color(fill) {
+                return Err(format!("Invalid layer color '{fill}' in '{id}'"));
+            }
+            let mut sh = json!({ "d": d, "fill": fill });
+            if let Some(op) = s.get("opacity").and_then(|x| x.as_f64()) {
+                if !op.is_finite() || !(0.0..=1.0).contains(&op) {
+                    return Err(format!("Invalid layer opacity in '{id}'"));
+                }
+                sh["opacity"] = json!(op);
+            }
+            if let Some(st) = s.get("stroke").and_then(|x| x.as_str()).map(str::trim) {
+                if !st.is_empty() {
+                    if !is_safe_bot_color(st) {
+                        return Err(format!("Invalid layer stroke '{st}' in '{id}'"));
+                    }
+                    sh["stroke"] = Value::String(st.to_string());
+                }
+            }
+            if let Some(sw) = s.get("sw").and_then(|x| x.as_f64()) {
+                if !sw.is_finite() || !(0.1..=8.0).contains(&sw) {
+                    return Err(format!("Invalid layer stroke width in '{id}'"));
+                }
+                sh["sw"] = json!(sw);
+            }
+            if let Some(sop) = s.get("strokeOpacity").and_then(|x| x.as_f64()) {
+                if !sop.is_finite() || !(0.0..=1.0).contains(&sop) {
+                    return Err(format!("Invalid layer strokeOpacity in '{id}'"));
+                }
+                sh["strokeOpacity"] = json!(sop);
+            }
+            out_shapes.push(sh);
+        }
+        out_layers.push(json!({ "z": z, "shapes": out_shapes }));
+    }
+    Ok(Some(Value::Array(out_layers)))
+}
+
 fn parse_botpack_json(raw: &str, url: Option<&str>) -> Result<(Value, Option<String>), String> {
     let v: Value = serde_json::from_str(raw).map_err(|_| "Invalid botpack JSON".to_string())?;
     let default_vb = v.get("viewBox").and_then(|x| x.as_str()).unwrap_or("0 0 16 16").trim();
@@ -611,7 +683,7 @@ fn parse_botpack_json(raw: &str, url: Option<&str>) -> Result<(Value, Option<Str
     }
     let (arr_owned, single_id): (Vec<Value>, Option<String>) = match v.get("bots").and_then(|x| x.as_array()) {
         Some(a) => (a.clone(), None),
-        None if v.get("id").is_some() && v.get("shell").is_some() => {
+        None if v.get("id").is_some() && (v.get("shell").is_some() || v.get("layers").is_some()) => {
             let sid = v.get("id").and_then(|x| x.as_str()).unwrap_or("").trim().to_string();
             (vec![v.clone()], Some(sid))
         }
@@ -637,8 +709,12 @@ fn parse_botpack_json(raw: &str, url: Option<&str>) -> Result<(Value, Option<Str
         if !is_safe_viewbox(vb) {
             return Err(format!("Invalid viewBox in '{id}'"));
         }
+        let layers = parse_bot_layers(item, id)?;
         let shell = item.get("shell").and_then(|x| x.as_str()).unwrap_or("").trim();
-        if !is_safe_svg_path(shell) {
+        if layers.is_none() && !is_safe_svg_path(shell) {
+            return Err(format!("Invalid SVG shell path in '{id}'"));
+        }
+        if !shell.is_empty() && !is_safe_svg_path(shell) {
             return Err(format!("Invalid SVG shell path in '{id}'"));
         }
         let eyes = item.get("eyes").and_then(|x| x.as_str()).unwrap_or("").trim();
@@ -658,6 +734,9 @@ fn parse_botpack_json(raw: &str, url: Option<&str>) -> Result<(Value, Option<Str
         let mut entry = json!({ "id": id, "name": bname, "viewBox": vb, "shell": shell, "eyes": eyes, "crest": crest });
         if item.get("fade").and_then(|x| x.as_bool()) == Some(true) {
             entry["fade"] = Value::Bool(true);
+        }
+        if let Some(ls) = layers {
+            entry["layers"] = ls;
         }
         bots.push(entry);
     }
@@ -8694,6 +8773,24 @@ mod tests {
         assert!(!cleaned.contains_key("demo"));
         assert_eq!(cleaned.get("nemo").unwrap(), &vec!["cloud".to_string()]);
         let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn test_botpack_paper_layers_validation() {
+        let ok = r#"{"name":"Paper","viewBox":"0 0 100 100","bots":[{"id":"cube","name":"Cube","layers":[{"z":0,"shapes":[{"d":"M10 10 L90 10 L50 90 Z","fill":"hi","stroke":"cream","sw":0.9,"strokeOpacity":0.4}]}]}]}"#;
+        let (parsed, _) = parse_botpack_json(ok, None).unwrap();
+        assert_eq!(parsed["bots"][0]["layers"][0]["shapes"][0]["fill"], "hi");
+        let single =
+            r##"{"id":"owl","layers":[{"z":2,"shapes":[{"d":"M0 0 L10 10 Z","fill":"#3ddc97","opacity":0.8}]}]}"##;
+        let (_, sid) = parse_botpack_json(single, None).unwrap();
+        assert_eq!(sid.as_deref(), Some("owl"));
+        let bad_color =
+            r#"{"bots":[{"id":"x","layers":[{"z":0,"shapes":[{"d":"M0 0 L10 10 Z","fill":"url(#evil)"}]}]}]}"#;
+        assert!(parse_botpack_json(bad_color, None).is_err());
+        let bad_path = r#"{"bots":[{"id":"x","layers":[{"z":0,"shapes":[{"d":"<script>","fill":"mid"}]}]}]}"#;
+        assert!(parse_botpack_json(bad_path, None).is_err());
+        let empty_layers = r#"{"bots":[{"id":"x","layers":[]}]}"#;
+        assert!(parse_botpack_json(empty_layers, None).is_err());
     }
 
     #[test]
