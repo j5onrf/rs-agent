@@ -534,7 +534,7 @@
   .think-box summary { position: relative; cursor: pointer; user-select: none; list-style: none; display: inline-flex; align-items: center; gap: 7px; padding: 3px 8px; margin-left: -8px; border-radius: 6px; border: 1px solid transparent; background: transparent; color: var(--muted); font-size: 12px; outline: none; transition: background .12s, border-color .12s, color .12s; }
   .think-box summary::-webkit-details-marker { display: none; }
   .think-step { color: var(--text); font-weight: 400; }
-  .think-meta { position: absolute; left: calc(100% + 6px); top: 50%; transform: translateY(-50%); padding: 2px 7px; border-radius: 6px; border: 1px solid var(--border); background: var(--panel); color: var(--muted); font-size: 11px; line-height: 1.3; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .12s ease; z-index: 20; }
+  .think-meta { position: absolute; left: calc(100% + 6px); top: 50%; transform: translateY(-50%); padding: 2px 7px; border-radius: 6px; border: 1px solid var(--border); background: var(--panel); color: var(--muted); font-size: 11px; line-height: 1.3; white-space: nowrap; font-variant-numeric: tabular-nums; opacity: 0; pointer-events: none; transition: opacity .12s ease; z-index: 20; }
   .think-meta:empty { display: none; }
   .think-box summary:focus-visible .think-meta, .think-box[open] > summary .think-meta { opacity: 1; }
   .turn-fb-line { color: var(--muted); font-size: 11.5px; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
@@ -648,16 +648,16 @@
   .tool-raw { border-top: 1px solid var(--border); padding: 8px 11px; margin: 0; font-family: var(--mono); font-size: var(--code-size); color: var(--muted); white-space: pre-wrap; max-height: 240px; overflow-y: auto; display: none; font-variant-ligatures: none; }
   .tool-card.open .tool-raw { display: block; }
   .tool-group { display: flex; flex-direction: column; gap: 4px; }
-  .tool-group summary { cursor: pointer; user-select: none; list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 32px; padding: 5px 10px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--border) 68%, transparent); background: color-mix(in srgb, var(--panel) 48%, transparent); color: var(--muted); font-family: var(--sans); font-size: 12.5px; font-variant-numeric: tabular-nums; transition: border-color .12s, background .12s, color .12s; }
-  .tool-group summary::-webkit-details-marker { display: none; }
-  .tool-group summary:hover { background: var(--topbar-hover, var(--hover)); border-color: color-mix(in srgb, var(--text) 14%, var(--border)); color: var(--text); }
+  .tool-group > summary { cursor: pointer; user-select: none; list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 32px; padding: 5px 10px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--border) 68%, transparent); background: color-mix(in srgb, var(--panel) 48%, transparent); color: var(--muted); font-family: var(--sans); font-size: 12.5px; font-variant-numeric: tabular-nums; transition: border-color .12s, background .12s, color .12s; }
+  .tool-group > summary::-webkit-details-marker { display: none; }
+  .tool-group > summary:hover { background: var(--topbar-hover, var(--hover)); border-color: color-mix(in srgb, var(--text) 14%, var(--border)); color: var(--text); }
   @property --rb-step-ang { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
   @keyframes rbStepSweep { 0% { --rb-step-ang: 180deg; opacity: 0; } 6% { opacity: 0.9; } 94% { opacity: 0.9; } 100% { --rb-step-ang: 540deg; opacity: 0; } }
   .tool-group.turn-steps.step-sweep > summary { position: relative; }
   .tool-group.turn-steps.step-sweep > summary::before { content: ""; position: absolute; inset: -1px; padding: 1px; border-radius: inherit; pointer-events: none; opacity: 0; background: conic-gradient(from var(--rb-step-ang), transparent 0deg, transparent 225deg, color-mix(in srgb, var(--sw-accent, var(--text)) 35%, transparent) 280deg, var(--sw-accent, var(--text)) 332deg, color-mix(in srgb, var(--sw-accent, var(--text)) 20%, transparent) 360deg); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask-composite: exclude; animation: rbStepSweep 2.0s linear 3 forwards; }
   .tool-group.turn-steps.has-err.step-sweep > summary { --sw-accent: var(--err-text); }
   @media (prefers-reduced-motion: reduce) { .tool-group.turn-steps.step-sweep > summary::before { display: none; animation: none; } }
-  .tool-group[open] .think-chev { transform: rotate(90deg); }
+  .tool-group[open] > summary .think-chev { transform: rotate(90deg); }
   .tool-group-main { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; }
   .tool-group-count { font-weight: 400; color: var(--text); flex-shrink: 0; }
   .tool-group-sep { display: none; }
@@ -681,14 +681,18 @@
   #steps-dock > .tool-group.turn-steps { position: relative; display: block; margin: 0; }
   #steps-dock > .tool-group.turn-steps > summary { min-height: 30px; padding: 5px 12px calc(6px + var(--comp-radius, 12px)); margin-bottom: calc(-1 * var(--comp-radius, 12px)); background: color-mix(in srgb, var(--card) 50%, var(--bg)); border: 1px solid color-mix(in srgb, var(--comp-border, color-mix(in srgb, var(--border) 82%, transparent)) 58%, transparent); border-bottom: none; border-radius: var(--comp-radius, 12px) var(--comp-radius, 12px) 0 0; transition: border-color .15s, background .12s, color .12s; }
   #steps-dock > .tool-group.turn-steps > summary:hover { background: color-mix(in srgb, var(--card) 70%, var(--bg)); }
-  #steps-dock > .tool-group.turn-steps > .tool-group-body { position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); max-height: min(44vh, 320px); overflow-y: auto; margin: 0; padding: 4px; background: var(--panel); border: 1px solid var(--comp-border, color-mix(in srgb, var(--border) 82%, transparent)); border-radius: var(--comp-radius, 12px); box-shadow: none; z-index: 12; }
+  #steps-dock > .tool-group.turn-steps > .tool-group-body { position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); max-width: 100%; max-height: min(44vh, 320px); overflow-x: hidden; overflow-y: auto; overflow-anchor: none; overscroll-behavior: contain; margin: 0; padding: 4px; background: var(--panel); border: 1px solid var(--comp-border, color-mix(in srgb, var(--border) 82%, transparent)); border-radius: var(--comp-radius, 12px); box-shadow: none; z-index: 12; }
+  .tool-group-body > * { min-width: 0; max-width: 100%; }
+  .tool-group-time { font-variant-numeric: tabular-nums; }
   .tool-group-body .tool-card { border: none; border-radius: 0; background: transparent; }
   .tool-group-body .tool-card + .tool-card { border-top: 1px solid color-mix(in srgb, var(--border) 42%, transparent); }
   .tool-group-body .tool-head { min-height: 28px; padding: 4px 8px; }
   .tool-group-body .tool-summary { margin: 0 8px 6px 28px; }
-  .tool-group-body .think-body { margin: 4px 0 2px; padding: 2px 8px 4px; }
-  .tool-group-body .think-box { padding: 4px 8px; }
-  .tool-group-body .think-box summary { margin-left: 0; }
+  .tool-group-body .think-body { margin: 4px 0 2px; padding: 2px 8px 4px; overflow-wrap: anywhere; }
+  .tool-group-body .think-box { padding: 4px 8px; min-width: 0; }
+  .tool-group-body .think-box > summary { margin-left: 0; max-width: 100%; }
+  .tool-group-body .think-box > summary .think-meta { position: static; transform: none; border: none; background: transparent; padding: 0 2px; opacity: 0.75; }
+  .tool-group-body .think-box > summary:hover .think-meta, .tool-group-body .think-box[open] > summary .think-meta { opacity: 1; }
   .tool-group-body .tool-group { margin: 2px 4px; }
   .tool-group-body .msg-assistant { gap: 4px; padding: 2px 6px; }
   .tool-group-body .msg-assistant:empty { display: none; }
@@ -847,7 +851,7 @@
   body.corners-square { --box-r: 0px; --box-r-md: 0px; --box-r-sm: 0px; --box-r-xs: 0px; --active-radius: 0px; --comp-radius: 0px; --user-radius: 0px; --chat-asst-radius: 0px; }
 
   :is(.modal, .setting-row, .theme-card, .pop, .ac-pop, .code-wrap, .d-file, .task-box, .peer-card, .call-node, .bot-opt, .err-card, .gate-card, .dsp-toggle-row, .dsp-add, .dsp-feed, .upd-tip) { border-radius: var(--box-r); }
-  :is(.proj-hover, .ctx-tip, .tool-card, .tool-group summary, .call-targets, .call-prompt, .file-view-pre, .dir-box, .dsp-rs-row, .roots-item) { border-radius: var(--box-r-md); }
+  :is(.proj-hover, .ctx-tip, .tool-card, .tool-group > summary, .call-targets, .call-prompt, .file-view-pre, .dir-box, .dsp-rs-row, .roots-item) { border-radius: var(--box-r-md); }
   .tool-group-body .tool-card { border-radius: 0; }
   :is(.nav-btn, .setting-row select, .comp-select, .field input, .field select, .skills-filter, .btn, .lbl-chip, .btn-icon, .rs-rail-btn, .micro-pill, .comp-ghost, .skill-chip, .upd-btn, .collab-chip, .act-row, .mem-input, .file-row, .rs-tab, .dir-row, .file-edit-ta, .dsp-add select, .dsp-edit input, .dsp-edit select, .dsp-edit textarea, .dsp-running-box, .dsp-summary, .img-thumb, .file-chip, .msg-img, .queue-chip, .pop button, .ac-item, .call-target-opt, .think-box summary, .code-act-btn, .turn-file-pill, .diff-pill, #tb-proj, #tb-dsp, .tb-hud-chip, .tb-peer-chip, .mf-fm-pill) { border-radius: var(--box-r-sm); }
   :is(.proj-badge:not(.bot), .proj-del, .proj-call, .proj-tag, .proj-tag button.arm, .lbl-chip button.arm, .tag-inp, .file-del, .d-pop, .peer-tag, .bot-del, .msg-rewind.arm, .tool-group-toggle, .gate-cmd, .ans-body code, .theme-del) { border-radius: var(--box-r-xs); }
@@ -1685,15 +1689,41 @@ function applyAppearance(next) {
   resizeInput();
   syncStreamPad();
 }
-let streamFollow = true, lastST = 0, lastSH = 0;
-function scrollNearBottom(force = false) {
-  const st = $("stream");
-  if (!st) return;
-  if (force) streamFollow = true;
-  if (!streamFollow) return;
-  st.scrollTop = st.scrollHeight;
+const STREAM_BOTTOM_PX = 8;
+let streamFollow = true, streamUserDrag = false, streamScrollRaf = 0, lastST = 0, lastSH = 0;
+function isStreamAtBottom(st) {
+  return st.scrollHeight - st.scrollTop - st.clientHeight <= STREAM_BOTTOM_PX;
+}
+function cancelStreamScroll() {
+  if (streamScrollRaf) { cancelAnimationFrame(streamScrollRaf); streamScrollRaf = 0; }
+}
+function applyStreamScroll(st) {
+  const maxST = Math.max(0, st.scrollHeight - st.clientHeight);
+  if (Math.abs(st.scrollTop - maxST) > 0.5) st.scrollTop = maxST;
   lastST = st.scrollTop;
   lastSH = st.scrollHeight;
+}
+function scrollNearBottom(force = false, immediate = false) {
+  const st = $("stream");
+  if (!st) return;
+  if (force) {
+    cancelStreamScroll();
+    streamFollow = true;
+    applyStreamScroll(st);
+    return;
+  }
+  if (!streamFollow || streamUserDrag) return;
+  if (immediate) {
+    cancelStreamScroll();
+    applyStreamScroll(st);
+    return;
+  }
+  if (streamScrollRaf) return;
+  streamScrollRaf = requestAnimationFrame(() => {
+    streamScrollRaf = 0;
+    if (!streamFollow || streamUserDrag) return;
+    applyStreamScroll(st);
+  });
 }
 function syncStreamPad() {
   const cw = document.querySelector(".composer-wrap"), st = $("stream");
@@ -2931,18 +2961,41 @@ function renderHistory(keepScroll = false) {
   }
   flushTurnSteps(wrap, turnStart, turnMeta);
   const swProj = STATE?.active_project?.name || histProj || "";
+  let dockDet = null;
+  const dockOn = isStepsDockOn();
+  if (!live && dockOn) {
+    const lastNodes = Array.from(wrap.children).slice(turnStart);
+    const lastDets = lastNodes.filter((el) => el.matches?.("details.turn-steps"));
+    if (lastDets.length) {
+      dockDet = lastDets[lastDets.length - 1];
+    } else if (turnMeta.steps === 1 && turnMeta.tools === 0) {
+      const asst = lastNodes.find((el) => el.classList?.contains("msg-assistant"));
+      const tb = asst?.querySelector(":scope > .think-box");
+      if (tb) {
+        dockDet = document.createElement("details");
+        dockDet.className = "tool-group turn-steps";
+        const tm = turnMeta.elapsed > 0 ? turnMeta.elapsed.toFixed(1) : "";
+        const sepHtml = (tm && tm !== "0.0") ? `<span class="tool-group-time">${tm}s</span>` : "";
+        dockDet.innerHTML = `<summary><span class="tool-group-main">${THINK_CHEV}<span class="tool-group-count">Step 1</span>${sepHtml}</span><span class="tool-group-toggle"></span></summary>`;
+        const body = document.createElement("div");
+        body.className = "tool-group-body";
+        body.appendChild(tb);
+        dockDet.appendChild(body);
+      }
+    }
+  }
   if (!live && swProj && PENDING_STEP_SWEEP.has(swProj) && getAppearance().compactSteps === true && getAppearance().stepSweep !== false) {
-    const dets = wrap.querySelectorAll(":scope > details.turn-steps");
-    if (dets.length) dets[dets.length - 1].classList.add("step-sweep");
+    const sweepTarget = dockOn ? dockDet : (() => {
+      const dets = wrap.querySelectorAll(":scope > details.turn-steps");
+      return dets.length ? dets[dets.length - 1] : null;
+    })();
+    if (sweepTarget) sweepTarget.classList.add("step-sweep");
   }
   flushTurnFiles(wrap, turnFiles);
   const stepsDockEl = $("steps-dock");
   if (stepsDockEl) {
     stepsDockEl.innerHTML = "";
-    if (isStepsDockOn()) {
-      const dets = wrap.querySelectorAll(":scope > details.turn-steps");
-      if (dets.length) stepsDockEl.appendChild(dets[dets.length - 1]);
-    }
+    if (dockDet) stepsDockEl.appendChild(dockDet);
   }
   const lastMsg = msgs[msgs.length - 1];
   const userInHist = Boolean(
@@ -2954,7 +3007,7 @@ function renderHistory(keepScroll = false) {
   if (bgErr) renderErrorCard(wrap, bgErr);
   stream.appendChild(wrap);
   if (keepScroll) stream.scrollTop = Math.max(0, stream.scrollHeight - prevBottom);
-  else if (switchedProj || streamFollow) scrollNearBottom(true);
+  else if (switchedProj || (streamFollow && !streamUserDrag)) scrollNearBottom(true);
   else stream.scrollTop = prevTop;
   lastST = stream.scrollTop; lastSH = stream.scrollHeight;
 }
@@ -3883,22 +3936,34 @@ function syncLiveStepsDockSummary(live) {
       else if (b.thinkT0) elapsed += (performance.now() - b.thinkT0) / 1000;
     }
   }
-  det.classList.toggle("has-err", errs > 0 || Boolean(inactive));
+  const hasErr = errs > 0 || Boolean(inactive);
+  if (det.classList.contains("has-err") !== hasErr) det.classList.toggle("has-err", hasErr);
   const cnt = det.querySelector(".tool-group-count");
   const tm = det.querySelector(".tool-group-time");
   const sep = det.querySelector(".tool-group-sep");
   const br = det.querySelector(".tool-group-brief");
-  const lblTxt = steps > 1 ? `Steps 1–${steps}` : (tools ? "Step 1" : "");
-  if (cnt) { cnt.textContent = lblTxt; cnt.style.display = lblTxt ? "" : "none"; }
+  const hasThink = (live.blocks || []).some((b) => b.role === "assistant" && b.reasoning);
+  const lblTxt = steps > 1 ? `Steps 1–${steps}` : ((tools || hasThink) ? "Step 1" : "");
+  const cntDisp = lblTxt ? "" : "none";
+  if (cnt) {
+    if (cnt.textContent !== lblTxt) cnt.textContent = lblTxt;
+    if (cnt.style.display !== cntDisp) cnt.style.display = cntDisp;
+  }
   const hasTm = !lblTxt || elapsed >= 0.05;
-  if (tm) { tm.textContent = hasTm ? `${Math.max(0, elapsed || 0).toFixed(1)}s` : ""; tm.style.display = hasTm ? "" : "none"; }
-  if (sep) sep.style.display = hasTm ? "" : "none";
+  const tmTxt = hasTm ? `${Math.max(0, elapsed || 0).toFixed(1)}s` : "";
+  const tmDisp = hasTm ? "" : "none";
+  if (tm) {
+    if (tm.textContent !== tmTxt) tm.textContent = tmTxt;
+    if (tm.style.display !== tmDisp) tm.style.display = tmDisp;
+  }
+  if (sep && sep.style.display !== tmDisp) sep.style.display = tmDisp;
   if (br) {
     const bits = [];
     if (tools) bits.push(`${tools} tool${tools === 1 ? "" : "s"}`);
     if (errs) bits.push(`${errs} failed`);
     if (inactive) bits.push(`${inactive} not active \u2014 activate in Settings`);
-    br.textContent = bits.join(", ");
+    const brTxt = bits.join(", ");
+    if (br.textContent !== brTxt) br.textContent = brTxt;
   }
 }
 
@@ -3946,16 +4011,59 @@ function attachLiveStreamDom(wrap, live, skipUser = false) {
   const st = $("stream");
   if (!st) return;
   lastST = st.scrollTop; lastSH = st.scrollHeight;
+  let touchY = null;
+  const disengage = () => {
+    streamFollow = false;
+    cancelStreamScroll();
+  };
+  const endSbDrag = () => {
+    if (!streamUserDrag) return;
+    streamUserDrag = false;
+    if (isStreamAtBottom(st)) streamFollow = true;
+    lastST = st.scrollTop; lastSH = st.scrollHeight;
+  };
+  st.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0 || st.scrollHeight <= st.clientHeight) return;
+    const r = st.getBoundingClientRect();
+    const sbW = Math.max(16, st.offsetWidth - st.clientWidth);
+    if (e.clientX >= r.right - sbW) {
+      streamUserDrag = true;
+      disengage();
+    }
+  }, { passive: true });
+  window.addEventListener("pointerup", endSbDrag, { passive: true });
+  window.addEventListener("pointercancel", endSbDrag, { passive: true });
+  window.addEventListener("blur", endSbDrag);
+  st.addEventListener("wheel", (e) => {
+    if (e.deltaY < 0 && st.scrollHeight > st.clientHeight) disengage();
+  }, { passive: true });
+  st.addEventListener("touchstart", (e) => {
+    touchY = e.touches[0]?.clientY ?? null;
+  }, { passive: true });
+  st.addEventListener("touchmove", (e) => {
+    const y = e.touches[0]?.clientY;
+    if (touchY !== null && y !== undefined && y > touchY && st.scrollHeight > st.clientHeight) disengage();
+    if (y !== undefined) touchY = y;
+  }, { passive: true });
+  st.addEventListener("touchend", () => { touchY = null; }, { passive: true });
+  st.addEventListener("touchcancel", () => { touchY = null; }, { passive: true });
+  st.addEventListener("keydown", (e) => {
+    if ((e.key === "ArrowUp" || e.key === "PageUp" || e.key === "Home") && st.scrollHeight > st.clientHeight) disengage();
+  });
   st.addEventListener("scroll", () => {
     const cur = st.scrollTop, sh = st.scrollHeight;
-    // shortcut: skips wheel listener; simultaneous innerHTML shrink + scroll-up may take one extra tick
-    if (cur < lastST - 2 && sh >= lastSH - 2) streamFollow = false;
-    else if (sh - cur - st.clientHeight <= 72) streamFollow = true;
+    if (streamUserDrag) {
+      streamFollow = false;
+    } else if (cur < lastST - 1 && sh >= lastSH - 2) {
+      disengage();
+    } else if (cur > lastST + 0.5 && isStreamAtBottom(st)) {
+      streamFollow = true;
+    }
     lastST = cur; lastSH = sh;
   }, { passive: true });
 })();
 
-function updateLiveDom(live, isThink) {
+function updateLiveDom(live, isThink, skipScroll = false) {
   if (STATE?.active_project?.name !== live.proj || !live.dom || !live.dom.wrap?.isConnected) return;
   const dom = live.dom;
   const blk = live.curAsst;
@@ -3972,8 +4080,21 @@ function updateLiveDom(live, isThink) {
       else dom.liveAsst.prepend(dom.thinkDet);
     }
     const elS = blk.elapsed_s ?? ((performance.now() - (blk.thinkT0 || performance.now())) / 1000);
-    dom.thinkCount.textContent = thinkMeta(blk.reasoning.length, elS);
-    dom.thinkBody.textContent = blk.reasoning;
+    const nextMeta = thinkMeta(blk.reasoning.length, elS);
+    if (dom.thinkCount.textContent !== nextMeta) dom.thinkCount.textContent = nextMeta;
+    const full = blk.reasoning || "";
+    if (!dom.thinkNode || !dom.thinkBody.contains(dom.thinkNode)) {
+      dom.thinkBody.textContent = "";
+      dom.thinkNode = document.createTextNode(full);
+      dom.thinkBody.appendChild(dom.thinkNode);
+      dom.thinkLen = full.length;
+    } else if (full.length > dom.thinkLen) {
+      dom.thinkNode.appendData(full.slice(dom.thinkLen));
+      dom.thinkLen = full.length;
+    } else if (full.length < dom.thinkLen) {
+      dom.thinkNode.data = full;
+      dom.thinkLen = full.length;
+    }
     if (live.dockDet) syncLiveStepsDockSummary(live);
   } else {
     if (!dom.ansRow) {
@@ -3985,7 +4106,7 @@ function updateLiveDom(live, isThink) {
     }
     dom.ansBody.innerHTML = renderMarkdown(blk.content);
   }
-  scrollNearBottom();
+  if (!skipScroll) scrollNearBottom();
 }
 
 async function sendMessage(overrideText, overrideImgs, rescueTarget, targetProj) {
@@ -4050,8 +4171,10 @@ async function sendMessage(overrideText, overrideImgs, rescueTarget, targetProj)
 
   const flushLive = () => {
     if (live.rafId) { cancelAnimationFrame(live.rafId); live.rafId = 0; }
-    if (live.dirtyThink) { live.dirtyThink = false; updateLiveDom(live, true); }
-    if (live.dirtyAns) { live.dirtyAns = false; updateLiveDom(live, false); }
+    let didUpdate = false;
+    if (live.dirtyThink) { live.dirtyThink = false; updateLiveDom(live, true, true); didUpdate = true; }
+    if (live.dirtyAns) { live.dirtyAns = false; updateLiveDom(live, false, true); didUpdate = true; }
+    if (didUpdate) scrollNearBottom(false, true);
   };
   const schedLive = () => { if (getAppearance().streamResponse === false) return; if (STATE?.active_project?.name === pName && !live.rafId) live.rafId = requestAnimationFrame(flushLive); };
   const resetLiveAsst = () => {
@@ -5507,12 +5630,24 @@ function renderModalTab() {
     const travel = Math.max(1, r.height - Math.max(0, lastCapPx));
     const f = Math.max(0, Math.min(1, (y - r.top - Math.max(0, lastCapPx) * 0.5) / travel));
     stream.scrollTop = f * Math.max(0, stream.scrollHeight - stream.clientHeight);
+    lastST = stream.scrollTop;
+    lastSH = stream.scrollHeight;
   };
-  const endDrag = () => { drag = false; };
+  const endDrag = () => {
+    if (!drag) return;
+    drag = false;
+    streamUserDrag = false;
+    if (isStreamAtBottom(stream)) streamFollow = true;
+    lastST = stream.scrollTop;
+    lastSH = stream.scrollHeight;
+  };
   rail.addEventListener("pointerdown", (e) => {
     if (e.target.closest?.(".stream-rail-tick")) return;
     hideTip();
     drag = true;
+    streamUserDrag = true;
+    streamFollow = false;
+    cancelStreamScroll();
     rail.setPointerCapture(e.pointerId);
     scrub(e.clientY);
   });
